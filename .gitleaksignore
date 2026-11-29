@@ -1,0 +1,12 @@
+# Local Prometheus datasource example using placeholder basic-auth credentials.
+c3be878dcddafd9b8f3af11e5a7f3bcaefc74e64:infrastructure/TROUBLESHOOTING.md:curl-auth-user:271
+# Local Loki datasource example using placeholder basic-auth credentials.
+c3be878dcddafd9b8f3af11e5a7f3bcaefc74e64:infrastructure/TROUBLESHOOTING.md:curl-auth-user:274
+# .env.example documents local sample access only.
+6fdbd55e31a654a5927ff342bbd468446f64e410:.env.example:curl-auth-user:41
+# .env.example documents local sample access only.
+6fdbd55e31a654a5927ff342bbd468446f64e410:.env.example:curl-auth-user:42
+# Historical patch repeats the commented localhost health-check example.
+c48ac0d3e93c0937573008cf08b4f32f208616d8:patch:curl-auth-user:5833
+# Historical patch repeats the commented localhost metrics example.
+c48ac0d3e93c0937573008cf08b4f32f208616d8:patch:curl-auth-user:5834
