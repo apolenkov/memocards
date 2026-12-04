@@ -345,6 +345,19 @@ Aim for:
 
 ## Documentation
 
+### Markdown checks
+
+Run `make lint-docs DOC=path/to/file.md` from the repository root for each
+Markdown file you edit if you have `slop-lint` on your PATH. With no `DOC`
+argument the target checks this guide. Review the reported prose issues,
+then verify any links and command examples you changed.
+
+### Generated files
+
+Keep build output and generated Vaadin frontend files out of pull requests.
+If a generated file is required to reproduce a build, describe its inputs,
+the command that generated it, and why the file has to be tracked.
+
 ### Javadoc Requirements
 
 Required for:
