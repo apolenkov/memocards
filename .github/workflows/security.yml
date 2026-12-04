@@ -93,7 +93,6 @@ jobs:
     permissions:
       contents: read
       security-events: write  # For uploading to Security tab
-      id-token: write  # OIDC authentication for registry login
     
     steps:
       - name: Checkout code
