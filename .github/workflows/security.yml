@@ -92,6 +92,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      packages: read
       security-events: write  # For uploading to Security tab
     
     steps:
