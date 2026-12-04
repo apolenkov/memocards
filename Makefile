@@ -11,7 +11,7 @@ APP_PORT := 8080
 # =============================================================================
 .PHONY: help start stop restart logs clean build test format check \
         code-quality coverage deps npm-install vaadin-prepare dev-setup \
-        lint-css lint-yaml spotless-check sonarlint spotbugs checkstyle \
+        lint-css lint-yaml lint-docs spotless-check sonarlint spotbugs checkstyle \
         vaadin-build-frontend vaadin-clean erase docker docker-stop \
         docker-logs docker-status jib jib-push demo demo-stop
 
@@ -100,6 +100,10 @@ lint-yaml: ## Run YAML linter for Ansible files
 
 lint-yaml-fix: ## Run YAML linter with auto-fix (prettier + yamllint)
 	$(GRADLE) lintYamlFix
+
+DOC ?= docs/CONTRIBUTING.md
+lint-docs: ## Check Markdown prose with slop-lint (DOC=path/to/file.md)
+	slop-lint --profile doc --counts "$(DOC)"
 
 code-quality-full: ## Run all code quality checks including CSS and YAML linting
 	$(GRADLE) codeQualityFull
