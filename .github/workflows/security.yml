@@ -110,31 +110,63 @@ jobs:
       
       - name: Pull latest image
         run: |
-          docker pull ghcr.io/${{ github.repository }}:latest || {
-            echo "::warning::Latest image not found, skipping scan"
-            exit 0
-          }
+          rm -f trivy-results.sarif
+          docker pull ghcr.io/${{ github.repository }}:latest
       
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        continue-on-error: true
         with:
           image-ref: 'ghcr.io/${{ github.repository }}:latest'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
-          exit-code: '0'  # Don't fail workflow on vulnerabilities
+          exit-code: '0'  # Generate report; enforce findings in the policy step below
       
+      - name: Validate Trivy report
+        id: trivy_report
+        shell: bash
+        run: |
+          # Trivy v0.70.0 maps HIGH/CRITICAL to SARIF level "error".
+          if ! findings=$(jq -ers '
+            if length == 1
+              and (.[0].version == "2.1.0")
+              and (.[0].runs | type == "array" and length > 0)
+              and all(.[0].runs[];
+                .tool.driver.name == "Trivy" and (.results | type == "array"))
+              and all(.[0].runs[].results[];
+                type == "object" and (.ruleId | type == "string")
+                and (.message.text | type == "string")
+                and (.level | IN("error", "warning", "note", "none")))
+            then [.[0].runs[].results[] | select(.level == "error")] | length
+            else error("Invalid or incomplete Trivy SARIF")
+            end
+          ' trivy-results.sarif); then
+            echo "::error title=Trivy technical failure::Missing or invalid SARIF report"
+            exit 2
+          fi
+          echo "findings=$findings" >> "$GITHUB_OUTPUT"
+          echo "Trivy HIGH/CRITICAL findings: $findings" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce Trivy security policy
+        env:
+          FINDINGS: ${{ steps.trivy_report.outputs.findings }}
+        run: |
+          if [ "$FINDINGS" -gt 0 ]; then
+            echo "::error title=Trivy findings::Found $FINDINGS HIGH/CRITICAL security findings"
+            exit 1
+          fi
+
       - name: Upload Trivy results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
+        if: ${{ !cancelled() && steps.trivy_report.outcome == 'success' }}
         with:
           sarif_file: 'trivy-results.sarif'
       
       - name: Upload Trivy report artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() && steps.trivy_report.outcome == 'success' }}
         with:
           name: trivy-scan-report
           path: trivy-results.sarif
+          if-no-files-found: error
           retention-days: 90
