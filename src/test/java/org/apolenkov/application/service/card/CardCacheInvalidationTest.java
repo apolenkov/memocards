@@ -1,5 +1,6 @@
 package org.apolenkov.application.service.card;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -7,9 +8,9 @@ import static org.mockito.Mockito.when;
 
 import jakarta.validation.Validator;
 import java.util.Collections;
-import java.util.Optional;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.model.Card;
+import org.apolenkov.application.service.security.DeckAccessGuard;
 import org.apolenkov.application.service.stats.PaginationCountCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * Tests for cache invalidation when cards are created, updated, or deleted.
@@ -38,11 +40,14 @@ class CardCacheInvalidationTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private DeckAccessGuard accessGuard;
+
     private CardUseCaseService service;
 
     @BeforeEach
     void setUp() {
-        service = new CardUseCaseService(cardRepository, validator, paginationCountCache, eventPublisher);
+        service = new CardUseCaseService(cardRepository, validator, paginationCountCache, eventPublisher, accessGuard);
     }
 
     @Test
@@ -96,7 +101,7 @@ class CardCacheInvalidationTest {
         card.setFrontText("To be deleted");
         card.setBackText("Will be removed");
 
-        when(cardRepository.findById(cardId)).thenReturn(Optional.of(card));
+        when(accessGuard.requireOwnedCard(cardId)).thenReturn(card);
 
         // When
         service.deleteCard(cardId);
@@ -107,17 +112,15 @@ class CardCacheInvalidationTest {
     }
 
     @Test
-    @DisplayName("Should not invalidate cache when card not found on delete")
+    @DisplayName("Should neither delete nor invalidate when the card is missing or foreign")
     void shouldNotInvalidateCacheWhenCardNotFound() {
         // Given
         final long cardId = 99L;
-        when(cardRepository.findById(cardId)).thenReturn(Optional.empty());
+        when(accessGuard.requireOwnedCard(cardId)).thenThrow(new AccessDeniedException("Access denied"));
 
-        // When
-        service.deleteCard(cardId);
-
-        // Then
-        verify(cardRepository, times(1)).deleteById(cardId);
+        // When / Then
+        assertThatThrownBy(() -> service.deleteCard(cardId)).isInstanceOf(AccessDeniedException.class);
+        verify(cardRepository, times(0)).deleteById(cardId);
         verify(paginationCountCache, times(0)).invalidate(any()); // NOT invalidated
     }
 

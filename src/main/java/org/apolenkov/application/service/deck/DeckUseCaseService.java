@@ -10,6 +10,7 @@ import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
+import org.apolenkov.application.service.security.DeckAccessGuard;
 import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ public class DeckUseCaseService implements DeckUseCase {
     private final CardRepository cardRepository;
     private final Validator validator;
     private final ApplicationEventPublisher eventPublisher;
+    private final DeckAccessGuard accessGuard;
 
     // ==================== Constructor ====================
 
@@ -42,13 +44,15 @@ public class DeckUseCaseService implements DeckUseCase {
      * @param cardRepositoryValue repository for card operations
      * @param validatorValue validator for input validation
      * @param eventPublisherValue event publisher for domain events
+     * @param accessGuardValue guard that limits access to the owner of a deck
      * @throws IllegalArgumentException if any parameter is null
      */
     public DeckUseCaseService(
             final DeckRepository deckRepositoryValue,
             final CardRepository cardRepositoryValue,
             final Validator validatorValue,
-            final ApplicationEventPublisher eventPublisherValue) {
+            final ApplicationEventPublisher eventPublisherValue,
+            final DeckAccessGuard accessGuardValue) {
         if (deckRepositoryValue == null) {
             throw new IllegalArgumentException("DeckRepository cannot be null");
         }
@@ -61,25 +65,18 @@ public class DeckUseCaseService implements DeckUseCase {
         if (eventPublisherValue == null) {
             throw new IllegalArgumentException("ApplicationEventPublisher cannot be null");
         }
+        if (accessGuardValue == null) {
+            throw new IllegalArgumentException("DeckAccessGuard cannot be null");
+        }
 
         this.deckRepository = deckRepositoryValue;
         this.cardRepository = cardRepositoryValue;
         this.validator = validatorValue;
         this.eventPublisher = eventPublisherValue;
+        this.accessGuard = accessGuardValue;
     }
 
     // ==================== Public API ====================
-
-    /**
-     * Returns all decks in the system.
-     *
-     * @return a list of all decks in the system, or empty list if none exist
-     */
-    @Override
-    @Transactional(readOnly = true)
-    public List<Deck> getAllDecks() {
-        return deckRepository.findAll();
-    }
 
     /**
      * Returns decks owned by specific user.
@@ -91,6 +88,7 @@ public class DeckUseCaseService implements DeckUseCase {
     @Override
     @Transactional(readOnly = true)
     public List<Deck> getDecksByUserId(final long userId) {
+        accessGuard.requireCurrentUser(userId);
         return deckRepository.findByUserId(userId);
     }
 
@@ -106,6 +104,7 @@ public class DeckUseCaseService implements DeckUseCase {
     @Override
     @Transactional(readOnly = true)
     public List<Deck> searchDecksByUserId(final long userId, final String searchQuery) {
+        accessGuard.requireCurrentUser(userId);
         if (searchQuery == null || searchQuery.isBlank()) {
             LOGGER.debug("Empty search query for user {}, returning all decks", userId);
             return deckRepository.findByUserId(userId);
@@ -115,16 +114,15 @@ public class DeckUseCaseService implements DeckUseCase {
     }
 
     /**
-     * Returns deck by ID.
+     * Returns a deck of the current user by ID.
      *
      * @param id the unique identifier of the deck to retrieve
-     * @return an Optional containing the deck if found, or empty Optional if not found
-     * @throws IllegalArgumentException if id is null
+     * @return an Optional containing the deck, or empty if it does not exist or belongs to another user
      */
     @Override
     @Transactional(readOnly = true)
     public Optional<Deck> getDeckById(final long id) {
-        return deckRepository.findById(id);
+        return accessGuard.findOwnedDeck(id);
     }
 
     /**
@@ -142,7 +140,12 @@ public class DeckUseCaseService implements DeckUseCase {
             throw new IllegalArgumentException("The object to be validated must not be null");
         }
 
-        LOGGER.debug("Saving deck: title='{}', userId={}", deck.getTitle(), deck.getUserId());
+        accessGuard.requireCurrentUser(deck.getUserId());
+        if (deck.getId() != null) {
+            accessGuard.requireOwnedDeck(deck.getId());
+        }
+
+        LOGGER.debug("Saving deck: deckId={}, userId={}", deck.getId(), deck.getUserId());
 
         final var violations = validator.validate(deck);
         if (!violations.isEmpty()) {
@@ -187,21 +190,15 @@ public class DeckUseCaseService implements DeckUseCase {
      *
      * @param id the unique identifier of the deck to delete
      * @throws IllegalArgumentException if id is invalid
-     * @throws RuntimeException if database operation fails or deck doesn't exist
+     * @throws org.springframework.security.access.AccessDeniedException if the deck does not exist
+     *     or belongs to another user
      */
     @Override
     @Transactional
     public void deleteDeck(final long id) {
         LOGGER.debug("Deleting deck with ID {}", id);
 
-        // Get deck info before deletion for logging
-        final Optional<Deck> deckOpt = deckRepository.findById(id);
-        if (deckOpt.isEmpty()) {
-            LOGGER.warn("Attempted to delete non-existent deck {}", id);
-            return;
-        }
-
-        final Deck deck = deckOpt.get();
+        final Deck deck = accessGuard.requireOwnedDeck(id);
 
         // Delete associated cards first to maintain referential integrity
         cardRepository.deleteByDeckId(id);

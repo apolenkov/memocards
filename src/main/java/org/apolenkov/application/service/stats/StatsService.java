@@ -10,10 +10,10 @@ import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.apolenkov.application.domain.event.ProgressChangedEvent.ChangeType;
-import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.port.StatsRepository;
 import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Deck;
+import org.apolenkov.application.service.security.DeckAccessGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,7 +33,7 @@ public class StatsService implements StatsUseCase {
     // ==================== Fields ====================
 
     private final StatsRepository statsRepository;
-    private final DeckRepository deckRepository;
+    private final DeckAccessGuard accessGuard;
     private final KnownCardsCache knownCardsCache;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -43,17 +43,17 @@ public class StatsService implements StatsUseCase {
      * Constructs StatsService with required dependencies.
      *
      * @param statsRepositoryValue repository for statistics operations
-     * @param deckRepositoryValue repository for deck operations
+     * @param accessGuardValue guard that limits access to the owner of a deck
      * @param knownCardsCacheValue cache for known card IDs (used for read operations)
      * @param eventPublisherValue publisher for domain events
      */
     public StatsService(
             final StatsRepository statsRepositoryValue,
-            final DeckRepository deckRepositoryValue,
+            final DeckAccessGuard accessGuardValue,
             @Lazy final KnownCardsCache knownCardsCacheValue,
             final ApplicationEventPublisher eventPublisherValue) {
         this.statsRepository = statsRepositoryValue;
-        this.deckRepository = deckRepositoryValue;
+        this.accessGuard = accessGuardValue;
         this.knownCardsCache = knownCardsCacheValue;
         this.eventPublisher = eventPublisherValue;
     }
@@ -69,6 +69,7 @@ public class StatsService implements StatsUseCase {
     @Override
     @Transactional
     public void recordSession(final SessionStatsDto sessionData) {
+        accessGuard.requireOwnedDeck(sessionData.deckId());
         LOGGER.debug(
                 "Recording session: deckId={}, viewed={}, correct={}, hard={}",
                 sessionData.deckId(),
@@ -115,6 +116,7 @@ public class StatsService implements StatsUseCase {
             return 0;
         }
 
+        accessGuard.requireOwnedDeck(deckId);
         // Calculate percentage of known cards
         final int known = statsRepository.getKnownCardIds(deckId).size();
         int percent = (int) Math.round(100.0 * known / deckSize);
@@ -139,6 +141,7 @@ public class StatsService implements StatsUseCase {
     @Override
     @Transactional(readOnly = true)
     public boolean isCardKnown(final long deckId, final long cardId) {
+        accessGuard.requireOwnedDeck(deckId);
         return statsRepository.getKnownCardIds(deckId).contains(cardId);
     }
 
@@ -152,6 +155,7 @@ public class StatsService implements StatsUseCase {
     @Override
     @Transactional(readOnly = true)
     public Set<Long> getKnownCardIds(final long deckId) {
+        accessGuard.requireOwnedDeck(deckId);
         return knownCardsCache.getKnownCards(deckId, () -> statsRepository.getKnownCardIds(deckId));
     }
 
@@ -170,6 +174,7 @@ public class StatsService implements StatsUseCase {
             return Map.of();
         }
 
+        accessGuard.requireOwnedDecks(deckIds);
         LOGGER.debug("Batch retrieving known cards for {} decks", deckIds.size());
 
         // Use cache with batch loader for missing entries
@@ -194,6 +199,7 @@ public class StatsService implements StatsUseCase {
     @Override
     @Transactional
     public void setCardKnown(final long deckId, final long cardId, final boolean known) {
+        accessGuard.requireCardInOwnedDeck(deckId, cardId);
         LOGGER.debug("Setting card {} as {} for deck {}", cardId, known ? "KNOWN" : "UNKNOWN", deckId);
 
         statsRepository.setCardKnown(deckId, cardId, known);
@@ -216,6 +222,7 @@ public class StatsService implements StatsUseCase {
     @Override
     @Transactional
     public void toggleCardKnown(final long deckId, final long cardId) {
+        accessGuard.requireCardInOwnedDeck(deckId, cardId);
         // Use direct check instead of loading all known cards (optimized for single card check)
         final boolean currentlyKnown = statsRepository.isCardKnownDirect(deckId, cardId);
         final boolean newStatus = !currentlyKnown;
@@ -243,10 +250,7 @@ public class StatsService implements StatsUseCase {
     public void resetDeckProgress(final long deckId) {
         LOGGER.debug("Resetting progress for deck: {}", deckId);
 
-        // Get deck info for audit logging
-        final Deck deck = deckRepository
-                .findById(deckId)
-                .orElseThrow(() -> new IllegalArgumentException("Deck not found: " + deckId));
+        final Deck deck = accessGuard.requireOwnedDeck(deckId);
 
         final int knownCardsBefore = statsRepository.getKnownCardIds(deckId).size();
 
@@ -257,9 +261,8 @@ public class StatsService implements StatsUseCase {
 
         // Audit log with deck context
         AUDIT_LOGGER.warn(
-                "Deck progress reset: deckId={}, title='{}', userId={}, clearedCards={}",
+                "Deck progress reset: deckId={}, userId={}, clearedCards={}",
                 deckId,
-                deck.getTitle(),
                 deck.getUserId(),
                 knownCardsBefore);
         LOGGER.info("Deck progress reset successfully: deckId={}, cleared {} known cards", deckId, knownCardsBefore);
@@ -278,6 +281,7 @@ public class StatsService implements StatsUseCase {
         if (deckIds == null || deckIds.isEmpty()) {
             return Map.of();
         }
+        accessGuard.requireOwnedDecks(deckIds);
         return statsRepository.getAggregatesForDecks(deckIds, LocalDate.now(ZoneId.systemDefault()));
     }
 }
