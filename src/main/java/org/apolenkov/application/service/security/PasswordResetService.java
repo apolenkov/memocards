@@ -1,10 +1,15 @@
 package org.apolenkov.application.service.security;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 import org.apolenkov.application.domain.constants.BusinessConstants;
+import org.apolenkov.application.domain.port.PasswordResetNotifier;
 import org.apolenkov.application.domain.port.PasswordResetTokenRepository;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.PasswordResetUseCase;
@@ -19,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Service implementation for password reset use cases.
+ *
+ * <p>The plain token leaves the service only through {@link PasswordResetNotifier}. The database
+ * keeps a SHA-256 hash of the token, so a leaked table row cannot be used as a reset link.</p>
  */
 @Service
 public class PasswordResetService implements PasswordResetUseCase {
@@ -32,6 +40,7 @@ public class PasswordResetService implements PasswordResetUseCase {
     private final UserRepository userRepository;
     private final UserUseCase userUseCase;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetNotifier notifier;
 
     // ==================== Constructor ====================
 
@@ -42,13 +51,15 @@ public class PasswordResetService implements PasswordResetUseCase {
      * @param userRepositoryValue repository for user operations
      * @param userUseCaseValue use case for user operations
      * @param passwordEncoderValue encoder for password hashing
+     * @param notifierValue port that delivers the reset link to the account owner
      * @throws IllegalArgumentException if any parameter is null
      */
     public PasswordResetService(
             final PasswordResetTokenRepository tokenRepositoryValue,
             final UserRepository userRepositoryValue,
             final UserUseCase userUseCaseValue,
-            final PasswordEncoder passwordEncoderValue) {
+            final PasswordEncoder passwordEncoderValue,
+            final PasswordResetNotifier notifierValue) {
         if (tokenRepositoryValue == null) {
             throw new IllegalArgumentException("PasswordResetTokenRepository cannot be null");
         }
@@ -61,36 +72,37 @@ public class PasswordResetService implements PasswordResetUseCase {
         if (passwordEncoderValue == null) {
             throw new IllegalArgumentException("PasswordEncoder cannot be null");
         }
+        if (notifierValue == null) {
+            throw new IllegalArgumentException("PasswordResetNotifier cannot be null");
+        }
 
         this.tokenRepository = tokenRepositoryValue;
         this.userRepository = userRepositoryValue;
         this.userUseCase = userUseCaseValue;
         this.passwordEncoder = passwordEncoderValue;
+        this.notifier = notifierValue;
     }
 
     // ==================== Public API ====================
 
     /**
-     * Creates password reset token for user with specified email address.
+     * Starts a password reset for the account with the given email address.
+     * Unknown addresses are ignored silently to prevent account enumeration.
      *
-     * @param email email address of user requesting password reset
-     * @return Optional containing generated token if user exists, empty otherwise
+     * @param email email address entered in the request form
      * @throws IllegalArgumentException if email is null or empty
      */
     @Override
     @Transactional
-    public Optional<String> createPasswordResetToken(final String email) {
+    public void requestPasswordReset(final String email) {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Email cannot be null or empty");
         }
 
-        LOGGER.debug("Processing password reset request for email: {}", email);
-
         final Optional<User> userOpt = userRepository.findByEmail(email.trim());
         if (userOpt.isEmpty()) {
-            AUDIT_LOGGER.warn("Password reset attempt for non-existent email: {}", email);
-            // Return empty to prevent user enumeration attacks
-            return Optional.empty();
+            AUDIT_LOGGER.warn("Password reset requested for an unknown email address");
+            return;
         }
 
         final User user = userOpt.get();
@@ -98,25 +110,18 @@ public class PasswordResetService implements PasswordResetUseCase {
         // Invalidate any existing unused tokens for this user
         tokenRepository.findByUserIdAndNotUsed(user.getId()).ifPresent(token -> {
             tokenRepository.markAsUsed(token.getId());
-            LOGGER.debug("Invalidated existing password reset token for user: {}", user.getEmail());
+            LOGGER.debug("Invalidated existing password reset token for userId={}", user.getId());
         });
 
-        // Generate new secure token
+        // UUID.randomUUID() draws 122 random bits from SecureRandom
         final String token = UUID.randomUUID().toString();
         final LocalDateTime expiresAt =
                 LocalDateTime.now(ZoneId.systemDefault()).plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
 
-        final PasswordResetToken resetToken = new PasswordResetToken(token, user.getId(), expiresAt);
-        tokenRepository.save(resetToken);
+        tokenRepository.save(new PasswordResetToken(hashToken(token), user.getId(), expiresAt));
+        notifier.sendResetLink(user.getEmail(), token);
 
-        AUDIT_LOGGER.info(
-                "Password reset token created for user: email={}, userId={}, expiresAt={}",
-                user.getEmail(),
-                user.getId(),
-                expiresAt);
-        LOGGER.info("Password reset token created for user: {}", user.getEmail());
-
-        return Optional.of(token);
+        AUDIT_LOGGER.info("Password reset token created: userId={}, expiresAt={}", user.getId(), expiresAt);
     }
 
     /**
@@ -141,7 +146,7 @@ public class PasswordResetService implements PasswordResetUseCase {
 
         LOGGER.debug("Processing password reset with token");
 
-        final Optional<PasswordResetToken> tokenOpt = tokenRepository.findByToken(token.trim());
+        final Optional<PasswordResetToken> tokenOpt = tokenRepository.findByToken(hashToken(token.trim()));
         if (tokenOpt.isEmpty()) {
             AUDIT_LOGGER.warn("Password reset attempt with invalid token");
             return false;
@@ -177,7 +182,7 @@ public class PasswordResetService implements PasswordResetUseCase {
         // Mark token as used to prevent reuse
         tokenRepository.markAsUsed(resetToken.getId());
 
-        AUDIT_LOGGER.info("Password reset successful for user: email={}, userId={}", user.getEmail(), user.getId());
+        AUDIT_LOGGER.info("Password reset successful: userId={}", user.getId());
 
         return true;
     }
@@ -197,7 +202,7 @@ public class PasswordResetService implements PasswordResetUseCase {
 
         LOGGER.debug("Validating password reset token");
 
-        final Optional<PasswordResetToken> tokenOpt = tokenRepository.findByToken(token.trim());
+        final Optional<PasswordResetToken> tokenOpt = tokenRepository.findByToken(hashToken(token.trim()));
         if (tokenOpt.isEmpty()) {
             LOGGER.debug("Token validation failed - token not found");
             return false;
@@ -211,5 +216,20 @@ public class PasswordResetService implements PasswordResetUseCase {
         }
 
         return isValid;
+    }
+
+    /**
+     * Returns the SHA-256 hash of a reset token as lowercase hex.
+     *
+     * @param token token in plain form
+     * @return hash that is stored in the database
+     */
+    static String hashToken(final String token) {
+        try {
+            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
     }
 }

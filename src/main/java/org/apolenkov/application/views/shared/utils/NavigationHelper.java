@@ -114,23 +114,6 @@ public final class NavigationHelper {
     }
 
     /**
-     * Navigate to reset password page with token.
-     *
-     * <p>Navigates to the password reset page with a specific token.
-     * This is typically used when users click on password reset links
-     * from their email to complete the password reset process.</p>
-     *
-     * @param token the password reset token for validation
-     * @throws IllegalArgumentException if token is null or empty
-     */
-    public static void navigateToResetPassword(final String token) {
-        if (token == null || token.isBlank()) {
-            throw new IllegalArgumentException("Reset password token cannot be null or empty");
-        }
-        navigateTo(RouteConstants.RESET_PASSWORD_ROUTE, token);
-    }
-
-    /**
      * Navigate to home page.
      *
      * <p>Navigates to the main home page of the application.

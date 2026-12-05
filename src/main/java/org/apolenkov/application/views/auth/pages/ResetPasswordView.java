@@ -14,7 +14,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
 import org.apolenkov.application.config.constants.RouteConstants;
-import org.apolenkov.application.service.security.PasswordResetService;
+import org.apolenkov.application.domain.usecase.PasswordResetUseCase;
 import org.apolenkov.application.views.auth.constants.AuthConstants;
 import org.apolenkov.application.views.auth.utils.PasswordValidator;
 import org.apolenkov.application.views.core.exception.EntityNotFoundException;
@@ -34,15 +34,15 @@ import org.apolenkov.application.views.shared.utils.NotificationHelper;
 @AnonymousAllowed
 public class ResetPasswordView extends BaseView implements HasUrlParameter<String>, BeforeEnterObserver {
 
-    private final transient PasswordResetService passwordResetService;
+    private final transient PasswordResetUseCase passwordResetUseCase;
     private String token;
     /**
      * Creates a new ResetPasswordView with password reset service dependency.
      *
      * @param service service for handling password reset operations
      */
-    public ResetPasswordView(final PasswordResetService service) {
-        this.passwordResetService = service;
+    public ResetPasswordView(final PasswordResetUseCase service) {
+        this.passwordResetUseCase = service;
     }
 
     /**
@@ -115,7 +115,7 @@ public class ResetPasswordView extends BaseView implements HasUrlParameter<Strin
         this.token = parameter;
 
         // Validate token
-        if (!passwordResetService.isTokenValid(token)) {
+        if (!passwordResetUseCase.isTokenValid(token)) {
             // Throw exception for invalid token - will be caught by EntityNotFoundErrorHandler
             throw new EntityNotFoundException(
                     parameter,
@@ -144,7 +144,7 @@ public class ResetPasswordView extends BaseView implements HasUrlParameter<Strin
         }
 
         try {
-            final boolean success = passwordResetService.resetPassword(token, password);
+            final boolean success = passwordResetUseCase.resetPassword(token, password);
             if (success) {
                 NotificationHelper.showSuccess(getTranslation(AuthConstants.AUTH_RESET_PASSWORD_SUCCESS_KEY));
                 NavigationHelper.navigateToLogin();
