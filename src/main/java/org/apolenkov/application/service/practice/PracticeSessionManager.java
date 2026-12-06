@@ -201,7 +201,8 @@ public final class PracticeSessionManager {
                 session.getHardCount(),
                 duration,
                 session.getTotalAnswerDelayMs(),
-                session.getKnownCardIdsDelta());
+                session.getKnownCardIdsDelta(),
+                session.getFailedCardIds());
     }
 
     /**

@@ -30,14 +30,12 @@ public final class StatsSqlQueries {
 
     /**
      * SQL query to insert known card if not exists.
+     * The unique constraint decides, so two concurrent sessions that mark one card do not fail.
      */
     public static final String INSERT_KNOWN_CARD_IF_NOT_EXISTS = """
             INSERT INTO known_cards (deck_id, card_id)
-            SELECT ?, ?
-            WHERE NOT EXISTS (
-                SELECT 1 FROM known_cards
-                WHERE deck_id = ? AND card_id = ?
-            )
+            VALUES (?, ?)
+            ON CONFLICT (deck_id, card_id) DO NOTHING
             """;
 
     /**

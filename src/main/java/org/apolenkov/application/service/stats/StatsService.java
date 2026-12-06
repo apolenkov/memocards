@@ -1,17 +1,24 @@
 package org.apolenkov.application.service.stats;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.apolenkov.application.domain.event.ProgressChangedEvent.ChangeType;
+import org.apolenkov.application.domain.port.CardScheduleRepository;
 import org.apolenkov.application.domain.port.StatsRepository;
+import org.apolenkov.application.domain.schedule.CardSchedule;
+import org.apolenkov.application.domain.schedule.Grade;
+import org.apolenkov.application.domain.schedule.SpacedRepetitionScheduler;
 import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.service.security.DeckAccessGuard;
@@ -37,6 +44,8 @@ public class StatsService implements StatsUseCase {
     private final DeckAccessGuard accessGuard;
     private final KnownCardsCache knownCardsCache;
     private final ApplicationEventPublisher eventPublisher;
+    private final CardScheduleRepository cardScheduleRepository;
+    private final Clock clock;
 
     // ==================== Constructor ====================
 
@@ -47,16 +56,22 @@ public class StatsService implements StatsUseCase {
      * @param accessGuardValue guard that limits access to the owner of a deck
      * @param knownCardsCacheValue cache for known card IDs (used for read operations)
      * @param eventPublisherValue publisher for domain events
+     * @param cardScheduleRepositoryValue repository for the review schedule of cards
+     * @param clockValue clock that gives the date of a session
      */
     public StatsService(
             final StatsRepository statsRepositoryValue,
             final DeckAccessGuard accessGuardValue,
             @Lazy final KnownCardsCache knownCardsCacheValue,
-            final ApplicationEventPublisher eventPublisherValue) {
+            final ApplicationEventPublisher eventPublisherValue,
+            final CardScheduleRepository cardScheduleRepositoryValue,
+            final Clock clockValue) {
         this.statsRepository = statsRepositoryValue;
         this.accessGuard = accessGuardValue;
         this.knownCardsCache = knownCardsCacheValue;
         this.eventPublisher = eventPublisherValue;
+        this.cardScheduleRepository = cardScheduleRepositoryValue;
+        this.clock = clockValue;
     }
 
     // ==================== Public API ====================
@@ -85,8 +100,10 @@ public class StatsService implements StatsUseCase {
             return;
         }
 
-        final LocalDate today = LocalDate.now(ZoneId.systemDefault());
+        final LocalDate today = LocalDate.now(clock.withZone(ZoneId.systemDefault()));
+        // Order matters: counters first, then the schedule (placeholders, locked read, updates).
         statsRepository.appendSession(sessionData, today);
+        applySchedule(sessionData, today);
 
         // Publish event for cache invalidation (event-driven approach)
         eventPublisher.publishEvent(new ProgressChangedEvent(this, sessionData.deckId()));
@@ -257,6 +274,7 @@ public class StatsService implements StatsUseCase {
         final int knownCardsBefore = statsRepository.getKnownCardIds(deckId).size();
 
         statsRepository.resetDeckProgress(deckId);
+        cardScheduleRepository.deleteByDeck(deckId);
 
         // Publish event for cache invalidation (event-driven approach, decouples service from cache)
         eventPublisher.publishEvent(new ProgressChangedEvent(this, deckId, ChangeType.DECK_RESET));
@@ -294,15 +312,63 @@ public class StatsService implements StatsUseCase {
      * @throws org.springframework.security.access.AccessDeniedException if a card is missing or lies in another deck
      */
     private void requireKnownCardsInDeck(final SessionStatsDto sessionData) {
-        final Collection<Long> delta = sessionData.knownCardIdsDelta();
-        if (delta == null) {
+        requireCardsInDeck(sessionData.deckId(), sessionData.knownCardIdsDelta());
+        requireCardsInDeck(sessionData.deckId(), sessionData.hardCardIds());
+    }
+
+    private void requireCardsInDeck(final long deckId, final Collection<Long> cardIds) {
+        if (cardIds == null) {
             return;
         }
-        for (final Long cardId : new LinkedHashSet<>(delta)) {
+        for (final Long cardId : new LinkedHashSet<>(cardIds)) {
             if (cardId == null) {
                 throw new IllegalArgumentException("Card id cannot be null");
             }
-            accessGuard.requireCardInOwnedDeck(sessionData.deckId(), cardId);
+            accessGuard.requireCardInOwnedDeck(deckId, cardId);
         }
+    }
+
+    /**
+     * Moves the review schedule of every card of the session by its answer.
+     * The steps and their order are fixed: placeholder rows for cards without one, then a locked read of all
+     * the rows, then the updates, all in ascending card id order, so that two sessions that share cards wait
+     * for each other in the same order and cannot deadlock. A card whose placeholder this call inserted is
+     * new (no state); any other card keeps the state of its row. A know answer is applied first, then a hard
+     * one, so a card in both lists ends as hard.
+     *
+     * @param sessionData session data with the known and the hard card ids (already checked against the deck)
+     * @param today date of the session
+     */
+    private void applySchedule(final SessionStatsDto sessionData, final LocalDate today) {
+        final Set<Long> known = toSet(sessionData.knownCardIdsDelta());
+        final Set<Long> hard = toSet(sessionData.hardCardIds());
+        final TreeSet<Long> ascending = new TreeSet<>(known);
+        ascending.addAll(hard);
+        if (ascending.isEmpty()) {
+            return;
+        }
+        final List<Long> ids = new ArrayList<>(ascending);
+        final Set<Long> inserted = cardScheduleRepository.insertPlaceholders(ids, today);
+        final Map<Long, CardSchedule> rows = cardScheduleRepository.findForUpdate(ids);
+        for (final Long cardId : ids) {
+            final CardSchedule row = rows.get(cardId);
+            if (row == null) {
+                continue;
+            }
+            CardSchedule state = inserted.contains(cardId) ? null : row;
+            if (known.contains(cardId)) {
+                state = SpacedRepetitionScheduler.next(state, Grade.KNOW, today);
+            }
+            if (hard.contains(cardId)) {
+                state = SpacedRepetitionScheduler.next(state, Grade.HARD, today);
+            }
+            if (!row.equals(state)) {
+                cardScheduleRepository.update(cardId, state);
+            }
+        }
+    }
+
+    private static Set<Long> toSet(final Collection<Long> cardIds) {
+        return cardIds == null ? Set.of() : new LinkedHashSet<>(cardIds);
     }
 }

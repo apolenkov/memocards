@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -217,7 +217,10 @@ class StatsServiceScheduleTest {
     @Test
     @DisplayName("A foreign card among the known ids is refused and nothing is written")
     void foreignKnownCardIsRefused() {
-        doThrow(new AccessDeniedException("Access denied")).when(accessGuard).requireCardInOwnedDeck(DECK_ID, 99L);
+        lenient()
+                .doThrow(new AccessDeniedException("Access denied"))
+                .when(accessGuard)
+                .requireCardInOwnedDeck(DECK_ID, 99L);
 
         assertThatThrownBy(() -> service.recordSession(session(List.of(1L, 99L), null)))
                 .isInstanceOf(AccessDeniedException.class);
@@ -230,7 +233,10 @@ class StatsServiceScheduleTest {
     @Test
     @DisplayName("A foreign card among the hard ids is refused and nothing is written")
     void foreignHardCardIsRefused() {
-        doThrow(new AccessDeniedException("Access denied")).when(accessGuard).requireCardInOwnedDeck(DECK_ID, 99L);
+        lenient()
+                .doThrow(new AccessDeniedException("Access denied"))
+                .when(accessGuard)
+                .requireCardInOwnedDeck(DECK_ID, 99L);
 
         assertThatThrownBy(() -> service.recordSession(session(List.of(1L), List.of(99L))))
                 .isInstanceOf(AccessDeniedException.class);

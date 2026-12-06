@@ -13,6 +13,7 @@ import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.CardScheduleRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
+import org.apolenkov.application.domain.port.StatsRepository;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.schedule.CardSchedule;
 import org.apolenkov.application.domain.usecase.StatsUseCase;
@@ -30,6 +31,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Checks on a real database how practice sessions move the schedule of cards.
@@ -43,6 +45,16 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private StatsUseCase statsUseCase;
+
+    @Autowired
+    private StatsRepository statsRepository;
+
+    // The caches live in a browser session and listen to progress events; a test has no such session.
+    @MockitoBean
+    private KnownCardsCache knownCardsCache;
+
+    @MockitoBean
+    private PaginationCountCache paginationCountCache;
 
     @Autowired
     private CardScheduleRepository scheduleRepository;
@@ -91,7 +103,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         record(List.of(first), null);
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(1, DAY.plusDays(1), 0, 1, DAY, DAY));
-        assertThat(statsUseCase.getKnownCardIds(deck.getId())).containsExactly(first);
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).containsExactly(first);
         assertThat(scheduleRepository.countIntroducedOn(deck.getId(), DAY)).isEqualTo(1);
         assertThat(statsUseCase.getDeckProgressPercent(deck.getId(), 2)).isEqualTo(50);
     }
@@ -102,7 +114,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         record(null, List.of(first));
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY, 0, 1, DAY, DAY));
-        assertThat(statsUseCase.getKnownCardIds(deck.getId())).isEmpty();
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
         assertThat(scheduleRepository.countIntroducedOn(deck.getId(), DAY)).isEqualTo(1);
         assertThat(statsUseCase.getDeckProgressPercent(deck.getId(), 2)).isZero();
     }
@@ -156,7 +168,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         record(null, List.of(first));
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY, 1, 1, null, DAY));
-        assertThat(statsUseCase.getKnownCardIds(deck.getId())).containsExactly(first);
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).containsExactly(first);
         assertThat(statsUseCase.getDeckProgressPercent(deck.getId(), 2)).isEqualTo(percentBefore);
     }
 
@@ -244,14 +256,14 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         assertThat(scheduleRepository.countIntroducedOn(deck.getId(), DAY)).isZero();
         assertThat(scheduleRepository.findDueCardIds(deck.getId(), DAY.plusDays(500), 10))
                 .isEmpty();
-        assertThat(statsUseCase.getKnownCardIds(deck.getId())).isEmpty();
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
         assertThat(scheduleOfOrNull(otherCard)).isNotNull();
     }
 
     private void assertNothingChanged(final long foreignCard) {
         assertThat(scheduleOfOrNull(first)).isNull();
         assertThat(scheduleOfOrNull(foreignCard)).isNull();
-        assertThat(statsUseCase.getKnownCardIds(deck.getId())).isEmpty();
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM deck_daily_stats WHERE deck_id = ?", Integer.class, deck.getId()))
                 .isZero();

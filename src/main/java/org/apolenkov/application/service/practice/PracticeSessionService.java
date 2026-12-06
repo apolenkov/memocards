@@ -196,6 +196,30 @@ public final class PracticeSessionService {
             final Duration sessionDuration,
             final long totalAnswerDelayMs,
             final List<Long> knownCardIdsDelta) {
+        recordSession(deckId, totalViewed, correct, hard, sessionDuration, totalAnswerDelayMs, knownCardIdsDelta, null);
+    }
+
+    /**
+     * Records completed practice session together with the cards answered hard.
+     *
+     * @param deckId the ID of the deck that was practiced
+     * @param totalViewed the total number of cards viewed in the session
+     * @param correct the number of cards answered correctly
+     * @param hard the number of cards marked as difficult
+     * @param sessionDuration the total duration of the practice session
+     * @param totalAnswerDelayMs the total time spent before answering
+     * @param knownCardIdsDelta the collection of card IDs that changed knowledge status
+     * @param hardCardIds the collection of card IDs answered hard (may be null)
+     */
+    public void recordSession(
+            final long deckId,
+            final int totalViewed,
+            final int correct,
+            final int hard,
+            final Duration sessionDuration,
+            final long totalAnswerDelayMs,
+            final List<Long> knownCardIdsDelta,
+            final List<Long> hardCardIds) {
         final SessionStatsDto sessionData = SessionStatsDto.builder()
                 .deckId(deckId)
                 .viewed(totalViewed)
@@ -204,6 +228,7 @@ public final class PracticeSessionService {
                 .sessionDurationMs(sessionDuration.toMillis())
                 .totalAnswerDelayMs(totalAnswerDelayMs)
                 .knownCardIdsDelta(knownCardIdsDelta)
+                .hardCardIds(hardCardIds)
                 .build();
         statsService.recordSession(sessionData);
     }
