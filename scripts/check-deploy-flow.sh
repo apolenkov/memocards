@@ -93,8 +93,9 @@ OUT=""
 RC=0
 
 # Variables of the case, set before run_case: PG (answers of the postgres healthcheck), APP_STATUS (answers of the app
-# container status), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags).
-PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS=""
+# container status), GRAFANA (answers of the Grafana healthcheck), GRAFANA_ENABLED (true or false, the playbook default
+# when empty), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags).
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="" GRAFANA="healthy" GRAFANA_ENABLED=""
 
 # Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
 # the play, off by the extra variable, the same PATH) must lead to the fake docker.
@@ -126,6 +127,7 @@ run_case() {
   printf '%s\n' "${PG// /$'\n'}" >"$FAKE_DIR/seq.health.memocards-postgres-prod"
   printf '%s\n' "${APP_STATUS// /$'\n'}" >"$FAKE_DIR/seq.status.memocards-app-prod"
   printf 'healthy\n' >"$FAKE_DIR/seq.health.memocards-app-prod"
+  printf '%s\n' "${GRAFANA// /$'\n'}" >"$FAKE_DIR/seq.health.memocards-grafana-prod"
   printf 'running\n' >"$FAKE_DIR/seq.status.memocards-traefik"
   printf 'Status: running, Health: healthy, ExitCode: 0, RestartCount: 0\n' >"$FAKE_DIR/seq.full.memocards-app-prod"
   printf 'ghcr.io/apolenkov/memocards:0.4\n' >"$FAKE_DIR/seq.config.memocards-app-prod"
@@ -135,7 +137,8 @@ run_case() {
     "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1" >"$FAKE_DIR/images"
   OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini deploy.yml \
     -e ansible_become=false -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" -e wait_retries=1 -e wait_delay=0 \
-    -e rollback_http_retries=1 -e rollback_http_delay=0 ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
+    -e rollback_http_retries=1 -e rollback_http_delay=0 ${GRAFANA_ENABLED:+-e "{\"grafana_enabled\": $GRAFANA_ENABLED}"} \
+    ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
   printf '%s\n' "$OUT" >"$WORK/last-run.log"
   OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
 }
@@ -164,6 +167,8 @@ expect_log "compose reads the new docker-compose.yml" "services:" compose-files.
 if [ "$(find "$DEPLOY" -maxdepth 1 -name 'docker-compose.yml.*~' | wc -l | tr -d ' ')" = 1 ]; then ok "one backup of docker-compose.yml is kept"; else bad "one backup of docker-compose.yml is kept"; fi
 if [ "$(find "$DEPLOY" -maxdepth 1 -name '.env.*~' | wc -l | tr -d ' ')" = 1 ]; then ok "one backup of .env is kept"; else bad "one backup of .env is kept"; fi
 expect_log "the image that ran before is read" "inspect image memocards-app-prod" calls.log
+expect_text "the summary shows Grafana as ready" "Grafana: READY ✅"
+expect_count "Grafana is asked once, by its healthcheck state" 'inspect health memocards-grafana-prod' calls.log 1
 expect_count "only the oldest image is removed (the previous one stays)" '^rmi ' calls.log 1
 expect_log "the oldest image is removed" "rmi eeeeeeeeeeee" calls.log
 if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "healthy" ]; then ok "the deployment history records the PostgreSQL state"; else bad "the deployment history records the PostgreSQL state"; fi
@@ -214,6 +219,20 @@ echo "--- case 6: ansible-playbook --tags history"
 PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="history" run_case
 expect_rc "the play succeeds" 0
 if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "unknown" ]; then ok "the deployment history says unknown"; else bad "the deployment history says unknown"; fi
+
+# The Grafana check only informs: the play goes on, the summary tells what was seen.
+echo "--- case 7: Grafana never gets healthy"
+GRAFANA="starting" run_case
+expect_rc "the play succeeds" 0
+expect_text "the summary shows Grafana as not ready" "Grafana: NOT READY ⚠️"
+expect_count "Grafana is asked twice (one retry)" 'inspect health memocards-grafana-prod' calls.log 2
+expect_text "the success summary is printed" "Application Deployed Successfully"
+
+echo "--- case 8: Grafana is disabled"
+GRAFANA_ENABLED="false" run_case
+expect_rc "the play succeeds" 0
+expect_text "the summary shows Grafana as disabled" "Grafana: DISABLED"
+expect_count "Grafana is not asked" 'memocards-grafana-prod' calls.log 0
 
 if [ "$failures" -ne 0 ]; then
   echo "check-deploy-flow: $failures check(s) failed" >&2
