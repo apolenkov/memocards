@@ -1,7 +1,9 @@
 package org.apolenkov.application.domain.port;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apolenkov.application.model.Deck;
 
 /**
@@ -44,6 +46,27 @@ public interface DeckRepository {
      * @return optional containing deck if found, empty otherwise
      */
     Optional<Deck> findById(long id);
+
+    /**
+     * Gets deck by identifier only if it belongs to the given user.
+     * The owner check runs in the database query, so a deck of another user is never loaded.
+     *
+     * @param deckId unique identifier of deck
+     * @param userId ID of the user who must own the deck
+     * @return optional containing deck if it exists and belongs to the user, empty otherwise
+     */
+    Optional<Deck> findByIdAndUserId(long deckId, long userId);
+
+    /**
+     * Asks the database which of the given decks belong to the user.
+     * Missing decks and decks of other users are left out of the result.
+     *
+     * @param userId ID of the user who must own the decks
+     * @param deckIds deck identifiers to check; null or empty gives an empty set
+     * @return identifiers from the input that belong to the user
+     * @throws IllegalArgumentException if userId is invalid
+     */
+    Set<Long> findOwnedIds(long userId, Collection<Long> deckIds);
 
     /**
      * Saves deck to repository.

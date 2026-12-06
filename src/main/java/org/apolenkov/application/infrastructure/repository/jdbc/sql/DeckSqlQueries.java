@@ -31,6 +31,25 @@ public final class DeckSqlQueries {
             """;
 
     /**
+     * SQL query to select deck by ID and owner.
+     */
+    public static final String SELECT_DECK_BY_ID_AND_USER_ID = """
+            SELECT d.id, d.user_id, d.title, d.description, d.created_at, d.updated_at
+            FROM decks d
+            WHERE d.id = ? AND d.user_id = ?
+            """;
+
+    /**
+     * SQL template to select IDs of the decks that belong to a user from a given list.
+     * Requires dynamic SQL for the IN clause: the first parameter is the user ID, the rest are the deck IDs.
+     */
+    public static final String SELECT_OWNED_DECK_IDS_TEMPLATE = """
+            SELECT d.id
+            FROM decks d
+            WHERE d.user_id = ? AND d.id IN (%s)
+            """;
+
+    /**
      * SQL query to select decks by user ID.
      */
     public static final String SELECT_DECKS_BY_USER_ID = """
