@@ -172,7 +172,7 @@ public class UserJdbcAdapter implements UserRepository {
             throw new IllegalArgumentException("Email cannot be null or empty");
         }
 
-        LOGGER.debug("Retrieving user by email from database: {}", email);
+        LOGGER.debug("Retrieving user by email from database");
         try {
             final List<UserDto> users = jdbcTemplate.query(
                     UserSqlQueries.SELECT_USER_WITH_ROLES_BY_EMAIL, USER_WITH_ROLES_ROW_MAPPER, email);
@@ -202,7 +202,7 @@ public class UserJdbcAdapter implements UserRepository {
         }
 
         final boolean isNew = user.getId() == null;
-        LOGGER.debug("Saving user: email={}, isNew={}", user.getEmail(), isNew);
+        LOGGER.debug("Saving user: userId={}, isNew={}", user.getId(), isNew);
 
         try {
             final User saved = isNew ? createUser(user) : updateUser(user);

@@ -27,7 +27,7 @@ public final class MdcFilter implements Filter {
 
     private static final String REQUEST_ID_HEADER = "X-Request-ID";
     private static final String REQUEST_ID_MDC_KEY = "requestId";
-    private static final String USER_ID_MDC_KEY = "userId";
+    private static final String USER_REF_MDC_KEY = "userRef";
 
     @Override
     public void doFilter(final ServletRequest request, final ServletResponse response, final FilterChain chain)
@@ -44,10 +44,10 @@ public final class MdcFilter implements Filter {
             // Set response header for client correlation
             httpResponse.setHeader(REQUEST_ID_HEADER, requestId);
 
-            // Extract user ID from security context
-            final String userId = extractUserId();
-            if (userId != null) {
-                MDC.put(USER_ID_MDC_KEY, userId);
+            // Fingerprint of the signed-in login: links a user's log lines without writing the email
+            final String userRef = extractUserRef();
+            if (userRef != null) {
+                MDC.put(USER_REF_MDC_KEY, userRef);
             }
 
             chain.doFilter(request, response);
@@ -55,7 +55,7 @@ public final class MdcFilter implements Filter {
         } finally {
             // Clean up MDC to prevent memory leaks
             MDC.remove(REQUEST_ID_MDC_KEY);
-            MDC.remove(USER_ID_MDC_KEY);
+            MDC.remove(USER_REF_MDC_KEY);
         }
     }
 
@@ -64,12 +64,12 @@ public final class MdcFilter implements Filter {
         return requestId != null ? requestId : UUID.randomUUID().toString().substring(0, 8);
     }
 
-    private String extractUserId() {
+    private String extractUserRef() {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null
                 && authentication.isAuthenticated()
                 && !"anonymousUser".equals(authentication.getName())) {
-            return authentication.getName();
+            return LogFingerprint.of(authentication.getName());
         }
         return null;
     }

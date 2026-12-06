@@ -140,6 +140,6 @@ public class JdbcUserDetailsService implements UserDetailsService {
      */
     private void logAuthenticationError(final String username, final Exception e) {
         AUDIT_LOGGER.error("Error loading user details: username={}, error={}", username, e.getMessage());
-        LOGGER.error("Unexpected error loading user: {}", username, e);
+        LOGGER.error("Unexpected error loading user details", e);
     }
 }

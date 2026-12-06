@@ -160,21 +160,13 @@ public class DeckUseCaseService implements DeckUseCase {
 
         // Audit log (writes to both audit.log and application.log)
         if (isNew) {
-            AUDIT_LOGGER.info(
-                    "Deck created: deckId={}, title='{}', userId={}",
-                    savedDeck.getId(),
-                    savedDeck.getTitle(),
-                    savedDeck.getUserId());
+            AUDIT_LOGGER.info("Deck created: deckId={}, userId={}", savedDeck.getId(), savedDeck.getUserId());
 
             // Publish event to invalidate UI caches
             eventPublisher.publishEvent(
                     new DeckModifiedEvent(this, savedDeck.getUserId(), savedDeck.getId(), ModificationType.CREATED));
         } else {
-            AUDIT_LOGGER.info(
-                    "Deck updated: deckId={}, title='{}', userId={}",
-                    savedDeck.getId(),
-                    savedDeck.getTitle(),
-                    savedDeck.getUserId());
+            AUDIT_LOGGER.info("Deck updated: deckId={}, userId={}", savedDeck.getId(), savedDeck.getUserId());
 
             // Publish event to invalidate UI caches
             eventPublisher.publishEvent(
@@ -206,7 +198,7 @@ public class DeckUseCaseService implements DeckUseCase {
         deckRepository.deleteById(id);
 
         // Audit log (writes to both audit.log and application.log)
-        AUDIT_LOGGER.warn("Deck deleted: id={}, title='{}', userId={}", id, deck.getTitle(), deck.getUserId());
+        AUDIT_LOGGER.warn("Deck deleted: id={}, userId={}", id, deck.getUserId());
 
         // Publish event to invalidate UI caches
         eventPublisher.publishEvent(new DeckModifiedEvent(this, deck.getUserId(), id, ModificationType.DELETED));

@@ -6,7 +6,7 @@
     <!-- Console appender with professional color highlighting -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{HH:mm:ss.SSS} [%15.15thread] %highlight(%-5level) %cyan(%-50.50logger{49}) [%yellow(%X{requestId:-})] [%blue(%X{userId:-})] : %m%n%ex</pattern>
+            <pattern>%d{HH:mm:ss.SSS} [%15.15thread] %highlight(%-5level) %cyan(%-50.50logger{49}) [%yellow(%X{requestId:-})] [%blue(%X{userRef:-})] : %m%n%ex</pattern>
         </encoder>
     </appender>
     
@@ -28,7 +28,7 @@
             <totalSizeCap>3GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userId:-}] - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userRef:-}] - %msg%n</pattern>
         </encoder>
     </appender>
     
@@ -42,7 +42,7 @@
             <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userId:-}] - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userRef:-}] - %msg%n</pattern>
         </encoder>
     </appender>
     
@@ -55,7 +55,7 @@
             <totalSizeCap>2GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} [%X{requestId:-}] [%X{userId:-}] - %msg%n%ex{full}</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} [%X{requestId:-}] [%X{userRef:-}] - %msg%n%ex{full}</pattern>
         </encoder>
     </appender>
     
@@ -72,7 +72,7 @@
             <totalSizeCap>2GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} [%X{requestId:-}] [%X{userId:-}] - %msg%n%ex{full}</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} [%X{requestId:-}] [%X{userRef:-}] - %msg%n%ex{full}</pattern>
         </encoder>
     </appender>
     
@@ -91,7 +91,7 @@
             <totalSizeCap>1GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userId:-}] - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userRef:-}] - %msg%n</pattern>
         </encoder>
     </appender>
     
@@ -104,7 +104,7 @@
             <totalSizeCap>5GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userId:-}] - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{60} [%X{requestId:-}] [%X{userRef:-}] - %msg%n</pattern>
         </encoder>
     </appender>
     

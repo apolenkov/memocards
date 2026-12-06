@@ -373,7 +373,7 @@ public class DeckView extends Composite<VerticalLayout>
         final Optional<Deck> deckOpt = deckUseCase.getDeckById(deckId);
         if (deckOpt.isPresent()) {
             currentDeck = deckOpt.get();
-            LOGGER.info("Deck loaded successfully: {}", currentDeck.getTitle());
+            LOGGER.debug("Deck loaded: deckId={}", deckId);
         } else {
             LOGGER.warn("Deck not found with ID: {}", deckId);
             throw new EntityNotFoundException(
