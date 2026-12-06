@@ -16,7 +16,7 @@
 
 ## Quality Gates
 - Unit + integration tests must pass
-- Coverage ≥ 70% (adjust per module)
+- Coverage floor: domain, model and service packages ≥ 50% lines on unit tests (`jacocoTestCoverageVerification`)
 - OWASP Dependency Check: no HIGH/Critical vulns
 - Image scan: no HIGH/Critical
 - Lint: zero errors (Spotless/Checkstyle/SpotBugs)

@@ -264,10 +264,8 @@ jacoco {
 
 tasks.withType<Test> {
     group = JavaBasePlugin.VERIFICATION_GROUP
-    description = "Run tests"
 
-    // Exclude only UI by default for all Test tasks
-    useJUnitPlatform { }
+    useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")
         showExceptions = true
@@ -278,6 +276,12 @@ tasks.withType<Test> {
         junitXml.required.set(true)
         html.required.set(true)
     }
+}
+
+// Unit tests: fast, no Docker. Integration tests run in their own task below.
+tasks.named<Test>("test") {
+    description = "Runs unit tests (integration tests excluded)"
+    exclude("**/*IntegrationTest.class")
     finalizedBy(tasks.named("jacocoTestReport"))
 }
 
@@ -292,7 +296,6 @@ tasks.register<Test>("integrationTest") {
 
     // Only run tests that extend BaseIntegrationTest
     include("**/*IntegrationTest.class")
-    include("**/BaseIntegrationTest.class")
 
     // Enable TestContainers reuse for CI
     systemProperty("testcontainers.reuse.enable", "true")
@@ -308,8 +311,6 @@ tasks.register<Test>("integrationTest") {
         junitXml.required.set(true)
         html.required.set(true)
     }
-
-    finalizedBy(tasks.named("jacocoTestReport"))
 }
 
 tasks.jacocoTestReport {
@@ -320,6 +321,29 @@ tasks.jacocoTestReport {
         csv.required.set(false)
     }
     finalizedBy(tasks.named("jacocoTestCoverageVerification"))
+}
+
+// Coverage gate on the business core (domain, model, service), measured on unit tests.
+// Vaadin views and Spring wiring are not gated: views have no browser tests yet,
+// wiring is exercised by the integration tests. Raise the floor as coverage grows.
+tasks.jacocoTestCoverageVerification {
+    classDirectories.setFrom(
+        sourceSets["main"].output.asFileTree.matching {
+            include(
+                "org/apolenkov/application/domain/**",
+                "org/apolenkov/application/model/**",
+                "org/apolenkov/application/service/**",
+            )
+        },
+    )
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.50".toBigDecimal()
+            }
+        }
+    }
 }
 
 /*
@@ -333,8 +357,6 @@ tasks.withType<JavaCompile> {
             "-Xlint:all,-serial,-processing",
         ),
     )
-
-    dependsOn("spotlessApply")
 }
 
 /*
