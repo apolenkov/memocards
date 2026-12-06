@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -83,7 +84,7 @@ public class CardScheduleJdbcAdapter implements CardScheduleRepository {
             return result;
         }
         final Set<Long> ids = new TreeSet<>(cardIdsAscending);
-        final String sql = String.format(CardScheduleSqlQueries.SELECT_FOR_UPDATE_TEMPLATE, placeholders(ids.size()));
+        final String sql = buildInClauseSql(CardScheduleSqlQueries.SELECT_FOR_UPDATE_TEMPLATE, ids.size());
         jdbcTemplate.query(
                 sql,
                 ps -> {
@@ -93,9 +94,7 @@ public class CardScheduleJdbcAdapter implements CardScheduleRepository {
                         index++;
                     }
                 },
-                rs -> {
-                    result.put(rs.getLong("card_id"), mapSchedule(rs));
-                });
+                (RowCallbackHandler) rs -> result.put(rs.getLong("card_id"), mapSchedule(rs)));
         return result;
     }
 
@@ -172,6 +171,10 @@ public class CardScheduleJdbcAdapter implements CardScheduleRepository {
 
     private static String placeholders(final int count) {
         return "?,".repeat(Math.max(0, count - 1)) + "?";
+    }
+
+    private static String buildInClauseSql(final String sqlTemplate, final int paramCount) {
+        return String.format(sqlTemplate, placeholders(paramCount));
     }
 
     private static void setNullableDate(final PreparedStatement ps, final int index, final LocalDate value)

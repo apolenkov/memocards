@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -40,6 +41,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
+@SuppressWarnings("PMD.ExcessiveImports") // A test of the whole path touches many collaborators
 @ExtendWith(MockitoExtension.class)
 @DisplayName("StatsService schedule recording tests")
 class StatsServiceScheduleTest {
@@ -222,8 +224,9 @@ class StatsServiceScheduleTest {
                 .when(accessGuard)
                 .requireCardInOwnedDeck(DECK_ID, 99L);
 
-        assertThatThrownBy(() -> service.recordSession(session(List.of(1L, 99L), null)))
-                .isInstanceOf(AccessDeniedException.class);
+        final SessionStatsDto dto = session(List.of(1L, 99L), null);
+
+        assertThatThrownBy(() -> service.recordSession(dto)).isInstanceOf(AccessDeniedException.class);
 
         verify(statsRepository, never()).appendSession(any(), any());
         verifyNoInteractions(cardScheduleRepository);
@@ -238,8 +241,9 @@ class StatsServiceScheduleTest {
                 .when(accessGuard)
                 .requireCardInOwnedDeck(DECK_ID, 99L);
 
-        assertThatThrownBy(() -> service.recordSession(session(List.of(1L), List.of(99L))))
-                .isInstanceOf(AccessDeniedException.class);
+        final SessionStatsDto dto = session(List.of(1L), List.of(99L));
+
+        assertThatThrownBy(() -> service.recordSession(dto)).isInstanceOf(AccessDeniedException.class);
 
         verify(statsRepository, never()).appendSession(any(), any());
         verifyNoInteractions(cardScheduleRepository);
@@ -251,8 +255,9 @@ class StatsServiceScheduleTest {
         final List<Long> hard = new java.util.ArrayList<>();
         hard.add(null);
 
-        assertThatThrownBy(() -> service.recordSession(session(null, hard)))
-                .isInstanceOf(IllegalArgumentException.class);
+        final SessionStatsDto dto = session(null, hard);
+
+        assertThatThrownBy(() -> service.recordSession(dto)).isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(cardScheduleRepository);
     }
@@ -264,7 +269,7 @@ class StatsServiceScheduleTest {
         service.recordSession(session(List.of(), List.of()));
 
         verifyNoInteractions(cardScheduleRepository);
-        verify(statsRepository, org.mockito.Mockito.times(2)).appendSession(any(), eq(TODAY));
+        verify(statsRepository, times(2)).appendSession(any(), eq(TODAY));
     }
 
     @Test

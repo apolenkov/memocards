@@ -37,6 +37,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * Checks on a real database how practice sessions move the schedule of cards.
  * The tests commit their data (the service has its own transaction) and delete the users they created.
  */
+@SuppressWarnings("PMD.ExcessiveImports") // A test of the whole path touches many collaborators
 @Import(MutableClockConfiguration.class)
 @DisplayName("Stats service schedule integration tests")
 class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
@@ -100,7 +101,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("A new card answered know goes to box 1, is due tomorrow, introduced today and marked known")
     void newCardKnow() {
-        record(List.of(first), null);
+        answer(List.of(first), null);
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(1, DAY.plusDays(1), 0, 1, DAY, DAY));
         assertThat(statsRepository.getKnownCardIds(deck.getId())).containsExactly(first);
@@ -111,7 +112,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("A new card answered hard goes to box 0, is due today, introduced today and not marked known")
     void newCardHard() {
-        record(null, List.of(first));
+        answer(null, List.of(first));
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY, 0, 1, DAY, DAY));
         assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
@@ -122,13 +123,13 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("Know and hard answers on later days climb the ladder and fall back to box 0")
     void answersMoveTheSchedule() {
-        record(List.of(first), null);
+        answer(List.of(first), null);
         clock.setDate(DAY.plusDays(1));
-        record(List.of(first), null);
+        answer(List.of(first), null);
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(2, DAY.plusDays(4), 0, 2, DAY, DAY.plusDays(1)));
 
         clock.setDate(DAY.plusDays(4));
-        record(null, List.of(first));
+        answer(null, List.of(first));
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY.plusDays(4), 1, 3, DAY, DAY.plusDays(4)));
     }
@@ -136,10 +137,10 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("A repeated session on the same day: know twice keeps the first state")
     void knowTwiceSameDay() {
-        record(List.of(first), null);
+        answer(List.of(first), null);
         final CardSchedule afterFirst = scheduleOf(first);
 
-        record(List.of(first), null);
+        answer(List.of(first), null);
 
         assertThat(scheduleOf(first)).isEqualTo(afterFirst);
         assertThat(countKnownRows(first)).isEqualTo(1);
@@ -148,11 +149,11 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("A repeated session on the same day: hard after know applies, know after hard applies")
     void hardAfterKnowAndKnowAfterHardSameDay() {
-        record(List.of(first), null);
-        record(null, List.of(first));
+        answer(List.of(first), null);
+        answer(null, List.of(first));
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY, 1, 2, DAY, DAY));
 
-        record(List.of(first), null);
+        answer(List.of(first), null);
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(1, DAY.plusDays(1), 1, 3, DAY, DAY));
     }
@@ -165,7 +166,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         scheduleRepository.update(first, new CardSchedule(2, DAY.plusDays(4), 0, 0, null, null));
         final int percentBefore = statsUseCase.getDeckProgressPercent(deck.getId(), 2);
 
-        record(null, List.of(first));
+        answer(null, List.of(first));
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(0, DAY, 1, 1, null, DAY));
         assertThat(statsRepository.getKnownCardIds(deck.getId())).containsExactly(first);
@@ -179,7 +180,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         scheduleRepository.insertPlaceholders(List.of(first), DAY);
         scheduleRepository.update(first, new CardSchedule(2, DAY.plusDays(4), 0, 0, null, null));
 
-        record(List.of(first), null);
+        answer(List.of(first), null);
 
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(3, DAY.plusDays(7), 0, 1, null, DAY));
         assertThat(scheduleRepository.countIntroducedOn(deck.getId(), DAY)).isZero();
@@ -191,7 +192,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         statsUseCase.setCardKnown(deck.getId(), first, true);
         assertThat(scheduleRepository.findNewCardIds(deck.getId(), 10)).containsExactly(first, second);
 
-        record(List.of(second), null);
+        answer(List.of(second), null);
         statsUseCase.setCardKnown(deck.getId(), second, false);
 
         assertThat(scheduleOf(second).box()).isEqualTo(1);
@@ -203,7 +204,9 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         final Deck foreignDeck = deckRepository.save(new Deck(null, stranger.getId(), "Foreign", ""));
         final long foreignCard = newCard(foreignDeck);
 
-        assertThatThrownBy(() -> record(List.of(first, foreignCard), null)).isInstanceOf(AccessDeniedException.class);
+        final List<Long> known = List.of(first, foreignCard);
+
+        assertThatThrownBy(() -> answer(known, null)).isInstanceOf(AccessDeniedException.class);
 
         assertNothingChanged(foreignCard);
     }
@@ -214,8 +217,10 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         final Deck foreignDeck = deckRepository.save(new Deck(null, stranger.getId(), "Foreign", ""));
         final long foreignCard = newCard(foreignDeck);
 
-        assertThatThrownBy(() -> record(List.of(first), List.of(foreignCard)))
-                .isInstanceOf(AccessDeniedException.class);
+        final List<Long> known = List.of(first);
+        final List<Long> hard = List.of(foreignCard);
+
+        assertThatThrownBy(() -> answer(known, hard)).isInstanceOf(AccessDeniedException.class);
 
         assertNothingChanged(foreignCard);
     }
@@ -226,7 +231,9 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         final Deck other = deckRepository.save(new Deck(null, owner.getId(), "Other", ""));
         final long otherCard = newCard(other);
 
-        assertThatThrownBy(() -> record(null, List.of(otherCard))).isInstanceOf(AccessDeniedException.class);
+        final List<Long> hard = List.of(otherCard);
+
+        assertThatThrownBy(() -> answer(null, hard)).isInstanceOf(AccessDeniedException.class);
 
         assertThat(scheduleRepository.findNewCardIds(other.getId(), 10)).containsExactly(otherCard);
     }
@@ -236,7 +243,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
     void resetMakesCardsNewAgain() {
         final Deck other = deckRepository.save(new Deck(null, owner.getId(), "Other", ""));
         final long otherCard = newCard(other);
-        record(List.of(first), List.of(second));
+        answer(List.of(first), List.of(second));
         statsUseCase.setCardKnown(other.getId(), otherCard, true);
         signIn(owner);
         final SessionStatsDto otherSession = SessionStatsDto.builder()
@@ -274,7 +281,7 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
                 .isZero();
     }
 
-    private void record(final List<Long> known, final List<Long> hard) {
+    private void answer(final List<Long> known, final List<Long> hard) {
         final int knownCount = known == null ? 0 : known.size();
         final int hardCount = hard == null ? 0 : hard.size();
         statsUseCase.recordSession(SessionStatsDto.builder()

@@ -151,17 +151,17 @@ class CardScheduleMigrationIntegrationTest extends BaseIntegrationTest {
     }
 
     private long insertUser() {
-        final Long id = jdbc.queryForObject(
+        final Long userId = jdbc.queryForObject(
                 "INSERT INTO users (email, password_hash, name) VALUES (?, 'hash', 'migration') RETURNING id",
                 Long.class,
                 "migration-" + UUID.randomUUID() + "@example.com");
-        return id == null ? 0L : id;
+        return userId == null ? 0L : userId;
     }
 
     private long insertDeck(final long userId, final String title) {
-        final Long id = jdbc.queryForObject(
+        final Long deckId = jdbc.queryForObject(
                 "INSERT INTO decks (user_id, title) VALUES (?, ?) RETURNING id", Long.class, userId, title);
-        return id == null ? 0L : id;
+        return deckId == null ? 0L : deckId;
     }
 
     private List<Long> insertCards(final long deckId, final int number) {

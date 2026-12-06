@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeSet;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
@@ -342,7 +343,7 @@ public class StatsService implements StatsUseCase {
     private void applySchedule(final SessionStatsDto sessionData, final LocalDate today) {
         final Set<Long> known = toSet(sessionData.knownCardIdsDelta());
         final Set<Long> hard = toSet(sessionData.hardCardIds());
-        final TreeSet<Long> ascending = new TreeSet<>(known);
+        final SortedSet<Long> ascending = new TreeSet<>(known);
         ascending.addAll(hard);
         if (ascending.isEmpty()) {
             return;

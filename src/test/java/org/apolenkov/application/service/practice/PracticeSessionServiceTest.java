@@ -329,12 +329,29 @@ class PracticeSessionServiceTest {
     void shouldRecordSessionWithHardCardIds() {
         sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
 
-        sessionService.recordSession(1L, 3, 1, 2, Duration.ofMinutes(1), 1000L, List.of(1L), List.of(2L, 3L));
+        final SessionStatsDto sessionData = SessionStatsDto.builder()
+                .deckId(1L)
+                .viewed(3)
+                .correct(1)
+                .hard(2)
+                .sessionDurationMs(60000L)
+                .totalAnswerDelayMs(1000L)
+                .knownCardIdsDelta(List.of(1L))
+                .hardCardIds(List.of(2L, 3L))
+                .build();
 
-        final ArgumentCaptor<SessionStatsDto> captor = ArgumentCaptor.forClass(SessionStatsDto.class);
-        verify(statsService).recordSession(captor.capture());
-        assertThat(captor.getValue().knownCardIdsDelta()).containsExactly(1L);
-        assertThat(captor.getValue().hardCardIds()).containsExactly(2L, 3L);
+        sessionService.recordSession(sessionData);
+
+        verify(statsService).recordSession(sessionData);
+    }
+
+    @Test
+    @DisplayName("Should refuse null session statistics")
+    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
+    void shouldRefuseNullSessionStatistics() {
+        sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
+
+        assertThatThrownBy(() -> sessionService.recordSession(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
