@@ -29,8 +29,6 @@ class PracticeSettingsServiceTest {
                 .isTrue();
     }
 
-    // ==================== Default Count Tests ====================
-
     @Test
     @DisplayName("Should return default count")
     void shouldReturnDefaultCount() {
@@ -71,8 +69,6 @@ class PracticeSettingsServiceTest {
         assertThat(settingsService.getDefaultCount()).isEqualTo(1);
     }
 
-    // ==================== Random Order Tests ====================
-
     @Test
     @DisplayName("Should return default random order as true")
     void shouldReturnDefaultRandomOrderAsTrue() {
@@ -92,8 +88,6 @@ class PracticeSettingsServiceTest {
         // Then
         assertThat(settingsService.isDefaultRandomOrder()).isFalse();
     }
-
-    // ==================== Practice Direction Tests ====================
 
     @Test
     @DisplayName("Should return default direction as FRONT_TO_BACK")

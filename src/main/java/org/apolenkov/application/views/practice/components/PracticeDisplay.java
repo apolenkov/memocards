@@ -115,8 +115,6 @@ public final class PracticeDisplay extends Composite<VerticalLayout> {
         deckTitle.addClassName(PracticeConstants.PRACTICE_VIEW_DECK_TITLE_CLASS);
     }
 
-    // ==================== Public API ====================
-
     /**
      * Updates the deck title display.
      *

@@ -30,8 +30,6 @@ class UserSettingsServiceTest {
         settingsService = new UserSettingsService(repository);
     }
 
-    // ==================== Constructor Tests ====================
-
     @Test
     @DisplayName("Should throw exception when repository is null")
     @SuppressWarnings("ConstantConditions") // Intentional null test
@@ -40,8 +38,6 @@ class UserSettingsServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("UserSettingsRepository cannot be null");
     }
-
-    // ==================== SetPreferredLocale Tests ====================
 
     @Test
     @DisplayName("Should save preferred locale")

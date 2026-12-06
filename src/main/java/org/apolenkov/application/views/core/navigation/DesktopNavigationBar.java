@@ -37,8 +37,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DesktopNavigationBar.class);
 
-    // ==================== Dependencies ====================
-
     private final transient TopMenuAuthService authService;
     private final transient TopMenuLogoutDialog logoutDialog;
     private final transient PracticeSettingsService practiceSettingsService;
@@ -49,8 +47,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
 
     // Tracks authentication state to prevent unnecessary refreshes
     private boolean wasAuthenticated = false;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new DesktopNavigationBar with required dependencies.
@@ -70,8 +66,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
         this.practiceSettingsService = settingsService;
         this.settingsComponents = settingsComponentsService;
     }
-
-    // ==================== Lifecycle ====================
 
     /**
      * Initializes the navigation bar components when attached to the UI.
@@ -134,8 +128,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
             wasAuthenticated = isAuthenticated;
         }
     }
-
-    // ==================== Layout Creation ====================
 
     /**
      * Creates the left section of the navigation bar containing logo and user greeting.
@@ -210,8 +202,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
         return buttonsLayout;
     }
 
-    // ==================== Button Creation ====================
-
     /**
      * Creates a decks navigation button.
      *
@@ -278,8 +268,6 @@ public class DesktopNavigationBar extends HorizontalLayout implements LocaleChan
         button.getElement().setAttribute(CoreConstants.DATA_TEST_ID_ATTRIBUTE, CoreConstants.NAV_LOGOUT_TEST_ID);
         return button;
     }
-
-    // ==================== Locale Change Observer ====================
 
     /**
      * Refreshes menu items when locale changes to update translations.

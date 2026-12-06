@@ -13,11 +13,15 @@ public final class UserSqlQueries {
     }
 
     /**
-     * SQL query to select all users.
+     * SQL query to select all users with their roles (optimized single query).
+     * Uses LEFT JOIN and ARRAY_AGG to fetch every user and the roles of every user in one query.
      */
-    public static final String SELECT_ALL_USERS = """
-            SELECT u.id, u.email, u.password_hash, u.name, u.created_at
+    public static final String SELECT_ALL_USERS_WITH_ROLES = """
+            SELECT u.id, u.email, u.password_hash, u.name, u.created_at,
+                   COALESCE(ARRAY_AGG(ur.role ORDER BY ur.role) FILTER (WHERE ur.role IS NOT NULL), ARRAY[]::TEXT[]) as roles
             FROM users u
+            LEFT JOIN user_roles ur ON ur.user_id = u.id
+            GROUP BY u.id, u.email, u.password_hash, u.name, u.created_at
             ORDER BY u.created_at DESC
             """;
 
@@ -45,16 +49,6 @@ public final class UserSqlQueries {
             LEFT JOIN user_roles ur ON ur.user_id = u.id
             WHERE u.id = ?
             GROUP BY u.id, u.email, u.password_hash, u.name, u.created_at
-            """;
-
-    /**
-     * SQL query to select user roles by user ID.
-     */
-    public static final String SELECT_USER_ROLES = """
-            SELECT ur.role
-            FROM user_roles ur
-            WHERE ur.user_id = ?
-            ORDER BY ur.role
             """;
 
     /**

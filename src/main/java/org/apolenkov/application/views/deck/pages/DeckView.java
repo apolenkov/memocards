@@ -50,8 +50,6 @@ public class DeckView extends Composite<VerticalLayout>
      */
     private static final String INVALID_DECK_ID = "invalid-deck-id";
 
-    // ==================== Fields ====================
-
     // Dependencies
     private final transient DeckUseCase deckUseCase;
     private final transient CardUseCase cardUseCase;
@@ -73,8 +71,6 @@ public class DeckView extends Composite<VerticalLayout>
     private Registration deleteDeckClickListenerRegistration;
     private Registration filterChangeListenerRegistration;
 
-    // ==================== Constructor ====================
-
     /**
      * Creates a new DeckView with required dependencies.
      *
@@ -93,8 +89,6 @@ public class DeckView extends Composite<VerticalLayout>
         this.statsService = statsServiceParam;
         this.uiConfig = uiConfigParam;
     }
-
-    // ==================== Lifecycle Methods ====================
 
     /**
      * Initializes the view components after dependency injection is complete.
@@ -186,8 +180,6 @@ public class DeckView extends Composite<VerticalLayout>
             filterChangeListenerRegistration = null;
         }
     }
-
-    // ==================== Setup Methods ====================
 
     /**
      * Sets up event listeners for deck action buttons.
@@ -291,8 +283,6 @@ public class DeckView extends Composite<VerticalLayout>
         }
     }
 
-    // ==================== UI State Management ====================
-
     /**
      * Shows loading state while deck is being loaded.
      *
@@ -324,8 +314,6 @@ public class DeckView extends Composite<VerticalLayout>
         loadingContainer.add(loadingSection);
         contentContainer.add(loadingContainer);
     }
-
-    // ==================== Content Creation ====================
 
     /**
      * Creates the main deck content after successful deck loading.
@@ -365,8 +353,6 @@ public class DeckView extends Composite<VerticalLayout>
         deckContainer.add(detailHeader, cardContainer);
         contentContainer.add(deckContainer);
     }
-
-    // ==================== Data Loading ====================
 
     /**
      * Loads a deck by ID and initializes the view.
@@ -413,8 +399,6 @@ public class DeckView extends Composite<VerticalLayout>
             detailHeader.setDeckStats(statsText);
         }
     }
-
-    // ==================== Dialog Handlers ====================
 
     /**
      * Opens a dialog for creating or editing a card.

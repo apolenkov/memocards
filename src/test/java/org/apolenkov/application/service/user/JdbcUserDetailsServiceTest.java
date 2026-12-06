@@ -37,8 +37,6 @@ class JdbcUserDetailsServiceTest {
         userDetailsService = new JdbcUserDetailsService(userRepository);
     }
 
-    // ==================== Constructor Tests ====================
-
     @Test
     @DisplayName("Should create service successfully with valid repository")
     void shouldCreateServiceSuccessfully() {
@@ -48,8 +46,6 @@ class JdbcUserDetailsServiceTest {
         // Then
         assertThat(service).isNotNull();
     }
-
-    // ==================== LoadUserByUsername Tests ====================
 
     @Test
     @DisplayName("Should load user details successfully")
