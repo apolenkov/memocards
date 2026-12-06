@@ -71,8 +71,8 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 2. It runs `docker compose up -d --force-recreate` with `APP_IMAGE` set to the saved ID in the process environment.
    That variable outranks `.env`, so the old image starts even when `.env` still names the failed release. There is
    no `--pull`: an ID cannot be pulled.
-3. It waits for the health of the container and for an HTTP answer. Neither wait fails the play, so the summary is
-   always printed.
+3. When `docker compose` succeeded, it waits for the health of the container and for an HTTP answer. Neither wait fails the
+   play, so the summary is always printed.
 4. It fails the play with a summary. The first line says `completed`, `FAILED` or `was NOT ATTEMPTED`. After a
    `completed` the message names the saved image as "Restored image".
 
@@ -82,17 +82,20 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 - The backups pile up next to the files, one for each change. The playbook does not delete them.
 - On a first deploy no container runs, so there is nothing to restore and the block does not roll back. The summary
   says `was NOT ATTEMPTED` and asks for manual work. An HTTP answer without a started rollback does not count as success.
-- The rollback counts as `completed` when it was started and the container is healthy or the HTTP check answers 200.
+- The rollback counts as `completed` when `docker compose` started the previous image without an error and the container is
+  healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
+  The health is not asked then: the container that is up may be the one of the failed deploy.
 - The waits of `deploy.yml` use the shared `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
   last state of the container in `wait_results` by container name, and fails the play when that state is not the
   expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state.
-- The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck of the service needs up to its
-  start period (30 seconds) and one interval (10 seconds) to report `healthy` on a fresh volume.
+- The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck in `docker-compose.yml` has an
+  interval of 10 seconds and a start period of 30 seconds by default (`POSTGRES_HEALTHCHECK_START`). The 90 seconds are a
+  margin over those two numbers; the time to `healthy` was not measured on a server.
 - `scripts/check-container-wait.sh` runs the wait against a fake docker. A healthy, a slow, an unhealthy and a missing
   container, and the status field, are covered, with the number of `docker inspect` calls for each.
 - `scripts/check-rollback.sh` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
   files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
-  each summary, a first deploy, and a failing `docker compose`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
+  each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer). The variable `ROLLBACK_TASKS` runs the same cases against another file.
 - `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
   the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
   that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.

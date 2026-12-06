@@ -22,5 +22,7 @@ find_ansible() {
     echo "$1: ansible, uvx or pipx is required" >&2
     exit 2
   fi
-  echo "$1: ansible command: ${ANSIBLE[*]}"
+  local version
+  version="$("${ANSIBLE[@]}" --version 2>/dev/null | head -1 || true)"
+  echo "$1: ansible command: ${ANSIBLE[*]} (${version:-version unknown})"
 }

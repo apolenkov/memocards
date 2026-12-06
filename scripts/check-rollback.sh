@@ -122,6 +122,7 @@ echo "--- case 1: the previous image is healthy again, both files had backups"
 HEALTH="starting healthy" PREV="$PREV_ID" ENVBAK=1 COMPBAK=1 UP=0 COMPOSE_RC=0 run_case
 expect_only_summary_fails "only the summary fails"
 expect_text "summary says completed" "Deployment failed and rollback completed."
+expect_text "summary says that compose started the previous image" "Docker Compose: started the previous image"
 expect_text "summary names the restored image" "Restored image: ghcr.io/apolenkov/memocards:0.4 ($PREV_ID)"
 expect_log "compose starts the previous image by ID" "compose APP_IMAGE=$PREV_ID" calls.log
 expect_log ".env is the old one when compose starts" "OLD-ENV" compose-files.log
@@ -168,6 +169,23 @@ expect_text "summary says completed" "Deployment failed and rollback completed."
 
 echo "--- case 6: docker compose fails during the rollback"
 HEALTH="unhealthy" PREV="$PREV_ID" ENVBAK=1 COMPBAK=1 UP=0 COMPOSE_RC=1 run_case
+expect_only_summary_fails "only the summary fails"
+expect_text "summary says FAILED" "Deployment failed and rollback FAILED."
+
+# The container of the failed deploy can be up and healthy when docker compose fails. Its health says nothing about the
+# rollback: the summary must not call the rollback completed or name a restored image.
+echo "--- case 7: docker compose fails during the rollback, the container is healthy and HTTP answers 200"
+HEALTH="healthy" PREV="$PREV_ID" ENVBAK=1 COMPBAK=1 UP=1 COMPOSE_RC=1 run_case
+expect_only_summary_fails "only the summary fails"
+expect_text "summary says FAILED" "Deployment failed and rollback FAILED."
+expect_text "summary shows the exit code of compose" "Docker Compose: failed, exit code 1"
+expect_text "summary asks for manual work" "MANUAL INTERVENTION REQUIRED!"
+expect_no_text "summary does not name a restored image" "Restored image"
+expect_no_text "summary does not say completed" "rollback completed"
+expect_no_log "the health of the container is not asked after a failed compose" "inspect health" calls.log
+
+echo "--- case 8: docker compose fails during the rollback, docker cannot tell the health, HTTP answers 200"
+HEALTH="ERROR" PREV="$PREV_ID" ENVBAK=1 COMPBAK=1 UP=1 COMPOSE_RC=1 run_case
 expect_only_summary_fails "only the summary fails"
 expect_text "summary says FAILED" "Deployment failed and rollback FAILED."
 
