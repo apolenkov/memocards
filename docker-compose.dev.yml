@@ -4,8 +4,7 @@ services:
       - dev
     ports:
       - "127.0.0.1:8080:8080"
-    # Remove Traefik labels in dev mode (direct port access)
-    labels: []
+    # The Traefik labels of the base file stay in dev; nothing reads them because Traefik does not run here
     # Override container name to allow multiple dev instances
     container_name: ${APP_CONTAINER_NAME}
 
