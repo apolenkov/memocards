@@ -224,6 +224,23 @@ class PracticeSessionManagerTest {
 
         // Verify that the service was called with correct parameters
         verify(practiceSessionService)
-                .recordSession(eq(1L), eq(1), eq(1), eq(0), any(Duration.class), eq(1000L), eq(List.of(1L)));
+                .recordSession(
+                        eq(1L), eq(1), eq(1), eq(0), any(Duration.class), eq(1000L), eq(List.of(1L)), eq(List.of()));
+    }
+
+    @Test
+    @DisplayName("Should pass the cards marked hard to the session record")
+    void shouldPassHardCardIds() {
+        testCards = List.of(
+                new Card(1L, 1L, "Front 1", "Back 1", "Example 1"), new Card(2L, 1L, "Front 2", "Back 2", "Example 2"));
+        testSession = PracticeSession.create(1L, testCards, Instant.now());
+        PracticeSession session = sessionManager.markKnow(testSession);
+        session = sessionManager.markHard(session);
+
+        sessionManager.recordAndPersist(session, practiceSessionService);
+
+        verify(practiceSessionService)
+                .recordSession(
+                        eq(1L), eq(2), eq(1), eq(1), any(Duration.class), eq(0L), eq(List.of(1L)), eq(List.of(2L)));
     }
 }
