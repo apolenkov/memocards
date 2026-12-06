@@ -166,8 +166,9 @@ class StatsServiceScheduleConcurrencyIntegrationTest extends BaseIntegrationTest
     }
 
     private boolean someSessionWaitsForALock() {
-        final Integer count =
-                jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pg_locks WHERE NOT granted", Integer.class);
+        final Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')",
+                Integer.class);
         return count != null && count > 0;
     }
 

@@ -274,8 +274,6 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM deck_daily_stats WHERE deck_id = ?", Integer.class, deck.getId()))
                 .isZero();
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM known_cards", Integer.class))
-                .isNotNull();
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM known_cards WHERE card_id = ?", Integer.class, foreignCard))
                 .isZero();
