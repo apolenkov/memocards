@@ -10,7 +10,7 @@ English version: [how-it-was-built.md](how-it-was-built.md).
 (2025-11-08) нет строки `Co-Authored-By`. Публичная версия начинается 2026-11-18. Из 21 коммита в `master`
 с тех пор в 11 есть строка, которая называет модель Claude (Sonnet 5.5, Opus 5.5 или Haiku 5.5). Строка показывает
 участие, а не долю кода, поэтому доли на странице нет, а коммит без строки ничего не говорит об инструментах.
-Dependabot открывает обновления зависимостей раз в месяц ([`.github/dependabot.yml`](../.github/dependabot.yml)).
+Dependabot открывает обновления версий раз в месяц ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 
 С 2026-11-22 каждое изменение попадает в `master` через pull request: 18 из 18 коммитов на `ea2a88c`. Первые
 три коммита публичной версии, 2026-11-18, ушли в `master` напрямую. [Правила ревью](../REVIEW.md) требуют ревью в
@@ -31,9 +31,9 @@ Dependabot открывает обновления зависимостей ра
 
 ## До 2026 года
 
-С 2025-08-27 в репозитории лежал `.cursor/rules`: десять файлов `.mdc`, которые коммит `789d90c` называет
-правилами для "core AI behavior, code quality, UI/UX standards, documentation, and logging". Pull request
-[#15](https://github.com/apolenkov/memocards/pull/15) удалил папку (`b41ad4a`).
+Первый коммит, который добавляет `.cursor/rules` (`0c6cc19`, 2025-08-27), называется "chore: add standardized
+coding and communication rules". Набор файлов правил `.mdc` в этой папке менялся. Pull request
+[#15](https://github.com/apolenkov/memocards/pull/15) удалил последние десять из них (`b41ad4a`).
 
 ## Что пошло не так
 

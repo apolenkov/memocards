@@ -10,7 +10,7 @@ The repository starts on 2025-08-12. It was the graduation project of the OTUS c
 up to the graduation release `v0.9.1` (2025-11-08) carry no `Co-Authored-By` trailer. The public version starts on
 2026-11-18. Of the 21 commits on `master` since then, 11 carry a trailer that names a Claude model (Sonnet 5.5,
 Opus 5.5 or Haiku 5.5). The trailer shows participation, not a share of the code, so this page gives no share, and a
-commit without a trailer says nothing about the tools behind it. Dependabot opens dependency updates once a month
+commit without a trailer says nothing about the tools behind it. Dependabot opens version updates once a month
 ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 
 Since 2026-11-22 each change reaches `master` through a pull request: 18 of 18 commits at `ea2a88c`. The first
@@ -32,9 +32,9 @@ Architecture decisions are recorded in [docs/architecture/adr/](architecture/adr
 
 ## Before 2026
 
-From 2025-08-27 the repository held `.cursor/rules`: ten `.mdc` files, which the commit `789d90c` describes as rules
-for "core AI behavior, code quality, UI/UX standards, documentation, and logging". Pull request
-[#15](https://github.com/apolenkov/memocards/pull/15) removed the folder (`b41ad4a`).
+The first commit that adds `.cursor/rules` (`0c6cc19`, 2025-08-27) is titled "chore: add standardized coding and
+communication rules". The set of `.mdc` rule files in that folder changed over time. Pull request
+[#15](https://github.com/apolenkov/memocards/pull/15) removed the last ten of them (`b41ad4a`).
 
 ## What did not go well
 
