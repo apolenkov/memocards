@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.UUID;
 import org.apolenkov.application.BaseIntegrationTest;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
+import org.apolenkov.application.domain.port.StatsRepository;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
@@ -48,6 +50,9 @@ class DeckOwnershipIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private StatsUseCase statsUseCase;
+
+    @Autowired
+    private StatsRepository statsRepository;
 
     private User intruder;
     private Deck victimDeck;
@@ -120,6 +125,25 @@ class DeckOwnershipIntegrationTest extends BaseIntegrationTest {
         assertThatThrownBy(() -> statsUseCase.toggleCardKnown(deckId, cardId))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> statsUseCase.resetDeckProgress(deckId)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("A session cannot mark a card of another deck as known")
+    void sessionCannotMarkForeignCardKnown() {
+        final Deck own = deckRepository.save(new Deck(null, intruder.getId(), "Own deck", ""));
+        final SessionStatsDto session = SessionStatsDto.builder()
+                .deckId(own.getId())
+                .viewed(1)
+                .correct(1)
+                .hard(0)
+                .sessionDurationMs(1000L)
+                .totalAnswerDelayMs(500L)
+                .knownCardIdsDelta(List.of(victimCard.getId()))
+                .build();
+
+        assertThatThrownBy(() -> statsUseCase.recordSession(session)).isInstanceOf(AccessDeniedException.class);
+
+        assertThat(statsRepository.getKnownCardIds(own.getId())).isEmpty();
     }
 
     @Test

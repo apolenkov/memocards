@@ -3,6 +3,7 @@ package org.apolenkov.application.service.stats;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,6 +71,7 @@ public class StatsService implements StatsUseCase {
     @Transactional
     public void recordSession(final SessionStatsDto sessionData) {
         accessGuard.requireOwnedDeck(sessionData.deckId());
+        requireKnownCardsInDeck(sessionData);
         LOGGER.debug(
                 "Recording session: deckId={}, viewed={}, correct={}, hard={}",
                 sessionData.deckId(),
@@ -283,5 +285,24 @@ public class StatsService implements StatsUseCase {
         }
         accessGuard.requireOwnedDecks(deckIds);
         return statsRepository.getAggregatesForDecks(deckIds, LocalDate.now(ZoneId.systemDefault()));
+    }
+
+    /**
+     * Checks that every card the session marks as known lies in the session's deck.
+     *
+     * @param sessionData session data with the deck id and the known card ids
+     * @throws org.springframework.security.access.AccessDeniedException if a card is missing or lies in another deck
+     */
+    private void requireKnownCardsInDeck(final SessionStatsDto sessionData) {
+        final Collection<Long> delta = sessionData.knownCardIdsDelta();
+        if (delta == null) {
+            return;
+        }
+        for (final Long cardId : new LinkedHashSet<>(delta)) {
+            if (cardId == null) {
+                throw new IllegalArgumentException("Card id cannot be null");
+            }
+            accessGuard.requireCardInOwnedDeck(sessionData.deckId(), cardId);
+        }
     }
 }
