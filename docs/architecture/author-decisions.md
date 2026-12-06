@@ -34,7 +34,7 @@ The page adds no decision of its own and does not say who typed a given line. Se
 | Decision | Recorded in | Reason or cost as written there |
 |----------|-------------|---------------------------------|
 | Every third-party GitHub Action is pinned to a commit SHA; the PR branch name goes through `env`, not into the script text | commit `e4dfc81` (#2) | Commit message: a fork controls the branch name. |
-| Dependabot runs monthly; version updates land in one grouped pull request per run, security updates are grouped per ecosystem | commit `0820c42` (#5) | Not recorded |
+| Dependabot runs monthly; version updates of the npm, Gradle and GitHub Actions entries land in one grouped pull request per run, and their security updates are grouped per ecosystem; the Docker Compose images have their own group (`infrastructure-images`) and come in a separate pull request | commits `0820c42` (#5) and `b41ad4a` (#15, adds the Docker Compose entry) | Not recorded |
 | MIT license | commits `faf7a6f` (#1) and `e4dfc81` (#2) | Not recorded |
 | The coverage gate covers `domain`, `model` and `service` only, on unit tests; the floor is 60% of lines | `build.gradle.kts`; [testing-strategy.md](testing-strategy.md) (Coverage gate) | "Vaadin views are not gated. The floor is raised as coverage grows." |
 | No browser end-to-end tests; UI flows are checked by hand on `make demo` | [testing-strategy.md](testing-strategy.md) (Layers) | Not recorded |

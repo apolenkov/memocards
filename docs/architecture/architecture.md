@@ -354,7 +354,7 @@ sequenceDiagram
 after the transaction commits. An event reaches the caches of the session that caused it, not those of
 other open sessions of the same user. A rolled-back transaction that published an event drops nothing, because the cached
 data is still true; the card save and delete paths, which invalidate directly, drop the count of the deck even
-when the transaction rolls back, and the next page load counts again. Events stay inside one JVM, so several instances would need a shared invalidation
+when the transaction rolls back after the write, and the next page load counts again. Events stay inside one JVM, so several instances would need a shared invalidation
 channel; there is none.
 
 ---
