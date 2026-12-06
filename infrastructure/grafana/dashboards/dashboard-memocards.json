@@ -2126,7 +2126,7 @@
       ],
       "title": "Cache Size",
       "type": "timeseries",
-      "description": "Current size of Spring Cache (users, usersByEmail). Shows number of cached entries."
+      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the last session cache that dropped all entries of a deck."
     },
     {
       "datasource": {
