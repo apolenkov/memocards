@@ -121,4 +121,18 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
         LOGGER.debug("Marking password reset token as used: {}", id);
         jdbcTemplate.update(PasswordResetTokenSqlQueries.MARK_AS_USED, id);
     }
+
+    /**
+     * Marks password reset token as used if it is still unused and not expired.
+     * The check and the change are one UPDATE statement, so concurrent calls cannot both succeed.
+     *
+     * @param id the token ID to use
+     * @param now current time; the token must expire after it
+     * @return true if this call changed the row
+     */
+    @Override
+    public boolean consume(final long id, final LocalDateTime now) {
+        LOGGER.debug("Consuming password reset token: {}", id);
+        return jdbcTemplate.update(PasswordResetTokenSqlQueries.CONSUME, id, now) == 1;
+    }
 }

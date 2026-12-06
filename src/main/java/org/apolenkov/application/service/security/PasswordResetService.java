@@ -137,7 +137,8 @@ public class PasswordResetService implements PasswordResetUseCase {
      *
      * @param token password reset token to use
      * @param newPassword new password to set for user
-     * @return true if password was successfully reset, false if token is invalid
+     * @return true if password was successfully reset, false if token is unknown, used or expired
+     *     (also when another request used the same token first)
      * @throws IllegalArgumentException if token or newPassword is null or empty
      * @throws RuntimeException if database operation fails
      */
@@ -171,6 +172,13 @@ public class PasswordResetService implements PasswordResetUseCase {
             return false;
         }
 
+        // Use the token before the password changes: of two requests with the same token only one passes
+        if (!tokenRepository.consume(resetToken.getId(), LocalDateTime.now(ZoneId.systemDefault()))) {
+            AUDIT_LOGGER.warn(
+                    "Password reset attempt with a token used or expired meanwhile: userId={}", resetToken.getUserId());
+            return false;
+        }
+
         // Retrieve associated user
         final Optional<User> userOpt = userRepository.findById(resetToken.getUserId());
         if (userOpt.isEmpty()) {
@@ -180,14 +188,11 @@ public class PasswordResetService implements PasswordResetUseCase {
 
         final User user = userOpt.get();
 
-        // Securely hash and update password
-        user.setPasswordHash(passwordEncoder.encode(newPassword.trim()));
+        // Hash the password exactly as typed: registration and sign-in do not trim it either
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
 
         // Use UserUseCase to ensure proper cache invalidation (both Caffeine and RequestScoped)
         userUseCase.updateUser(user);
-
-        // Mark token as used to prevent reuse
-        tokenRepository.markAsUsed(resetToken.getId());
 
         AUDIT_LOGGER.info("Password reset successful: userId={}", user.getId());
 

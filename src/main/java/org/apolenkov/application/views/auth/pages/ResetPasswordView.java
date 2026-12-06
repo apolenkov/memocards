@@ -34,6 +34,11 @@ import org.apolenkov.application.views.shared.utils.NotificationHelper;
 @AnonymousAllowed
 public class ResetPasswordView extends BaseView implements HasUrlParameter<String>, BeforeEnterObserver {
 
+    /**
+     * Entity id put into the not-found error instead of the token, so the token reaches no log or page.
+     */
+    static final String TOKEN_ENTITY_ID = "password-reset-token";
+
     private final transient PasswordResetUseCase passwordResetUseCase;
     private String token;
     /**
@@ -116,9 +121,9 @@ public class ResetPasswordView extends BaseView implements HasUrlParameter<Strin
 
         // Validate token
         if (!passwordResetUseCase.isTokenValid(token)) {
-            // Throw exception for invalid token - will be caught by EntityNotFoundErrorHandler
+            // Caught by EntityNotFoundErrorHandler, which logs the id: pass a label, never the token
             throw new EntityNotFoundException(
-                    parameter,
+                    TOKEN_ENTITY_ID,
                     RouteConstants.LOGIN_ROUTE,
                     getTranslation(AuthConstants.AUTH_RESET_PASSWORD_INVALID_TOKEN_KEY));
         }

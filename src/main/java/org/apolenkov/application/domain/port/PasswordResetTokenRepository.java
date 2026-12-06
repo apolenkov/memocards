@@ -1,5 +1,6 @@
 package org.apolenkov.application.domain.port;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.apolenkov.application.model.PasswordResetToken;
 
@@ -40,4 +41,14 @@ public interface PasswordResetTokenRepository {
      * @param id token identifier to mark as used
      */
     void markAsUsed(long id);
+
+    /**
+     * Marks a token as used only if it is still unused and not expired, in one atomic step.
+     * Of several callers with the same token, only one gets true.
+     *
+     * @param id token identifier
+     * @param now current time; the token must expire after it
+     * @return true if this call used the token, false if it was already used or expired
+     */
+    boolean consume(long id, LocalDateTime now);
 }

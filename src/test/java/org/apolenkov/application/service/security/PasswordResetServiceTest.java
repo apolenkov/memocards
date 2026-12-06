@@ -1,10 +1,14 @@
 package org.apolenkov.application.service.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -30,6 +34,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class PasswordResetServiceTest {
 
     private static final String EMAIL = "user@example.com";
+    private static final String PLAIN_TOKEN = "4f6a2c8e-1d3b-4a5c-9e7f-0b1c2d3e4f5a";
+    private static final String NEW_PASSWORD = "New-passw0rd";
+    private static final String ENCODED = "encoded-hash";
+    private static final long TOKEN_ID = 5L;
+    private static final long USER_ID = 7L;
 
     @Mock
     private PasswordResetTokenRepository tokenRepository;
@@ -73,7 +82,7 @@ class PasswordResetServiceTest {
         service.requestPasswordReset(EMAIL);
 
         final ArgumentCaptor<String> sentToken = ArgumentCaptor.forClass(String.class);
-        verify(notifier).sendResetLink(org.mockito.ArgumentMatchers.eq(EMAIL), sentToken.capture());
+        verify(notifier).sendResetLink(eq(EMAIL), sentToken.capture());
         final ArgumentCaptor<PasswordResetToken> stored = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokenRepository).save(stored.capture());
 
@@ -136,5 +145,99 @@ class PasswordResetServiceTest {
         when(tokenRepository.findByToken(PasswordResetService.hashToken(hash))).thenReturn(Optional.empty());
 
         assertThat(service.isTokenValid(hash)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Should reset the password with a valid token")
+    void shouldResetPasswordWithValidToken() {
+        final User user = new User(USER_ID, EMAIL, "User");
+        storedToken(LocalDateTime.now().plusHours(1), false);
+        when(tokenRepository.consume(eq(TOKEN_ID), any(LocalDateTime.class))).thenReturn(true);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode(NEW_PASSWORD)).thenReturn(ENCODED);
+
+        assertThat(service.resetPassword(PLAIN_TOKEN, NEW_PASSWORD)).isTrue();
+
+        assertThat(user.getPasswordHash()).isEqualTo(ENCODED);
+        verify(userUseCase).updateUser(user);
+    }
+
+    @Test
+    @DisplayName("Should refuse an unknown token")
+    void shouldRefuseUnknownToken() {
+        when(tokenRepository.findByToken(PasswordResetService.hashToken(PLAIN_TOKEN)))
+                .thenReturn(Optional.empty());
+
+        assertThat(service.resetPassword(PLAIN_TOKEN, NEW_PASSWORD)).isFalse();
+
+        verify(tokenRepository, never()).consume(anyLong(), any());
+        verifyNoInteractions(passwordEncoder, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Should refuse a used token")
+    void shouldRefuseUsedToken() {
+        storedToken(LocalDateTime.now().plusHours(1), true);
+
+        assertThat(service.resetPassword(PLAIN_TOKEN, NEW_PASSWORD)).isFalse();
+
+        verify(tokenRepository, never()).consume(anyLong(), any());
+        verifyNoInteractions(passwordEncoder, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Should refuse an expired token")
+    void shouldRefuseExpiredToken() {
+        storedToken(LocalDateTime.now().minusMinutes(1), false);
+
+        assertThat(service.resetPassword(PLAIN_TOKEN, NEW_PASSWORD)).isFalse();
+
+        verify(tokenRepository, never()).consume(anyLong(), any());
+        verifyNoInteractions(passwordEncoder, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Should reject a blank new password")
+    void shouldRejectBlankPassword() {
+        assertThatThrownBy(() -> service.resetPassword(PLAIN_TOKEN, "   "))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verifyNoInteractions(tokenRepository, passwordEncoder, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Should keep the password when another request used the token first")
+    void shouldKeepPasswordWhenTokenConsumedMeanwhile() {
+        storedToken(LocalDateTime.now().plusHours(1), false);
+        when(tokenRepository.consume(eq(TOKEN_ID), any(LocalDateTime.class))).thenReturn(false);
+
+        assertThat(service.resetPassword(PLAIN_TOKEN, NEW_PASSWORD)).isFalse();
+
+        verify(userRepository, never()).findById(anyLong());
+        verifyNoInteractions(passwordEncoder, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Should encode the new password exactly as typed, spaces included")
+    void shouldEncodePasswordWithoutTrimming() {
+        final String withSpaces = "  New passw0rd  ";
+        storedToken(LocalDateTime.now().plusHours(1), false);
+        when(tokenRepository.consume(eq(TOKEN_ID), any(LocalDateTime.class))).thenReturn(true);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(new User(USER_ID, EMAIL, "User")));
+
+        service.resetPassword(PLAIN_TOKEN, withSpaces);
+
+        final ArgumentCaptor<CharSequence> encoded = ArgumentCaptor.forClass(CharSequence.class);
+        verify(passwordEncoder).encode(encoded.capture());
+        assertThat(encoded.getValue()).hasToString(withSpaces);
+    }
+
+    private void storedToken(final LocalDateTime expiresAt, final boolean used) {
+        final PasswordResetToken token =
+                new PasswordResetToken(PasswordResetService.hashToken(PLAIN_TOKEN), USER_ID, expiresAt);
+        token.setId(TOKEN_ID);
+        token.setUsed(used);
+        when(tokenRepository.findByToken(PasswordResetService.hashToken(PLAIN_TOKEN)))
+                .thenReturn(Optional.of(token));
     }
 }
