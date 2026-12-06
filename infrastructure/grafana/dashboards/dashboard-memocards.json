@@ -861,14 +861,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(hikaricp_connections) / sum(hikaricp_connections_max)) * 100",
+          "expr": "(sum(hikaricp_connections_active) / sum(hikaricp_connections_max)) * 100",
           "legendFormat": "{{pool}}",
           "refId": "A"
         }
       ],
       "title": "HikariCP Pool Usage (USE)",
       "type": "gauge",
-      "description": "Percentage of total connections (active + idle) vs maximum pool size. Shows pool utilization. Warning at 70%, critical at 90%"
+      "description": "Percentage of connections in use (active) vs maximum pool size, the same ratio the HikariCP alerts use. Warning at 70%, critical at 90%"
     },
     {
       "datasource": {
