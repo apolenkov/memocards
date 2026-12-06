@@ -28,7 +28,10 @@ There is no separate staging environment.
   template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
 - `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
   the template with Ansible and lets `docker compose` resolve the image of the app service. Seven combinations of
-  `app_image` and `app_version` are covered, among them a digest and a registry with a port.
+  `app_image` and `app_version` are covered, among them a digest and a registry with a port. It also checks that
+  `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
+- `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
+  removes, for sample outputs of `docker images`.
 
 ## Rollback
 
@@ -53,23 +56,35 @@ ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-v
   `ghcr.io` and the start of an older image were not exercised. The order of the pull and the `.env` write is read
   from the playbook, not run.
 
-### The "automatic rollback" in `deploy.yml`
+### The automatic rollback in `deploy.yml`
 
-When a deploy fails, a `rescue` block prints "Initiating Automatic Rollback". It does not restore the previous image.
-It saves the name of the running image but only prints it. It runs the same `docker compose up -d --force-recreate`
-against the environment file that the failed run has just written, so the same image starts again. After a passed
-health check the final message still names the saved image as "Restored image".
+The play writes the new `.env` before the deploy block. The template task keeps a backup of the old file when the
+content changes. Before it pulls, the block saves the name and the ID of the image that the app container runs. When a
+later task fails, the `rescue` block does three things:
 
-Do not rely on that message. Check the image ID of the running container:
-`docker inspect --format '{{.Image}}' memocards-app-prod`.
+1. It puts the backup of the old `.env` back. When the content did not change there is nothing to restore.
+2. It runs `docker compose up -d --force-recreate` with `APP_IMAGE` set to the saved ID in the process environment.
+   That variable outranks `.env`, so the old image starts even when `.env` still names the failed release. There is
+   no `--pull`: an ID cannot be pulled.
+3. It waits for the health check and fails the play. The message names the saved image as "Restored image".
+
+- The ID is used because a tag such as `latest` points to another image after the pull. After a rollback
+  `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows `sha256:...` instead of a tag. The next
+  normal deploy sets the tag again.
+- On a first deploy no container runs, so there is nothing to restore and the block does not roll back.
+- The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
+  variable wins over an env file that names another image (a throwaway project, two images).
+  The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files.
 
 ### Images on the server and in `ghcr.io`
 
 - The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
-- Each `deploy.yml` run removes local images of `ghcr.io/apolenkov/memocards`. It deletes all but the last three entries
-  of the `docker images` list. Docker prints that list newest first and the playbook does not sort it, so the oldest
-  entries stay and the previous release goes first.
-- A rollback target therefore has to be pulled from `ghcr.io`.
+- Each `deploy.yml` run removes local images of `ghcr.io/apolenkov/memocards`. It keeps the three newest by creation
+  time (`image_keep_count`) and the image that ran before the run. An image ID with several tags counts once. The
+  choice is the variable `images_to_remove` in `group_vars/all.yml`; `scripts/check-image-trim.sh` checks it.
+- Docker refuses to remove an image that a running container uses. The playbook accepts that refusal (exit code 1),
+  so a rollback to an old tag keeps the image it just started.
+- A rollback target older than the three newest has to be pulled from `ghcr.io`.
 
 A rollback does not undo Flyway migrations: a release that changes the schema needs its own down script.
 
