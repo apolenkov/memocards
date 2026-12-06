@@ -18,7 +18,8 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   which the production env template sets because production runs behind HTTPS.
 - Logout invalidates the session and deletes the session cookie.
 - Signing in changes the HTTP session id (`changeSessionId`), so an id known before sign-in is useless after it
-  (session fixation). The Vaadin UI state stays in the session. `AuthServiceSessionIntegrationTest` checks it.
+  (session fixation). The Vaadin UI state stays in the session; the demo run shows that `/decks` still works after
+  sign-in. `AuthServiceSessionIntegrationTest` checks the new id and the saved security context.
 - The login page shows one message for every failure; the reason goes to the audit log.
 - Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
   default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
@@ -34,7 +35,8 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   writes fail with `AccessDeniedException` and an audit log entry. The UI cannot bypass it: the check sits
   under the views, not in them.
 - A practice session can mark only cards of its own deck as known: `StatsService.recordSession` checks every card id
-  in the session against the deck (`sessionCannotMarkForeignCardKnown`).
+  in the session against the deck. `DeckOwnershipIntegrationTest` covers a card of another user and a card of
+  another deck of the same user.
 - News: `NewsService` itself requires `ROLE_ADMIN` to create, change or delete (`AdminAccessGuard`), so the
   check does not depend on the view.
 - `DeckOwnershipIntegrationTest` proves the deck rules on PostgreSQL.
@@ -83,7 +85,8 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Logging
 
-- The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests and deck changes.
+- The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests, and deck and
+  news changes (news lines carry the author and ids, not the title).
   It goes to `audit.log` only, which lives in `/app/logs` in the container, mounted from `APP_LOGS_PATH` on the
   host (default `./logs`). Files are rotated daily and kept for 365 days or 5 GB. Promtail reads container
   output, so audit lines are not in Loki or Grafana, and nothing copies the file off the host.
@@ -92,7 +95,8 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - Other lines the application writes, at every level, carry numeric ids instead of emails, deck titles, card text
   or search text. The one exception is the reset link line in `dev` and `make demo`, which names the account it
   is for. Stack traces from the PostgreSQL driver are logged as they come and can quote a value, for example
-  the email in a unique-constraint error.
+  the email in a unique-constraint error. Values that come from the address of the error page are cut and have
+  control characters replaced (`LogText`), so a caller cannot forge a log line.
 - `requestId` links the lines of one request. A client-supplied `X-Request-ID` is used only when it is a short
   token of letters, digits and dashes; otherwise the app generates one.
 - The MDC field `userRef` is a 12-character SHA-256 fingerprint of the login, and session ids are logged the
