@@ -158,7 +158,7 @@ public class DeckUseCaseService implements DeckUseCase {
         final boolean isNew = deck.getId() == null;
         final Deck savedDeck = deckRepository.save(deck);
 
-        // Audit log (writes to both audit.log and application.log)
+        // Audit log (writes to audit.log only)
         if (isNew) {
             AUDIT_LOGGER.info("Deck created: deckId={}, userId={}", savedDeck.getId(), savedDeck.getUserId());
 
@@ -197,7 +197,7 @@ public class DeckUseCaseService implements DeckUseCase {
 
         deckRepository.deleteById(id);
 
-        // Audit log (writes to both audit.log and application.log)
+        // Audit log (writes to audit.log only)
         AUDIT_LOGGER.warn("Deck deleted: id={}, userId={}", id, deck.getUserId());
 
         // Publish event to invalidate UI caches

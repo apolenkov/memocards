@@ -118,7 +118,6 @@
     <!-- Audit logger - security and business events -->
     <logger name="org.apolenkov.application.audit" level="INFO" additivity="false">
         <appender-ref ref="AUDIT_FILE"/>
-        <appender-ref ref="ASYNC_FILE"/>
     </logger>
     
     <!-- Application Security logger - brute-force detection, suspicious activity -->

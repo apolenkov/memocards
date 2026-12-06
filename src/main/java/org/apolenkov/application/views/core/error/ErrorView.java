@@ -133,10 +133,9 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
         errorState = new ErrorState(fromRoute, errorType, errorMessage, errorId);
 
         LOGGER.info(
-                "Extracted parameters: fromRoute={}, errorType={}, errorMessage={}, errorId={}",
+                "Extracted parameters: fromRoute={}, errorType={}, errorId={}",
                 errorState.fromRoute(),
                 errorState.errorType(),
-                errorState.errorMessage(),
                 errorState.errorId());
     }
 
@@ -226,7 +225,8 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
      * Processes error in development profile with detailed information.
      */
     private void processDevProfileError() {
-        LOGGER.info("Processing error in dev mode: {}", errorState);
+        LOGGER.info(
+                "Processing error in dev mode: errorType={}, errorId={}", errorState.errorType(), errorState.errorId());
         devInfo.updateDevInfo(errorState);
     }
 

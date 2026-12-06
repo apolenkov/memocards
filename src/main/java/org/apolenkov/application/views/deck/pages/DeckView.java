@@ -279,7 +279,7 @@ public class DeckView extends Composite<VerticalLayout>
             final long deckId = Long.parseLong(parameter);
             loadDeck(deckId);
         } catch (NumberFormatException e) {
-            LOGGER.warn("Invalid deck ID parameter: {}", parameter);
+            LOGGER.warn("Invalid deck ID parameter in deck route");
             // Throw exception for invalid ID - will be caught by EntityNotFoundErrorHandler
             throw new EntityNotFoundException(
                     parameter, RouteConstants.DECKS_ROUTE, getTranslation(DeckConstants.DECK_INVALID_ID_KEY));

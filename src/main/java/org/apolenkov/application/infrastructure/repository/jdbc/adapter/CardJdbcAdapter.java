@@ -393,7 +393,7 @@ public class CardJdbcAdapter implements CardRepository {
             final Object[] params = queryBuilder.getParametersWithPagination(limit, offset);
 
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug("Dynamic SQL: {} | Parameters: {}", sql, java.util.Arrays.toString(params));
+                LOGGER.debug("Dynamic SQL: {} | parameter count: {}", sql, params.length);
             }
 
             final List<CardDto> cardDtos = jdbcTemplate.query(sql, CARD_ROW_MAPPER, params);
@@ -437,7 +437,7 @@ public class CardJdbcAdapter implements CardRepository {
                 final Object[] params = queryBuilder.getParameters();
 
                 if (LOGGER.isDebugEnabled()) {
-                    LOGGER.debug("Dynamic COUNT SQL: {} | Parameters: {}", sql, java.util.Arrays.toString(params));
+                    LOGGER.debug("Dynamic COUNT SQL: {} | parameter count: {}", sql, params.length);
                 }
 
                 final Long count = jdbcTemplate.queryForObject(sql, Long.class, params);

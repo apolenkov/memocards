@@ -192,7 +192,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
                 startDefaultPractice();
             }
         } catch (NumberFormatException e) {
-            LOGGER.error("Invalid deck ID format: {}", parameter, e);
+            LOGGER.error("Invalid deck ID format in practice route");
             throw new EntityNotFoundException(
                     parameter, RouteConstants.DECKS_ROUTE, getTranslation(PracticeConstants.PRACTICE_INVALID_ID_KEY));
         }

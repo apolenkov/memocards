@@ -134,7 +134,7 @@ public class NewsJdbcAdapter implements NewsRepository {
         }
 
         final boolean isNew = news.getId() == null;
-        LOGGER.debug("Saving news: title='{}', isNew={}", news.getTitle(), isNew);
+        LOGGER.debug("Saving news: id={}, isNew={}", news.getId(), isNew);
 
         try {
             if (isNew) {
@@ -142,9 +142,9 @@ public class NewsJdbcAdapter implements NewsRepository {
             } else {
                 updateNews(news);
             }
-            LOGGER.debug("News saved: id={}, title='{}', isNew={}", news.getId(), news.getTitle(), isNew);
+            LOGGER.debug("News saved: id={}, isNew={}", news.getId(), isNew);
         } catch (DataAccessException e) {
-            throw new NewsPersistenceException("Failed to save news: " + news.getTitle(), e);
+            throw new NewsPersistenceException("Failed to save news: id=" + news.getId(), e);
         }
     }
 

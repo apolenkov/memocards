@@ -60,7 +60,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
 
             // Validate user exists and has password hash
             if (user == null || !hasValidPasswordHash(user)) {
-                // Security events: AUDIT_LOGGER writes to both audit.log and application.log
+                // Security events: AUDIT_LOGGER writes to audit.log only
                 if (user == null) {
                     AUDIT_LOGGER.warn("Authentication failed: username={}", username);
                 } else {
@@ -133,7 +133,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
     }
 
     /**
-     * Logs authentication error to both audit and application logs.
+     * Logs authentication error: the audit log gets the username, the application log gets the stack trace.
      *
      * @param username the username that failed
      * @param e the exception that occurred
