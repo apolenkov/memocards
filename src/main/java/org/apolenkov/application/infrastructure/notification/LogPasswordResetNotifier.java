@@ -10,11 +10,11 @@ import org.springframework.stereotype.Component;
 /**
  * Development adapter that writes the reset link to the application log.
  *
- * <p>The project has no mail integration. In the {@code dev} profile the developer reads the link
- * from the console instead of a mailbox. The adapter is not active in any other profile.</p>
+ * <p>The project has no mail integration. In the {@code dev} profile and in the local demo ({@code demo})
+ * the link is read from the log instead of a mailbox. The adapter is not active in any other profile.</p>
  */
 @Component
-@Profile("dev")
+@Profile({"dev", "demo"})
 public class LogPasswordResetNotifier implements PasswordResetNotifier {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LogPasswordResetNotifier.class);
@@ -27,6 +27,7 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
      */
     @Override
     public void sendResetLink(final String email, final String token) {
-        LOGGER.warn("DEV ONLY: password reset link for {}: /{}/{}", email, RouteConstants.RESET_PASSWORD_ROUTE, token);
+        LOGGER.warn(
+                "LOCAL ONLY: password reset link for {}: /{}/{}", email, RouteConstants.RESET_PASSWORD_ROUTE, token);
     }
 }

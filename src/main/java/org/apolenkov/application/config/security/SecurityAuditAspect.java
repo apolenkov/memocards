@@ -140,14 +140,8 @@ public class SecurityAuditAspect {
             if (vaadinRequest != null) {
                 final HttpServletRequest request = vaadinRequest.getHttpServletRequest();
 
-                // Check X-Forwarded-For header (for proxied requests)
-                final String xForwardedFor = request.getHeader("X-Forwarded-For");
-                if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-                    // X-Forwarded-For can contain multiple IPs, take first one
-                    return xForwardedFor.split(",")[0].trim();
-                }
-
-                // Fallback to remote address
+                // The servlet container resolves X-Forwarded-For from trusted proxies only
+                // (server.forward-headers-strategy=native), so a client cannot spoof its address here.
                 return request.getRemoteAddr();
             }
         } catch (RuntimeException e) {

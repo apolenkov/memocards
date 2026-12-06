@@ -9,11 +9,11 @@ import org.springframework.stereotype.Component;
 /**
  * Adapter for profiles without a delivery channel.
  *
- * <p>No mail integration exists yet, so outside the {@code dev} profile the link is not delivered.
+ * <p>No mail integration exists yet, so outside the {@code dev} and {@code demo} profiles the link is not delivered.
  * The adapter records that fact without the email address or the token.</p>
  */
 @Component
-@Profile("!dev")
+@Profile("!dev & !demo")
 public class UnconfiguredPasswordResetNotifier implements PasswordResetNotifier {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UnconfiguredPasswordResetNotifier.class);
