@@ -24,6 +24,8 @@ server {
     # Health check endpoint (bypass auth, direct to app)
     location /actuator/health {
         proxy_pass http://127.0.0.1:{{ app_port }}/actuator/health;
+        # Traefik routes by Host; without it this location would answer 404
+        proxy_set_header Host $host;
         access_log off;
     }
 
