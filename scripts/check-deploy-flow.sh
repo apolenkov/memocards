@@ -33,11 +33,13 @@ trap cleanup EXIT
 
 # A copy of the playbooks, with the files that a real run has and the repository does not: secrets.yml and an inventory.
 REPO="$WORK/repo"
-mkdir -p "$REPO/infrastructure"
-cp -R "$ROOT/infrastructure/ansible" "$REPO/infrastructure/ansible"
-cp "$ROOT/docker-compose.yml" "$REPO/docker-compose.yml"
 ANS="$REPO/infrastructure/ansible"
-cp "$ANS/secrets.yml.example" "$ANS/secrets.yml"
+mkdir -p "$ANS/roles/app"
+# Only what the run needs: no secrets.yml or vault password file of a developer is copied.
+cp -R "$ROOT/infrastructure/ansible/playbooks" "$ROOT/infrastructure/ansible/tasks" "$ROOT/infrastructure/ansible/inventory" "$ANS/"
+cp -R "$ROOT/infrastructure/ansible/roles/app/templates" "$ANS/roles/app/templates"
+cp "$ROOT/docker-compose.yml" "$REPO/docker-compose.yml"
+cp "$ROOT/infrastructure/ansible/secrets.yml.example" "$ANS/secrets.yml"
 printf '[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n' >"$ANS/inventory/flow-hosts.ini"
 
 # The stub of the one collection module the playbook uses.
@@ -91,8 +93,30 @@ OUT=""
 RC=0
 
 # Variables of the case, set before run_case: PG (answers of the postgres healthcheck), APP_STATUS (answers of the app
-# container status), PREV (id of the image that ran before, empty for a first deploy).
-PG="healthy" APP_STATUS="running" PREV="$PREV_ID"
+# container status), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags).
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS=""
+
+# Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
+# the play, off by the extra variable, the same PATH) must lead to the fake docker.
+cat >"$ANS/playbooks/gate.yml" <<'YML'
+---
+- name: Gate, docker is the fake one
+  hosts: vps
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Ask which docker runs
+      ansible.builtin.command: docker --version
+      register: gate
+      changed_when: false
+      failed_when: gate.stdout != "FAKE-DOCKER"
+YML
+mkdir -p "$FAKE_DIR"
+if ! (cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini gate.yml -e ansible_become=false >"$WORK/gate.out" 2>&1); then
+  echo "check-deploy-flow: the gate failed, the fake docker is not the one that runs; nothing was run" >&2
+  tail -15 "$WORK/gate.out" >&2
+  exit 2
+fi
 
 run_case() {
   rm -rf -- "$DEPLOY" "$FAKE_DIR"
@@ -111,7 +135,7 @@ run_case() {
     "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1" >"$FAKE_DIR/images"
   OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini deploy.yml \
     -e ansible_become=false -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" -e wait_retries=1 -e wait_delay=0 \
-    -e rollback_http_retries=1 -e rollback_http_delay=0 2>&1)" && RC=0 || RC=$?
+    -e rollback_http_retries=1 -e rollback_http_delay=0 ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
   printf '%s\n' "$OUT" >"$WORK/last-run.log"
   OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
 }
@@ -124,8 +148,8 @@ expect_no_text() { if grep -qF -- "$2" <<<"$OUT"; then bad "$1 (found \"$2\")"; 
 expect_log() { if grep -qF -- "$2" "$FAKE_DIR/$3" 2>/dev/null; then ok "$1"; else bad "$1 (no \"$2\" in $3)"; fi; }
 expect_no_log() { if grep -qF -- "$2" "$FAKE_DIR/$3" 2>/dev/null; then bad "$1 (found \"$2\" in $3)"; else ok "$1"; fi; }
 expect_count() { # $1 name, $2 pattern, $3 file in FAKE_DIR, $4 expected number of matching lines
-  local n
-  n="$(grep -c -- "$2" "$FAKE_DIR/$3" 2>/dev/null || true)"
+  local n=0
+  if [ -f "$FAKE_DIR/$3" ]; then n="$(grep -c -- "$2" "$FAKE_DIR/$3" || true)"; fi
   if [ "$n" = "$4" ]; then ok "$1"; else bad "$1 ($n lines match \"$2\" in $3, expected $4)"; fi
 }
 expect_file() { if [ "$(cat "$2")" = "$3" ]; then ok "$1"; else bad "$1 (got: $(cat "$2"))"; fi; }
@@ -177,6 +201,19 @@ expect_rc "the play fails" fail
 expect_text "the wait names the state" "memocards-app-prod is restarting after 1 retries"
 expect_text "the wait gives the likely causes" "This usually indicates an application startup error"
 expect_text "the rollback completes" "Deployment failed and rollback completed."
+
+# A run limited by tags does not enter the deploy block. The tasks tagged always must not need what only the block sets.
+echo "--- case 5: ansible-playbook --tags config (the block does not run)"
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="config" run_case
+expect_rc "the play succeeds" 0
+expect_text "the summary says the PostgreSQL state was not checked" "PostgreSQL: NOT CHECKED"
+expect_count "docker compose is not started" '^compose ' calls.log 0
+expect_file "docker-compose.yml is replaced" "$DEPLOY/docker-compose.yml" "$(cat "$REPO/docker-compose.yml")"
+
+echo "--- case 6: ansible-playbook --tags history"
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="history" run_case
+expect_rc "the play succeeds" 0
+if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "unknown" ]; then ok "the deployment history says unknown"; else bad "the deployment history says unknown"; fi
 
 if [ "$failures" -ne 0 ]; then
   echo "check-deploy-flow: $failures check(s) failed" >&2

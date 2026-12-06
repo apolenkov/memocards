@@ -89,7 +89,7 @@
   ansible.builtin.set_fact:
     rollback_ok: >-
       {{ (rollback_started | bool) and
-         ((wait_results['memocards-app-prod'].ok | default(false)) or ((rollback_http_health.status | default(0)) == 200)) }}
+         (((wait_results | default({}))['memocards-app-prod'].ok | default(false)) or ((rollback_http_health.status | default(0)) == 200)) }}
 
 - name: Fail playbook after rollback attempt
   ansible.builtin.fail:
@@ -97,7 +97,7 @@
       Deployment failed and rollback
       {{ 'completed' if (rollback_ok | bool) else ('FAILED' if (rollback_started | bool) else 'was NOT ATTEMPTED (no image ran before this deploy)') }}.
 
-      Docker Health: {{ (wait_results['memocards-app-prod'].state | default('Unknown')) if (rollback_started | bool) else 'not checked' }}
+      Docker Health: {{ ((wait_results | default({}))['memocards-app-prod'].state | default('Unknown')) if (rollback_started | bool) else 'not checked' }}
       HTTP Health: {{ rollback_http_health.status | default('N/A') }}
 
       Failed image: {{ app_image_ref }}

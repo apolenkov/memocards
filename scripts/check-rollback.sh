@@ -110,8 +110,8 @@ expect_no_text() { if grep -qF -- "$2" <<<"$OUT"; then bad "$1 (found \"$2\")"; 
 # The summary is the only failure: no task fails before it, so the summary is printed.
 expect_only_summary_fails() {
   local n s
-  n="$(grep -o 'fatal: \[localhost\]' <<<"$OUT" | wc -l | tr -d ' ')"
-  s="$(grep -oF 'Deployment failed and rollback' <<<"$OUT" | wc -l | tr -d ' ')"
+  n="$( { grep -o 'fatal: \[localhost\]' <<<"$OUT" || true; } | wc -l | tr -d ' ')"
+  s="$( { grep -oF 'Deployment failed and rollback' <<<"$OUT" || true; } | wc -l | tr -d ' ')"
   if [ "$n" = "1" ] && [ "$s" -ge 1 ]; then ok "$1"; else bad "$1 ($n failed task(s), summary printed $s time(s))"; fi
 }
 expect_file() { if [ "$(cat "$2")" = "$3" ]; then ok "$1"; else bad "$1 (got: $(cat "$2"))"; fi; }

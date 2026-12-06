@@ -341,7 +341,7 @@
 
               Docker Health Status (from check): {{ docker_health_status.stdout | default('Unknown') }}
               Docker Health Status (from container status): {{ actual_docker_health | default('Unknown') }}
-              Traefik Status: {{ 'READY ✅' if (wait_results['memocards-traefik'].ok | default(false)) else 'NOT READY ⚠️' }}
+              Traefik Status: {{ 'READY ✅' if ((wait_results | default({}))['memocards-traefik'].ok | default(false)) else 'NOT READY ⚠️' }}
               HTTP Health Status: {{ http_health.status | default('N/A') }}
               HTTP Response: {{ http_health.content | default('N/A') | truncate(500) }}
 
@@ -450,7 +450,7 @@
             %}{{ 'PASSED ✅' if http_health.status == 200
             else 'FAILED ❌ (may be blocked by Vaadin)'
             }}{% else %}NOT RUN ⏭️{% endif %}
-          - PostgreSQL: {{ wait_results['memocards-postgres-prod'].state | default('NOT CHECKED ⏭️') }}
+          - PostgreSQL: {{ (wait_results | default({}))['memocards-postgres-prod'].state | default('NOT CHECKED ⏭️') }}
 
           🌐 Access:
           - URL: https://{{ domain }}
@@ -488,7 +488,7 @@
           deployment_method: "ansible"
           status: "success"
           health_check:
-            postgres: "{{ wait_results['memocards-postgres-prod'].state | default('unknown') }}"
+            postgres: "{{ (wait_results | default({}))['memocards-postgres-prod'].state | default('unknown') }}"
             docker_health: "{{ docker_health_status.stdout | default('unknown') | trim }}"
             http_health: "{{ 'healthy' if (http_health is defined and http_health.status == 200) else 'failed' if http_health is defined else 'unknown' }}"
           version_info: "{{ app_info.json | default({}) }}"
