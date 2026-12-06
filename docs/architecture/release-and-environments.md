@@ -23,9 +23,9 @@ There is no separate staging environment.
 - To pin a release, pass `--extra-vars "app_version=<tag>"` or
   `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"`. A tag in `app_image` wins over `app_version`.
 - `env.prod.j2` writes the whole reference into `APP_IMAGE` and `docker-compose.yml` runs it. The template no
-  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset, as in a local run. An `.env` written
-  by an earlier version of the template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes
-  it again.
+  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `env.sample` sets `APP_IMAGE`, so a
+  local run reads `APP_VERSION` only after that line is removed. An `.env` written by an earlier version of the
+  template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
 - `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
   the template with Ansible and lets `docker compose` resolve the image of the app service. Seven combinations of
   `app_image` and `app_version` are covered, among them a digest and a registry with a port.
@@ -38,12 +38,19 @@ Run `deploy.yml` again with the earlier tag, from `infrastructure/ansible/playbo
 ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-vars "app_version=<tag>"
 ```
 
-- The tag must exist in `ghcr.io`. `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"` does the same.
-  A digest (`ghcr.io/apolenkov/memocards@sha256:<hex>`) also works and cannot move, unlike a tag.
+- The tag must exist in `ghcr.io`. `deploy.yml` pulls the image before it writes `.env`, so a tag that does not exist
+  stops the play with `.env` unchanged.
+- `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"` does the same. A digest
+  (`ghcr.io/apolenkov/memocards@sha256:<hex>`) also works and cannot move, unlike a tag.
+- The rollback holds until the next run. A `deploy.yml` or `setup.yml` run without `app_version` deploys the value
+  from `group_vars/all.yml`, which is `latest`, and writes `.env` again. To keep a version, set `app_version` there
+  or pass it every time. Do not put a tag into `app_image` in that file: it wins over `app_version` and would
+  override the rollback.
 - Afterwards, `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows the reference the container was
   created from.
 - The check above covers the template and the compose files. It was not run against a server: the pull from
-  `ghcr.io` and the start of an older image were not exercised.
+  `ghcr.io` and the start of an older image were not exercised. The order of the pull and the `.env` write is read
+  from the playbook, not run.
 
 ### The "automatic rollback" in `deploy.yml`
 
