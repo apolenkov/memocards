@@ -252,7 +252,7 @@ public final class DeckCardDialog extends Dialog {
      * @param ex exception that occurred
      */
     private void handleSaveError(final Exception ex) {
-        LOGGER.error("Error saving card: {}", ex.getMessage(), ex);
+        LOGGER.error("Error saving card", ex);
         NotificationHelper.showErrorLong(ex.getMessage());
     }
 

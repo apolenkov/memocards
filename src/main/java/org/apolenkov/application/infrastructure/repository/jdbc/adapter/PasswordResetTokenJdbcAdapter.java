@@ -79,13 +79,13 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
      */
     @Override
     public Optional<PasswordResetToken> findByToken(final String token) {
-        LOGGER.debug("Finding password reset token: {}", token);
+        LOGGER.debug("Finding password reset token");
         try {
             final PasswordResetToken resetToken = jdbcTemplate.queryForObject(
                     PasswordResetTokenSqlQueries.SELECT_BY_TOKEN, PASSWORD_RESET_TOKEN_ROW_MAPPER, token);
             return Optional.ofNullable(resetToken);
         } catch (DataAccessException e) {
-            LOGGER.debug("No password reset token found: {}", token);
+            LOGGER.debug("No password reset token found");
             return Optional.empty();
         }
     }

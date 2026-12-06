@@ -161,8 +161,7 @@ public class DeckJdbcAdapter implements DeckRepository {
             LOGGER.debug("Found {} decks for user ID: {}", decks.size(), userId);
             return decks;
         } catch (DataAccessException e) {
-            throw new DeckRetrievalException(
-                    "Failed to search decks for user ID: " + userId + ", query: " + searchQuery, e);
+            throw new DeckRetrievalException("Failed to search decks for user ID: " + userId, e);
         }
     }
 

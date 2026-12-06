@@ -182,7 +182,7 @@ public class UserJdbcAdapter implements UserRepository {
 
             return Optional.of(toModel(users.getFirst()));
         } catch (DataAccessException e) {
-            throw new UserRetrievalException("Failed to retrieve user by email: " + email, e);
+            throw new UserRetrievalException("Failed to retrieve user by email", e);
         }
     }
 
@@ -209,7 +209,7 @@ public class UserJdbcAdapter implements UserRepository {
             LOGGER.debug("User saved: id={}, isNew={}, cache evicted", saved.getId(), isNew);
             return saved;
         } catch (DataAccessException e) {
-            throw new UserPersistenceException("Failed to save user: " + user.getEmail(), e);
+            throw new UserPersistenceException("Failed to save user", e);
         }
     }
 

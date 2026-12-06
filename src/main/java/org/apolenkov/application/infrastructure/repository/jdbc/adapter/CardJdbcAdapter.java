@@ -170,7 +170,7 @@ public class CardJdbcAdapter implements CardRepository {
             }
             LOGGER.debug("Card saved: id={}, isNew={}", card.getId(), isNew);
         } catch (DataAccessException e) {
-            throw new CardPersistenceException("Failed to save card: " + card.getFrontText(), e);
+            throw new CardPersistenceException("Failed to save card in deck " + card.getDeckId(), e);
         }
     }
 
