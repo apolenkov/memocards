@@ -40,16 +40,7 @@ public class SecurityConfig {
             + "form-action 'self'; "
             + "frame-ancestors 'none'";
 
-    private final MdcFilter mdcFilter;
-
-    /**
-     * Creates security configuration.
-     *
-     * @param mdcFilterParam the MDC filter for request logging
-     */
-    public SecurityConfig(final MdcFilter mdcFilterParam) {
-        this.mdcFilter = mdcFilterParam;
-    }
+    private final MdcFilter mdcFilter = new MdcFilter();
 
     /**
      * Configures HTTP security including CSRF protection and security headers.

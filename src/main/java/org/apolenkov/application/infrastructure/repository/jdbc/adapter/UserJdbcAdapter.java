@@ -206,8 +206,7 @@ public class UserJdbcAdapter implements UserRepository {
 
         try {
             final User saved = isNew ? createUser(user) : updateUser(user);
-            LOGGER.debug(
-                    "User saved: id={}, email={}, isNew={}, cache evicted", saved.getId(), saved.getEmail(), isNew);
+            LOGGER.debug("User saved: id={}, isNew={}, cache evicted", saved.getId(), isNew);
             return saved;
         } catch (DataAccessException e) {
             throw new UserPersistenceException("Failed to save user: " + user.getEmail(), e);

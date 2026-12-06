@@ -295,7 +295,7 @@ public final class DeckComplexDeleteDialog extends Dialog {
      */
     private void performDeletion() {
         deckUseCase.deleteDeck(currentDeck.getId());
-        LOGGER.debug("Deck deleted successfully: id={}, title='{}'", currentDeck.getId(), currentDeck.getTitle());
+        LOGGER.debug("Deck deleted: id={}", currentDeck.getId());
     }
 
     /**

@@ -147,7 +147,7 @@ public class DeckJdbcAdapter implements DeckRepository {
         }
 
         final String searchPattern = "%" + searchQuery.trim() + "%";
-        LOGGER.debug("Searching decks for user ID: {}, query: '{}'", userId, searchQuery);
+        LOGGER.debug("Searching decks for user ID: {}", userId);
 
         try {
             final List<DeckDto> deckDtos = jdbcTemplate.query(
@@ -158,7 +158,7 @@ public class DeckJdbcAdapter implements DeckRepository {
                     searchPattern);
             final List<Deck> decks =
                     deckDtos.stream().map(DeckJdbcAdapter::toModel).toList();
-            LOGGER.debug("Found {} decks for user ID: {}, query: '{}'", decks.size(), userId, searchQuery);
+            LOGGER.debug("Found {} decks for user ID: {}", decks.size(), userId);
             return decks;
         } catch (DataAccessException e) {
             throw new DeckRetrievalException(
@@ -201,14 +201,14 @@ public class DeckJdbcAdapter implements DeckRepository {
         }
 
         final boolean isNew = deck.getId() == null;
-        LOGGER.debug("Saving deck: title='{}', isNew={}", deck.getTitle(), isNew);
+        LOGGER.debug("Saving deck: id={}, isNew={}", deck.getId(), isNew);
 
         try {
             final Deck saved = isNew ? createDeck(deck) : updateDeck(deck);
-            LOGGER.debug("Deck saved: id={}, title='{}', isNew={}", saved.getId(), saved.getTitle(), isNew);
+            LOGGER.debug("Deck saved: id={}, isNew={}", saved.getId(), isNew);
             return saved;
         } catch (DataAccessException e) {
-            throw new DeckPersistenceException("Failed to save deck: " + deck.getTitle(), e);
+            throw new DeckPersistenceException("Failed to save deck", e);
         }
     }
 

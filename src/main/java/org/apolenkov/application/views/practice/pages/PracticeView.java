@@ -188,10 +188,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
 
             loadDeck(deckId);
             if (currentDeck != null) {
-                LOGGER.debug(
-                        "Starting practice session for deck '{}' (ID: {})",
-                        currentDeck.getTitle(),
-                        currentDeck.getId());
+                LOGGER.debug("Starting practice session for deck {}", currentDeck.getId());
                 startDefaultPractice();
             }
         } catch (NumberFormatException e) {
@@ -278,7 +275,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         // Use state manager for proper UI state management
         uiStateManager.setToCongratulationsState();
 
-        LOGGER.debug("All cards known for deck '{}', showing congratulations component", currentDeck.getTitle());
+        LOGGER.debug("All cards known for deck {}, showing congratulations component", currentDeck.getId());
     }
 
     /**
@@ -291,7 +288,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         if (deckOpt.isPresent()) {
             currentDeck = deckOpt.get();
             practiceDisplay.setDeckTitle(getTranslation(PracticeConstants.PRACTICE_TITLE_KEY, currentDeck.getTitle()));
-            LOGGER.debug("Deck loaded successfully: {} (ID: {})", currentDeck.getTitle(), currentDeck.getId());
+            LOGGER.debug("Deck loaded: id={}", currentDeck.getId());
         } else {
             LOGGER.warn("Deck not found for ID: {}", deckId);
             throw new EntityNotFoundException(
@@ -391,7 +388,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * Handles practice session completion.
      */
     private void handlePracticeComplete() {
-        LOGGER.debug("Completing practice session for deck '{}' (ID: {})", currentDeck.getTitle(), currentDeck.getId());
+        LOGGER.debug("Completing practice session for deck {}", currentDeck.getId());
 
         sessionManager.recordAndPersist(session, sessionService);
         showCompletionDisplay();
@@ -507,8 +504,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
 
         if (notKnownCards.isEmpty() && session != null) {
             LOGGER.debug(
-                    "All cards now known for deck '{}', showing congratulations (reactive update)",
-                    currentDeck.getTitle());
+                    "All cards now known for deck {}, showing congratulations (reactive update)", currentDeck.getId());
 
             // Complete current session if active
             if (!sessionManager.isComplete(session)) {

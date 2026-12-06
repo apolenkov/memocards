@@ -108,7 +108,7 @@ public class DeckUseCaseService implements DeckUseCase {
             LOGGER.debug("Empty search query for user {}, returning all decks", userId);
             return deckRepository.findByUserId(userId);
         }
-        LOGGER.debug("Searching decks for user {}, query: '{}'", userId, searchQuery);
+        LOGGER.debug("Searching decks for user {}", userId);
         return deckRepository.findByUserIdAndSearch(userId, searchQuery);
     }
 

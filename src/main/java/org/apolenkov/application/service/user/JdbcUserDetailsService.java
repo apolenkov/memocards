@@ -52,7 +52,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Bad credentials");
         }
 
-        LOGGER.debug("Loading user details for username: {}", username);
+        LOGGER.debug("Loading user details");
 
         try {
             // Find user by email
@@ -72,7 +72,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
 
             final Collection<? extends GrantedAuthority> authorities = mapAuthorities(user);
 
-            LOGGER.debug("User details loaded successfully: {}", username);
+            LOGGER.debug("User details loaded: userId={}", user.getId());
             return buildUserDetails(user, authorities);
 
         } catch (UsernameNotFoundException e) {

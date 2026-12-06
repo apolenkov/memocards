@@ -105,12 +105,7 @@ public class PaginationCountCache {
             metricsCollector.recordCacheHitMiss(CACHE_TYPE, true);
 
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug(
-                        "COUNT cache HIT: deckId={}, filter={}, search='{}', count={}",
-                        deckId,
-                        filterOption,
-                        key.searchQuery(),
-                        cached.count());
+                LOGGER.debug("COUNT cache HIT: deckId={}, filter={}, count={}", deckId, filterOption, cached.count());
             }
             return cached.count();
         }
@@ -128,12 +123,7 @@ public class PaginationCountCache {
         cache.put(key, new CachedCount(count, Instant.now()));
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug(
-                    "COUNT cache MISS: deckId={}, filter={}, search='{}', count={} (cached)",
-                    deckId,
-                    filterOption,
-                    key.searchQuery(),
-                    count);
+            LOGGER.debug("COUNT cache MISS: deckId={}, filter={}, count={} (cached)", deckId, filterOption, count);
         }
 
         return count;

@@ -12,17 +12,15 @@ import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 
 /**
- * Servlet filter that populates MDC with request-scoped information for logging.
- * Provides requestId for request correlation and userId for user-specific logging.
+ * Filter that puts request-scoped values into MDC for logging: {@code requestId} links the lines of one
+ * request, {@code userRef} is a fingerprint of the signed-in login (see {@link LogFingerprint}).
  *
- * <p>This class is designed for extension. Subclasses should override {@link #doFilter}
- * to add custom MDC processing while calling the parent method to maintain
- * the base functionality.
+ * <p>Not a Spring bean on purpose: {@code SecurityConfig} adds it to the security filter chain after the
+ * security context is loaded. As a bean it would also run as a separate servlet filter and replace the
+ * request id in the middle of a request.</p>
  */
-@Component
 public final class MdcFilter implements Filter {
 
     private static final String REQUEST_ID_HEADER = "X-Request-ID";

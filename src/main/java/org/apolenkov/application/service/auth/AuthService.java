@@ -64,7 +64,7 @@ public class AuthService {
     public void authenticateAndPersist(final String username, final String rawPassword) {
         validateCredentials(username, rawPassword);
 
-        LOGGER.debug("Attempting authentication for user: {}", username);
+        LOGGER.debug("Attempting authentication");
 
         // performAuthentication() handles detailed audit logging for failures
         final Authentication auth = performAuthentication(username, rawPassword);

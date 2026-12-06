@@ -200,7 +200,7 @@ public final class DeckSimpleDeleteDialog extends Dialog {
         try {
             deckUseCase.deleteDeck(currentDeck.getId());
 
-            LOGGER.debug("Deck deleted successfully: id={}, title='{}'", currentDeck.getId(), currentDeck.getTitle());
+            LOGGER.debug("Deck deleted: id={}", currentDeck.getId());
 
             close();
             NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_DELETE_SUCCESS));
