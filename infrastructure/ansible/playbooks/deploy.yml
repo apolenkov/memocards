@@ -390,18 +390,14 @@
     - name: Verify monitoring services
       tags: [verify]
       block:
+        # Informational: the result goes into the summary below. The healthcheck of the container asks /api/health.
         - name: Wait for Grafana to be ready
-          ansible.builtin.shell: |
-            for i in {1..30}; do
-              if docker exec memocards-grafana-prod curl -f http://localhost:3000/api/health 2>/dev/null; then
-                exit 0
-              fi
-              sleep 2
-            done
-            exit 1
-          register: grafana_health_check
-          changed_when: false
-          failed_when: false
+          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          vars:
+            wait_container: memocards-grafana-prod
+            wait_retries: 30
+            wait_delay: 2
+            wait_required: false
           when: grafana_enabled
 
         - name: Display monitoring verification results
@@ -409,12 +405,12 @@
             msg: |
               📊 Monitoring Services Verification:
               - Grafana: {%
-                if grafana_enabled and grafana_health_check is defined
-              %}{{ grafana_health_check.rc == 0 | ternary('READY ✅', 'NOT READY ⚠️') }}{%
-                elif grafana_enabled
+                if not grafana_enabled
               %}DISABLED{%
+                elif (wait_results | default({}))['memocards-grafana-prod'].ok | default(false)
+              %}READY ✅{%
                 else
-              %}DISABLED{%
+              %}NOT READY ⚠️{%
                 endif
               %}
 
