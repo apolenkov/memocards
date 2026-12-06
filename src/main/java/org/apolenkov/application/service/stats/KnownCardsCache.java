@@ -240,8 +240,6 @@ public class KnownCardsCache {
                 });
     }
 
-    // ==================== Inner Classes ====================
-
     /**
      * Cached known cards with TTL.
      */

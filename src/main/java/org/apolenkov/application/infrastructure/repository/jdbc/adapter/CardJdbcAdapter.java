@@ -36,8 +36,6 @@ public class CardJdbcAdapter implements CardRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CardJdbcAdapter.class);
 
-    // ==================== Row Mappers ====================
-
     /**
      * RowMapper for CardDto.
      */
@@ -55,12 +53,8 @@ public class CardJdbcAdapter implements CardRepository {
                 id, deckId, frontText, backText, example, imageUrl, new CardDto.CardTimestamps(createdAt, updatedAt));
     };
 
-    // ==================== Fields ====================
-
     private final JdbcTemplate jdbcTemplate;
     private final PaginationCountCache paginationCountCache;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates adapter with JdbcTemplate dependency.

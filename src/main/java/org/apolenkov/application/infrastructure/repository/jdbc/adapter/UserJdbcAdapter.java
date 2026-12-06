@@ -35,8 +35,6 @@ public class UserJdbcAdapter implements UserRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserJdbcAdapter.class);
 
-    // ==================== Row Mappers ====================
-
     /**
      * RowMapper for UserDto with roles (optimized single query).
      * Extracts user data and roles from a single result set using PostgreSQL array.
@@ -61,11 +59,7 @@ public class UserJdbcAdapter implements UserRepository {
         return UserDto.forExistingUser(id, email, passwordHash, name, createdAt, roles);
     };
 
-    // ==================== Fields ====================
-
     private final JdbcTemplate jdbcTemplate;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates adapter with JdbcTemplate dependency.
@@ -80,8 +74,6 @@ public class UserJdbcAdapter implements UserRepository {
         this.jdbcTemplate = jdbcTemplateValue;
     }
 
-    // ==================== Private Methods ====================
-
     /**
      * Converts UserDto to domain User model.
      *
@@ -95,8 +87,6 @@ public class UserJdbcAdapter implements UserRepository {
         user.setRoles(userDto.roles());
         return user;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Retrieves all users from database.

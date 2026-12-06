@@ -153,8 +153,6 @@ public class UserDecksCache {
         invalidate(event.getUserId());
     }
 
-    // ==================== Inner Classes ====================
-
     /**
      * Cached decks with TTL.
      */
