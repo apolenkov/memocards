@@ -38,8 +38,9 @@ Run `deploy.yml` again with the earlier tag, from `infrastructure/ansible/playbo
 ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-vars "app_version=<tag>"
 ```
 
-- The tag must exist in `ghcr.io`. `deploy.yml` pulls the image before it writes `.env`, so a tag that does not exist
-  stops the play with `.env` unchanged.
+- The tag must exist in `ghcr.io`. A full run and a run with `--tags deploy` pull the image before they write `.env`, so
+  a tag that does not exist stops the play with `.env` unchanged. A run with `--tags config` writes `.env` without
+  the pull.
 - `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"` does the same. A digest
   (`ghcr.io/apolenkov/memocards@sha256:<hex>`) also works and cannot move, unlike a tag.
 - The rollback holds until the next run. A `deploy.yml` or `setup.yml` run without `app_version` deploys the value

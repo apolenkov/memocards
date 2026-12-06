@@ -99,6 +99,8 @@ report "compose: APP_IMAGE is a full reference, wins" "$REPO:0.7"    "$(dev_imag
 
 # The playbooks and roles take the image from app_image_ref. A bare app_image there pulls an image without the tag,
 # and a task that sets app_image or app_image_ref itself is ignored when --extra-vars give the same name.
+# The guard is textual. It does not run the tasks, and it does not see a value set in a vars file of a role or in a
+# flow-style mapping, so a change of variable precedence needs a review of its own.
 if grep -rnE '\{\{ *app_image *\}\}|^ +app_image(_ref)? *: *[^ {]' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles"; then
   echo "FAIL  playbooks and roles must use app_image_ref and must not set app_image or app_image_ref (see the lines above)"
   failures=$((failures + 1))
