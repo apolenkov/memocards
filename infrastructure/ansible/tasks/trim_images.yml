@@ -1,0 +1,35 @@
+---
+# Removes old local images of the application after a deploy. Imported by playbooks/deploy.yml and roles/app, so both
+# keep the same images. scripts/check-image-trim.sh runs it against a fake docker.
+#
+# Needs current_image_id: the result of docker inspect <application container> --format {{.Image}}, taken BEFORE the
+# deploy replaces the container (empty stdout when no container ran). That image stays, because the rescue block of
+# deploy.yml starts it again. The choice of the images is the variable images_to_remove in inventory/group_vars/all.yml.
+#
+# docker images prints the newest first, but the order is not relied on: images_to_remove sorts by creation time.
+# TZ=UTC makes the created column comparable as text.
+- name: Get list of memocards images
+  ansible.builtin.command:
+    cmd: >
+      docker images ghcr.io/apolenkov/memocards
+      --format {% raw %}{{.CreatedAt}}|{{.ID}}|{{.Tag}}{% endraw %}
+  environment:
+    TZ: UTC
+  register: docker_images_list
+  changed_when: false
+
+# rc 1 is expected for an image that a container still uses, for example the one that was just deployed.
+- name: Remove old images (keep the newest {{ image_keep_count }})
+  ansible.builtin.command: docker rmi -f {{ item }}
+  loop: "{{ images_to_remove }}"
+  register: cleanup_result
+  failed_when: cleanup_result.rc not in [0, 1]
+  changed_when: cleanup_result.rc == 0
+
+- name: Log cleanup results
+  ansible.builtin.debug:
+    msg: |
+      Docker image cleanup completed:
+      - Kept: the newest {{ image_keep_count }} by creation time and the image that ran before this deploy
+      - Older images: {{ images_to_remove | length }} (removal attempted)
+  when: images_to_remove | length > 0
