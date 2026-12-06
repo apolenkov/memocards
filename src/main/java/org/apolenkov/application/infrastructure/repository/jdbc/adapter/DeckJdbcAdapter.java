@@ -234,8 +234,7 @@ public class DeckJdbcAdapter implements DeckRepository {
         final Set<Long> distinctIds = new LinkedHashSet<>(deckIds);
         LOGGER.debug("Checking ownership of {} decks for user ID: {}", distinctIds.size(), userId);
         try {
-            final String placeholders = "?,".repeat(distinctIds.size() - 1) + "?";
-            final String sql = String.format(DeckSqlQueries.SELECT_OWNED_DECK_IDS_TEMPLATE, placeholders);
+            final String sql = buildInClauseSql(distinctIds.size());
             final List<Object> params = new ArrayList<>(distinctIds.size() + 1);
             params.add(userId);
             params.addAll(distinctIds);
@@ -288,6 +287,17 @@ public class DeckJdbcAdapter implements DeckRepository {
         } catch (DataAccessException e) {
             throw new DeckPersistenceException("Failed to delete deck by ID: " + id, e);
         }
+    }
+
+    /**
+     * Builds SQL with IN clause placeholders.
+     *
+     * @param paramCount number of deck IDs for IN clause
+     * @return SQL with placeholders
+     */
+    private String buildInClauseSql(final int paramCount) {
+        final String placeholders = "?,".repeat(Math.max(0, paramCount - 1)) + "?";
+        return String.format(DeckSqlQueries.SELECT_OWNED_DECK_IDS_TEMPLATE, placeholders);
     }
 
     /**
