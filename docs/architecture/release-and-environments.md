@@ -34,8 +34,8 @@ There is no separate staging environment.
   and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
-- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh` and
-  `scripts/check-command-shell-syntax.sh` run in the same job. They are described under the automatic rollback.
+- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh`,
+  `scripts/check-monitoring-diagnostics.sh` and `scripts/check-command-shell-syntax.sh` run in the same job. They are described under the automatic rollback.
 
 ## Rollback
 
@@ -97,11 +97,30 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
   each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer while docker cannot tell the health). The cases start with the record that the failed deploy left in `wait_results`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
 - `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
-  the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
-  that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.
-- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&` and `2>` in a command task of `deploy.yml`, the
-  shared tasks and the role `app`. The command module starts no shell, so such text reaches the program as arguments.
-  Use the shell module when a task needs a shell. The other playbooks and the role `monitoring` are not checked yet.
+  the image pull. Eight cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
+  that ran before, a restarting container, two runs limited by tags, and Grafana that never gets healthy or is switched off.
+  It also checks the backups and the files that the rescue block restores.
+- The Grafana check of `deploy.yml` and the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) use
+  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform. The summary of the role shows
+  the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`); the summary line of
+  `deploy.yml` says `READY`, `NOT READY` or `DISABLED` for Grafana. Traefik has no healthcheck and is read by its status. The
+  route check of the role carries the extra tag `routes`, so a test can skip it.
+- `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
+  `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
+  arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash and
+  `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
+  replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
+  test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
+  none of them reaches the output. A secret inside the value of another variable (a `DB_URL` with a password in it) is
+  not masked; no such variable is set today.
+- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
+  file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
+  text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or
+  `bash -c` is not read: there it is one argument of the shell that docker starts; the same operators outside the quotes
+  are reported. A second rule finds a shell task that uses `pipefail`, `{1..30}`, `[[` or `<(` without
+  `executable: /bin/bash`: Ansible then runs `/bin/sh`, which is dash on Debian and Ubuntu. The script is a text net, not a
+  parser: `|`, `>` and `>>` count only with a space on both sides and `;` only before a space or at the end of the line,
+  so `docker ps >/tmp/x` or `a;b` is not found.
 - The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
   variable wins over an env file that names another image (a throwaway project, two images).
   The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files. Not run: a real Docker, a
