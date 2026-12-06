@@ -18,6 +18,7 @@ import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.List;
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
@@ -132,12 +133,12 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
 
         errorState = new ErrorState(fromRoute, errorType, errorMessage, errorId);
 
-        final String loggedRoute = RouteConstants.maskForLog(errorState.fromRoute());
+        final ErrorState safe = errorState.forLog();
         LOGGER.info(
                 "Extracted parameters: fromRoute={}, errorType={}, errorId={}",
-                loggedRoute,
-                errorState.errorType(),
-                errorState.errorId());
+                safe.fromRoute(),
+                safe.errorType(),
+                safe.errorId());
     }
 
     /**
@@ -226,8 +227,8 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
      * Processes error in development profile with detailed information.
      */
     private void processDevProfileError() {
-        LOGGER.info(
-                "Processing error in dev mode: errorType={}, errorId={}", errorState.errorType(), errorState.errorId());
+        final ErrorState safe = errorState.forLog();
+        LOGGER.info("Processing error in dev mode: errorType={}, errorId={}", safe.errorType(), safe.errorId());
         devInfo.updateDevInfo(errorState);
     }
 
@@ -235,12 +236,12 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
      * Processes error in production profile with generic information only.
      */
     private void processProductionError() {
-        final String loggedRoute = RouteConstants.maskForLog(errorState.fromRoute());
+        final ErrorState safe = errorState.forLog();
         LOGGER.warn(
                 "Error occurred: fromRoute={}, errorType={}, errorId={}",
-                loggedRoute,
-                errorState.errorType(),
-                errorState.errorId());
+                safe.fromRoute(),
+                safe.errorType(),
+                safe.errorId());
         devInfo.hideDevInfo();
     }
 
@@ -267,5 +268,20 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
      * @param errorMessage the error message
      * @param errorId the unique error identifier
      */
-    public record ErrorState(String fromRoute, String errorType, String errorMessage, String errorId) {}
+    public record ErrorState(String fromRoute, String errorType, String errorMessage, String errorId) {
+
+        /**
+         * Copy for log lines: the reset token is masked, control characters are replaced, the message is dropped.
+         * The page address is public, so these values come from the caller.
+         *
+         * @return state that is safe to write into a log line
+         */
+        ErrorState forLog() {
+            return new ErrorState(
+                    LogText.clean(RouteConstants.maskForLog(fromRoute)),
+                    LogText.clean(errorType),
+                    "",
+                    LogText.clean(errorId));
+        }
+    }
 }

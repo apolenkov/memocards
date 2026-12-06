@@ -65,14 +65,14 @@ public class NewsService implements NewsUseCase {
     @Override
     public void createNews(final String title, final String content, final String author) {
         adminAccessGuard.requireAdmin();
-        LOGGER.debug("Creating news: title='{}', author={}", title, author);
+        LOGGER.debug("Creating news: author={}", author);
 
         validate(title, content);
 
         final News news = new News(null, title, content, author, LocalDateTime.now(ZoneId.systemDefault()));
         newsRepository.save(news);
 
-        AUDIT_LOGGER.info("News created: title='{}', author={}, contentLength={}", title, author, content.length());
+        AUDIT_LOGGER.info("News created: author={}, contentLength={}", author, content.length());
     }
 
     /**
@@ -88,7 +88,7 @@ public class NewsService implements NewsUseCase {
     @Override
     public void updateNews(final long id, final String title, final String content, final String author) {
         adminAccessGuard.requireAdmin();
-        LOGGER.debug("Updating news: id={}, title='{}'", id, title);
+        LOGGER.debug("Updating news: id={}", id);
 
         final Optional<News> existingOpt = newsRepository.findById(id);
         if (existingOpt.isEmpty()) {
@@ -99,7 +99,7 @@ public class NewsService implements NewsUseCase {
         validate(title, content);
 
         final News existing = existingOpt.get();
-        final String oldTitle = existing.getTitle();
+        final boolean titleChanged = !title.equals(existing.getTitle());
 
         existing.setTitle(title);
         existing.setContent(content);
@@ -108,7 +108,7 @@ public class NewsService implements NewsUseCase {
 
         newsRepository.save(existing);
 
-        AUDIT_LOGGER.info("News updated: id={}, titleChanged='{}' -> '{}', author={}", id, oldTitle, title, author);
+        AUDIT_LOGGER.info("News updated: id={}, titleChanged={}, author={}", id, titleChanged, author);
     }
 
     /**
@@ -131,7 +131,7 @@ public class NewsService implements NewsUseCase {
         final News news = newsOpt.get();
         newsRepository.deleteById(id);
 
-        AUDIT_LOGGER.warn("News deleted: id={}, title='{}', author={}", id, news.getTitle(), news.getAuthor());
+        AUDIT_LOGGER.warn("News deleted: id={}, author={}", id, news.getAuthor());
     }
 
     /**
