@@ -10,7 +10,10 @@
 #   wait_delay      seconds between attempts. Default 3
 #   wait_required   true: fail the play when the last attempt is not in an expected state. false: only record the
 #                   result, for a rescue block and for informational waits. Default true
-# Facts afterwards: wait_container_state (the last state, "unavailable" when docker inspect failed) and wait_container_ok.
+#   wait_hint       text added to the failure message (what usually causes it). Default empty
+# The result of every wait is kept in the dictionary wait_results, by container name: wait_results[name].state is the
+# last state ("unavailable" when docker inspect failed) and wait_results[name].ok tells whether it is an expected one.
+# A later wait for the same container replaces the entry, and a wait that did not run leaves it as it was.
 #
 # The command runs without a shell. Shell syntax in a command task (`$(...)`, `||`, `2>/dev/null`) is passed to docker
 # as arguments: the old waits got rc 2 or rc 1 and an empty or accidental output, and failed_when: false hid it.
@@ -31,14 +34,17 @@
 
 - name: "Record the state of {{ wait_container }}"
   ansible.builtin.set_fact:
-    wait_container_state: "{{ wait_container_result.stdout if wait_container_result.rc == 0 else 'unavailable' }}"
-    wait_container_ok: >-
-      {{ (wait_container_result.rc == 0 and wait_container_result.stdout in (wait_ok_states | default(['healthy']))) | bool }}
+    wait_results: >-
+      {{ wait_results | default({}) | combine({wait_container: {
+        'state': (wait_container_result.stdout if wait_container_result.rc == 0 else 'unavailable'),
+        'ok': (wait_container_result.rc == 0 and wait_container_result.stdout in (wait_ok_states | default(['healthy'])))
+      }}) }}
 
 - name: "Fail when {{ wait_container }} is not in the expected state"
   ansible.builtin.fail:
     msg: >-
-      {{ wait_container }} is {{ wait_container_state }} after {{ wait_retries | default(30) }} retries
+      {{ wait_container }} is {{ wait_results[wait_container].state }} after {{ wait_retries | default(30) }} retries
       every {{ wait_delay | default(3) }} s, expected {{ wait_ok_states | default(['healthy']) | join(' or ') }}.
+      {{ wait_hint | default('') }}
       Check: docker logs {{ wait_container }}
-  when: (wait_required | default(true) | bool) and not (wait_container_ok | bool)
+  when: (wait_required | default(true) | bool) and not wait_results[wait_container].ok
