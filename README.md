@@ -125,7 +125,8 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 
 - There is no email channel. In `make dev` and `make demo` the password reset link is written to the log
   (`logs/demo-console.log` for the demo); other profiles do not deliver it.
-- Failed logins are logged and raise an alert after five attempts from one IP, but are not throttled or locked.
+- Failed logins are logged and raise an alert after five attempts within 15 minutes from one address, but are
+  not throttled or locked.
 - Test coverage is uneven: the gate covers `domain`, `model` and `service` (50% of lines);
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
