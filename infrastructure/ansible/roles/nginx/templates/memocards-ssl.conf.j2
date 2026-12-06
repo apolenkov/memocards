@@ -55,7 +55,7 @@ server {
 
     # Actuator: only the health check is public. Prometheus scrapes the app
     # inside the Docker network, so the other endpoints are not exposed here.
-    location ~ ^/actuator(?!/health) {
+    location ~ ^/actuator(?!/health$) {
         return 404;
     }
 

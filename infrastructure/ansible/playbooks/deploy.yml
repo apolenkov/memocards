@@ -560,7 +560,7 @@
           📋 Verify:
           - Check application: curl https://{{ domain }}
           - View logs: docker logs -f memocards-app-prod
-          - Check metrics: curl http://localhost:{{ app_port }}/actuator/prometheus
+          - Check metrics: curl -H "Host: {{ domain }}" http://localhost:{{ app_port }}/actuator/prometheus
       tags: [always]
 
     # =============================================================================

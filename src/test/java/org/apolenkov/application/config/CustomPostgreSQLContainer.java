@@ -9,7 +9,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 public final class CustomPostgreSQLContainer extends PostgreSQLContainer {
     private static final Logger LOGGER = LoggerFactory.getLogger(CustomPostgreSQLContainer.class);
-    private static final String IMAGE_VERSION = "postgres:15";
+    private static final String IMAGE_VERSION = "postgres:16-alpine";
     private static CustomPostgreSQLContainer container;
 
     /**

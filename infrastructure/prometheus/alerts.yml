@@ -6,7 +6,7 @@ groups:
       - alert: HighErrorRate
         expr: |
           (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) 
-          / sum(rate(http_server_requests_seconds_count[5m]))) * 100 > 1
+          / sum(rate(http_server_requests_seconds_count[5m]))) > 0.01
         for: 5m
         labels:
           severity: warning
@@ -19,7 +19,7 @@ groups:
       - alert: CriticalErrorRate
         expr: |
           (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) 
-          / sum(rate(http_server_requests_seconds_count[5m]))) * 100 > 5
+          / sum(rate(http_server_requests_seconds_count[5m]))) > 0.05
         for: 2m
         labels:
           severity: critical
@@ -56,30 +56,30 @@ groups:
     interval: 30s
     rules:
       # HikariCP Pool Exhaustion
-      # Note: Using active + idle connections as hikaricp_connections metric may not exist
-      # Spring Boot Actuator exposes hikaricp_connections_active and hikaricp_connections_idle separately
+      # Uses active connections only: a warm pool keeps most of its connections idle, so (active + idle) / max
+      # is close to 1 on a healthy system. The value is a 0-1 ratio, which is what humanizePercentage expects.
       - alert: HikariCPPoolExhaustion
         expr: |
-          ((sum(hikaricp_connections_active) + sum(hikaricp_connections_idle)) / sum(hikaricp_connections_max)) * 100 > 90
+          sum(hikaricp_connections_active) / sum(hikaricp_connections_max) > 0.9
         for: 5m
         labels:
           severity: critical
           service: database
         annotations:
           summary: "HikariCP pool exhaustion detected ({{ $value | humanizePercentage }})"
-          description: "Connection pool usage is above 90% for the last 5 minutes. Current: {{ $value | humanizePercentage }}"
+          description: "Active connections are above 90% of the pool maximum for the last 5 minutes. Current: {{ $value | humanizePercentage }}"
           
       # HikariCP Pool Warning
       - alert: HikariCPPoolWarning
         expr: |
-          ((sum(hikaricp_connections_active) + sum(hikaricp_connections_idle)) / sum(hikaricp_connections_max)) * 100 > 70
+          sum(hikaricp_connections_active) / sum(hikaricp_connections_max) > 0.7
         for: 10m
         labels:
           severity: warning
           service: database
         annotations:
           summary: "HikariCP pool usage high ({{ $value | humanizePercentage }})"
-          description: "Connection pool usage is above 70% for the last 10 minutes. Current: {{ $value | humanizePercentage }}"
+          description: "Active connections are above 70% of the pool maximum for the last 10 minutes. Current: {{ $value | humanizePercentage }}"
           
       # Connection Timeouts
       - alert: ConnectionTimeouts
@@ -96,7 +96,7 @@ groups:
       # JVM Heap High
       - alert: JVMHeapHigh
         expr: |
-          (sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"})) * 100 > 90
+          (sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"})) > 0.9
         for: 5m
         labels:
           severity: critical
@@ -108,7 +108,7 @@ groups:
       # JVM Heap Warning
       - alert: JVMHeapWarning
         expr: |
-          (sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"})) * 100 > 80
+          (sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"})) > 0.8
         for: 10m
         labels:
           severity: warning
@@ -121,11 +121,11 @@ groups:
     interval: 30s
     rules:
       # CPU Usage High
-      # Formula: (1 - idle_time) * 100 to get CPU usage percentage
+      # Formula: 1 - idle_time, a 0-1 ratio for humanizePercentage
       # Best practice: use rate() instead of irate() for more stable values
       - alert: CPUUsageHigh
         expr: |
-          (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100 > 90
+          (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 0.9
         for: 5m
         labels:
           severity: critical
@@ -137,7 +137,7 @@ groups:
       # Memory Usage High
       - alert: MemoryUsageHigh
         expr: |
-          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.9
         for: 5m
         labels:
           severity: critical
@@ -150,7 +150,7 @@ groups:
       - alert: DiskUsageHigh
         expr: |
           (1 - (node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} 
-          / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})) * 100 > 95
+          / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})) > 0.95
         for: 5m
         labels:
           severity: critical
@@ -163,7 +163,7 @@ groups:
       - alert: DiskUsageWarning
         expr: |
           (1 - (node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} 
-          / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})) * 100 > 85
+          / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})) > 0.85
         for: 10m
         labels:
           severity: warning
