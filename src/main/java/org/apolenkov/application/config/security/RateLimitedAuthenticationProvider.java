@@ -1,5 +1,6 @@
 package org.apolenkov.application.config.security;
 
+import java.util.Optional;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -9,6 +10,8 @@ import org.springframework.security.core.AuthenticationException;
  *
  * <p>Form login ({@code POST /login}) and the login page both go through the authentication manager,
  * so one check here limits both. A correct password does not help while the address is blocked.
+ * The sign-ins being checked at the moment count against the limit too, so a burst of parallel requests
+ * cannot all pass the check before the first failure is recorded.
  */
 public final class RateLimitedAuthenticationProvider implements AuthenticationProvider {
 
@@ -36,10 +39,19 @@ public final class RateLimitedAuthenticationProvider implements AuthenticationPr
      */
     @Override
     public Authentication authenticate(final Authentication authentication) throws AuthenticationException {
-        if (monitor.isCurrentClientBlocked()) {
+        final Optional<String> address = monitor.currentClientAddress();
+        if (address.isEmpty()) {
+            return delegate.authenticate(authentication);
+        }
+        if (!monitor.tryStartAttempt(address.get())) {
+            monitor.logRefusal(authentication.getName(), address.get());
             throw new TooManyLoginAttemptsException();
         }
-        return delegate.authenticate(authentication);
+        try {
+            return delegate.authenticate(authentication);
+        } finally {
+            monitor.finishAttempt(address.get());
+        }
     }
 
     /**

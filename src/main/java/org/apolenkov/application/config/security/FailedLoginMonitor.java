@@ -3,11 +3,16 @@ package org.apolenkov.application.config.security;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
@@ -35,9 +40,12 @@ public class FailedLoginMonitor {
 
     private static final String UNKNOWN_VALUE = "unknown";
 
+    /** Bytes of an IPv6 address that name the network of a client: a client usually owns a whole /64. */
+    private static final int IPV6_NETWORK_BYTES = 8;
+
     /**
-     * Tracks failed login attempts per IP address.
-     * Key: IP address, Value: FailedAttemptTracker
+     * Tracks failed login attempts per client.
+     * Key: IPv4 address or IPv6 /64 network (see {@link #clientKey}), Value: FailedAttemptTracker
      */
     private final Map<String, FailedAttemptTracker> failedLoginAttempts = new ConcurrentHashMap<>();
 
@@ -61,20 +69,14 @@ public class FailedLoginMonitor {
         final String userAgent =
                 request.map(current -> current.getHeader("User-Agent")).orElse(UNKNOWN_VALUE);
 
-        // A refused sign-in is not a new failure: it must not extend the count of a blocked address
-        if (event.getException() instanceof TooManyLoginAttemptsException) {
-            AUDIT_LOGGER.warn("Sign-in refused, address is blocked: username={}, ip={}", username, ipAddress);
-            return;
-        }
-
+        // A refused sign-in publishes no failure event (Spring maps events by the exact exception class),
+        // so it never reaches this method and is not counted: see logRefusal for its audit line
         final Instant now = Instant.now();
         // Get-or-create and record under the map's lock for this key, so the cleanup
         // cannot remove the tracker between the two steps and lose this failure
         final AtomicInteger recorded = new AtomicInteger();
-        failedLoginAttempts.compute(ipAddress, (key, existing) -> {
-            final FailedAttemptTracker tracker = existing != null
-                    ? existing
-                    : new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes));
+        failedLoginAttempts.compute(clientKey(ipAddress), (key, existing) -> {
+            final FailedAttemptTracker tracker = existing != null ? existing : newTracker(now);
             recorded.set(tracker.recordFailure(now));
             return tracker;
         });
@@ -96,15 +98,55 @@ public class FailedLoginMonitor {
     }
 
     /**
-     * Tells whether the client of the current request has used up its failed sign-ins in the current window.
+     * Returns the address of the client of the current request.
      *
-     * @return true if the sign-in must be refused
+     * @return the client address, or empty outside a request
      */
-    public boolean isCurrentClientBlocked() {
-        return currentRequest()
-                .map(HttpServletRequest::getRemoteAddr)
-                .map(this::isBlocked)
-                .orElse(false);
+    public Optional<String> currentClientAddress() {
+        return currentRequest().map(HttpServletRequest::getRemoteAddr);
+    }
+
+    /**
+     * Reserves a sign-in attempt for a client, unless the failures of the window plus the sign-ins
+     * being checked right now already reach the limit. Counting the sign-ins in progress stops a burst of
+     * parallel requests from all passing the check before the first failure is recorded.
+     * Every successful reservation must be released with {@link #finishAttempt}.
+     *
+     * @param address client address
+     * @return true if the sign-in may go on, false if it must be refused
+     */
+    public boolean tryStartAttempt(final String address) {
+        final Instant now = Instant.now();
+        final AtomicBoolean started = new AtomicBoolean();
+        failedLoginAttempts.compute(clientKey(address), (key, existing) -> {
+            final FailedAttemptTracker tracker = existing != null ? existing : newTracker(now);
+            started.set(tracker.tryStart(now, maxFailedAttempts));
+            return tracker;
+        });
+        return started.get();
+    }
+
+    /**
+     * Releases a reservation made by {@link #tryStartAttempt}. A client with no failures and no
+     * sign-in in progress is forgotten, so successful sign-ins leave nothing behind.
+     *
+     * @param address client address
+     */
+    public void finishAttempt(final String address) {
+        failedLoginAttempts.computeIfPresent(clientKey(address), (key, tracker) -> {
+            tracker.finish();
+            return tracker.isIdle() ? null : tracker;
+        });
+    }
+
+    /**
+     * Writes the audit line of a sign-in that was refused because the address is blocked.
+     *
+     * @param username the user name that was tried
+     * @param address client address
+     */
+    public void logRefusal(final String username, final String address) {
+        AUDIT_LOGGER.warn("Sign-in refused, address is blocked: username={}, ip={}", username, address);
     }
 
     /**
@@ -115,7 +157,7 @@ public class FailedLoginMonitor {
      * @return true if the address reached the limit and its window has not ended
      */
     public boolean isBlocked(final String address) {
-        final FailedAttemptTracker tracker = failedLoginAttempts.get(address);
+        final FailedAttemptTracker tracker = failedLoginAttempts.get(clientKey(address));
         return tracker != null && tracker.isAtLimit(Instant.now(), maxFailedAttempts);
     }
 
@@ -126,8 +168,38 @@ public class FailedLoginMonitor {
      * @return failures in the last window, zero if none were recorded
      */
     int failedAttemptsFrom(final String address) {
-        final FailedAttemptTracker tracker = failedLoginAttempts.get(address);
+        final FailedAttemptTracker tracker = failedLoginAttempts.get(clientKey(address));
         return tracker == null ? 0 : tracker.count();
+    }
+
+    /**
+     * Names the client that an address belongs to: an IPv4 address stands for itself, an IPv6 address for
+     * its /64 network, because one client usually owns the whole network and could otherwise change the
+     * address for every attempt. An IPv4-mapped IPv6 address counts as the IPv4 address.
+     *
+     * @param address client address as the servlet container gives it
+     * @return the key under which failures are counted
+     */
+    static String clientKey(final String address) {
+        if (address == null || address.indexOf(':') < 0) {
+            return address;
+        }
+        final int zone = address.indexOf('%');
+        final String literal = zone < 0 ? address : address.substring(0, zone);
+        try {
+            // The text has a colon, so it is parsed as an IPv6 literal and never resolved through DNS
+            final InetAddress parsed = InetAddress.getByName(literal);
+            if (parsed instanceof Inet6Address) {
+                return HexFormat.of().formatHex(parsed.getAddress(), 0, IPV6_NETWORK_BYTES) + "/64";
+            }
+            return parsed.getHostAddress();
+        } catch (UnknownHostException e) {
+            return address;
+        }
+    }
+
+    private FailedAttemptTracker newTracker(final Instant now) {
+        return new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes));
     }
 
     /**
@@ -216,7 +288,7 @@ public class FailedLoginMonitor {
          */
         FailedAttemptTracker(final Instant now, final Duration windowLength) {
             this.window = windowLength;
-            this.state = new AtomicReference<>(new State(now, now, 0));
+            this.state = new AtomicReference<>(new State(now, now, 0, 0));
         }
 
         /**
@@ -228,9 +300,50 @@ public class FailedLoginMonitor {
         int recordFailure(final Instant now) {
             return state.updateAndGet(
                             current -> now.isAfter(current.windowStart().plus(window))
-                                    ? new State(now, now, 1)
-                                    : new State(current.windowStart(), now, current.count() + 1))
+                                    ? new State(now, now, 1, current.inProgress())
+                                    : new State(current.windowStart(), now, current.count() + 1, current.inProgress()))
                     .count();
+        }
+
+        /**
+         * Reserves a sign-in unless the failures of the open window plus the sign-ins in progress reach the limit.
+         *
+         * @param now current time
+         * @param limit failures that block the client
+         * @return true if the sign-in was reserved
+         */
+        boolean tryStart(final Instant now, final int limit) {
+            final AtomicBoolean reserved = new AtomicBoolean();
+            // The function may run again if another thread changes the state first; the last run is the one that counts
+            state.updateAndGet(current -> {
+                final int counted = now.isAfter(current.windowStart().plus(window)) ? 0 : current.count();
+                final boolean allowed = counted + current.inProgress() < limit;
+                reserved.set(allowed);
+                return allowed
+                        ? new State(
+                                current.windowStart(), current.lastAttempt(), current.count(), current.inProgress() + 1)
+                        : current;
+            });
+            return reserved.get();
+        }
+
+        /** Releases one reservation made by {@link #tryStart}. */
+        void finish() {
+            state.updateAndGet(current -> new State(
+                    current.windowStart(),
+                    current.lastAttempt(),
+                    current.count(),
+                    Math.max(0, current.inProgress() - 1)));
+        }
+
+        /**
+         * Tells whether the tracker holds nothing: no failure and no sign-in in progress.
+         *
+         * @return true if it can be forgotten
+         */
+        boolean isIdle() {
+            final State current = state.get();
+            return current.count() == 0 && current.inProgress() == 0;
         }
 
         /**
@@ -240,7 +353,8 @@ public class FailedLoginMonitor {
          * @return true if the last failure was before cutoff
          */
         boolean isOlderThan(final Instant cutoff) {
-            return state.get().lastAttempt().isBefore(cutoff);
+            final State current = state.get();
+            return current.inProgress() == 0 && current.lastAttempt().isBefore(cutoff);
         }
 
         /**
@@ -265,6 +379,6 @@ public class FailedLoginMonitor {
             return state.get().count();
         }
 
-        private record State(Instant windowStart, Instant lastAttempt, int count) {}
+        private record State(Instant windowStart, Instant lastAttempt, int count, int inProgress) {}
     }
 }

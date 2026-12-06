@@ -1,5 +1,6 @@
 package org.apolenkov.application.config.security;
 
+import static org.apolenkov.application.config.security.TogetherRunner.runTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -48,6 +49,11 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     private static final String OTHER_CLIENT = "203.0.113.31";
 
+    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
+    private static final String BURST_CLIENT = "198.51.100.34";
+
+    private static final int BURST = 20;
+
     @Value("${app.security.max-failed-attempts:5}")
     private int maxFailedAttempts;
 
@@ -64,17 +70,20 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     private RegistrationService registrationService;
 
     private MockMvc mvc;
+    private AuditLogCapture audit;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
+        audit = new AuditLogCapture();
     }
 
     @AfterEach
     void clearRequest() {
         RequestContextHolder.resetRequestAttributes();
+        audit.close();
     }
 
     @Test
@@ -88,6 +97,8 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
 
         mvc.perform(login(FORM_CLIENT, email, PASSWORD)).andExpect(unauthenticated());
         mvc.perform(login(OTHER_CLIENT, email, PASSWORD)).andExpect(authenticated());
+
+        assertThat(audit.messages()).anyMatch(line -> line.contains("Sign-in refused") && line.contains(FORM_CLIENT));
     }
 
     @Test
@@ -118,6 +129,20 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(monitor.failedAttemptsFrom(PAGE_CLIENT)).isEqualTo(maxFailedAttempts);
+        assertThat(audit.messages()).anyMatch(line -> line.contains("Sign-in refused") && line.contains(PAGE_CLIENT));
+        assertThat(audit.messages()).anyMatch(line -> line.contains("reason=ADDRESS_BLOCKED"));
+    }
+
+    @Test
+    @DisplayName("A burst of parallel sign-ins from one address is cut off near the limit")
+    void parallelBurstIsCutOff() throws Exception {
+        final String email = newUser();
+
+        runTogether(BURST, () -> postLogin(BURST_CLIENT, email, WRONG_PASSWORD));
+
+        // One more than the limit is allowed: a thread can start between the end of a check and the record of its
+        // failure
+        assertThat(monitor.failedAttemptsFrom(BURST_CLIENT)).isLessThanOrEqualTo(maxFailedAttempts + 1);
     }
 
     private String newUser() {
