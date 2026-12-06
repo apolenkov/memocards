@@ -31,9 +31,11 @@ There is no separate staging environment.
   `app_image` and `app_version` are covered, among them a digest and a registry with a port. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
 - `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
-  removes, for sample outputs of `docker images`. It also checks that `deploy.yml` lists the fields the choice reads,
-  in UTC, and removes the images of that variable. An `image_keep_count` below 1 or not a number never selects the newest
-  image.
+  and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
+  against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
+  selects the newest image.
+- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh` and
+  `scripts/check-command-shell-syntax.sh` run in the same job. They are described under the automatic rollback.
 
 ## Rollback
 
@@ -60,29 +62,57 @@ ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-v
 
 ### The automatic rollback in `deploy.yml`
 
-The play writes the new `.env` before the deploy block. The template task keeps a backup of the old file when the
-content changes. Before it pulls, the block saves the name and the ID of the image that the app container runs. When a
-later task fails, the `rescue` block does three things:
+The play writes the new `docker-compose.yml` and the new `.env` before the deploy block. Both copy tasks keep a backup
+of the old file when the content changes. Before it pulls, the block saves the name and the ID of the image that the
+app container runs. When a later task fails, the `rescue` block imports `tasks/rollback.yml`, which does four things:
 
-1. It puts the backup of the old `.env` back. When the content did not change there is nothing to restore.
+1. It puts the backups of the old `.env` and the old `docker-compose.yml` back. A file whose content did not change has
+   no backup and stays as it is.
 2. It runs `docker compose up -d --force-recreate` with `APP_IMAGE` set to the saved ID in the process environment.
    That variable outranks `.env`, so the old image starts even when `.env` still names the failed release. There is
    no `--pull`: an ID cannot be pulled.
-3. It waits for the health check and fails the play. The message names the saved image as "Restored image".
+3. When `docker compose` succeeded, it waits for the health of the container and for an HTTP answer. Neither wait fails the
+   play, so the summary is always printed.
+4. It fails the play with a summary. The first line says `completed`, `FAILED` or `was NOT ATTEMPTED`. After a
+   `completed` the message names the saved image as "Restored image".
 
 - The ID is used because a tag such as `latest` points to another image after the pull. After a rollback
   `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows `sha256:...` instead of a tag. The next
   normal deploy sets the tag again.
-- On a first deploy no container runs, so there is nothing to restore and the block does not roll back.
+- The backups pile up next to the files, one for each change. The playbook does not delete them.
+- On a first deploy no container runs, so there is nothing to restore and the block does not roll back. The summary
+  says `was NOT ATTEMPTED` and asks for manual work. An HTTP answer without a started rollback does not count as success.
+- The rollback counts as `completed` when `docker compose` started the previous image without an error and the container is
+  healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
+  The health is not asked then: the container that is up may be the one of the failed deploy.
+- The waits of `deploy.yml` use the shared `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
+  last state of the container in `wait_results` by container name, and fails the play when that state is not the
+  expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state.
+- The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck in `docker-compose.yml` has an
+  interval of 10 seconds and a start period of 30 seconds by default (`POSTGRES_HEALTHCHECK_START`). The 90 seconds are a
+  margin over those two numbers; the time to `healthy` was not measured on a server.
+- `scripts/check-container-wait.sh` runs the wait against a fake docker. A healthy, a slow, an unhealthy and a missing
+  container, and the status field, are covered, with the number of `docker inspect` calls for each.
+- `scripts/check-rollback.sh` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
+  files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
+  each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer while docker cannot tell the health). The cases start with the record that the failed deploy left in `wait_results`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
+- `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
+  the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
+  that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.
+- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&` and `2>` in a command task of `deploy.yml`, the
+  shared tasks and the role `app`. The command module starts no shell, so such text reaches the program as arguments.
+  Use the shell module when a task needs a shell. The other playbooks and the role `monitoring` are not checked yet.
 - The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
   variable wins over an env file that names another image (a throwaway project, two images).
-  The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files.
+  The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files. Not run: a real Docker, a
+  real health state, and the pull from `ghcr.io`.
 
 ### Images on the server and in `ghcr.io`
 
 - The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
-- Each `deploy.yml` run removes local images of `ghcr.io/apolenkov/memocards`. It keeps the three newest by creation
-  time (`image_keep_count`) and the image that ran before the run. An image ID with several tags counts once. The
+- Each `deploy.yml` run and each run of the role `app` removes local images of `ghcr.io/apolenkov/memocards`. Both import
+  `tasks/trim_images.yml`. They keep the three newest by creation time (`image_keep_count`) and the image that ran before
+  the run. The role reads that image before `Deploy application services`. An image ID with several tags counts once. The
   choice is the variable `images_to_remove` in `group_vars/all.yml`; `scripts/check-image-trim.sh` checks it.
 - Docker refuses to remove an image that a running container uses. The playbook accepts that refusal (exit code 1),
   so a rollback to an old tag keeps the image it just started.
