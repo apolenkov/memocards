@@ -243,7 +243,7 @@
         cmd: >-
           set -o pipefail;
           docker exec memocards-app-prod env | grep -E "^(DB_|APP_|SERVER_|MANAGEMENT_)"
-          | sed -E "s/^([^=]*(PASSWORD|SECRET|TOKEN|KEY)[^=]*)=.*/\1=********/" | sort
+          | sed -E "s/^([^=]*(PASS|SECRET|TOKEN|KEY|CRED)[^=]*)=.*/\1=********/" | sort
           || echo "Could not retrieve environment"
         executable: /bin/bash
       register: app_env
