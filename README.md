@@ -124,7 +124,7 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   (`logs/demo-console.log` for the demo); other profiles do not deliver it.
 - Failed logins are logged and raise an alert after five attempts within 15 minutes from one address, but are
   not throttled or locked.
-- Test coverage is uneven: the gate covers `domain`, `model` and `service` (60% of lines);
+- Test coverage is uneven: the gate covers `domain`, `model` and `service` (63% of lines);
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
