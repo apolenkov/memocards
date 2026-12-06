@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,6 +27,7 @@ public final class MdcFilter implements Filter {
     private static final String REQUEST_ID_HEADER = "X-Request-ID";
     private static final String REQUEST_ID_MDC_KEY = "requestId";
     private static final String USER_REF_MDC_KEY = "userRef";
+    private static final Pattern VALID_REQUEST_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
     @Override
     public void doFilter(final ServletRequest request, final ServletResponse response, final FilterChain chain)
@@ -59,7 +61,11 @@ public final class MdcFilter implements Filter {
 
     private String extractOrGenerateRequestId(final HttpServletRequest request) {
         final String requestId = request.getHeader(REQUEST_ID_HEADER);
-        return requestId != null ? requestId : UUID.randomUUID().toString().substring(0, 8);
+        // A client-supplied id goes into every log line of the request: accept only a short plain token
+        if (requestId != null && VALID_REQUEST_ID.matcher(requestId).matches()) {
+            return requestId;
+        }
+        return UUID.randomUUID().toString().substring(0, 8);
     }
 
     private String extractUserRef() {

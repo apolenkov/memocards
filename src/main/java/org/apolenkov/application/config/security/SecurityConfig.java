@@ -13,7 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.HeaderWriterFilter;
 
 /**
@@ -93,7 +93,8 @@ public class SecurityConfig {
                 .withObjectPostProcessor(writeHeadersEagerly()));
 
         // Add filters for request processing
-        http.addFilterBefore(mdcFilter, UsernamePasswordAuthenticationFilter.class);
+        // Right after the security context is loaded, so header, CSRF and logout lines carry requestId and userRef
+        http.addFilterAfter(mdcFilter, SecurityContextHolderFilter.class);
 
         return http.build();
     }
