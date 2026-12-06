@@ -12,11 +12,6 @@
 
 ![Тренировка в Memocards: учебная колода, слово, перевод и итоги сессии](docs/media/demo.gif)
 
-Выпускной проект курса OTUS "Java Developer. Professional", 2025. В [выпускной версии v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) использованы Spring Boot 3.5.5 и Vaadin 24.9.2.
-Локальное демо (`make demo`) запускаем из ветки `master` со стеком, указанным ниже.
-
-> Демо-стенд выключен. Ниже описан локальный запуск.
-
 ## Стек
 
 - Java 21, Spring Boot 4.2.0, Spring Security, `JdbcTemplate` с явным SQL
@@ -76,7 +71,7 @@ PostgreSQL (схема в db/migration, Flyway)
 
 ## Локальный запуск
 
-Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
+Демо-стенд выключен. Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
 
 ### Демо одной командой
 
@@ -138,8 +133,10 @@ make docker-stop
 - Один экземпляр приложения. Vaadin хранит состояние интерфейса в серверной сессии, поэтому для второго
   экземпляра нужны липкие сессии, а они не настроены.
 
-## Релизы
+## История и релизы
 
+Выпускной проект курса OTUS "Java Developer. Professional", 2025. В [выпускной версии v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1)
+использованы Spring Boot 3.5.5 и Vaadin 24.9.2, с тех пор `master` перешел на стек, указанный выше.
 34 тега релизов, от `v0.1.0` до `v0.9.1`. Версия сборки берется из вывода `git describe`.
 
 ## Лицензия

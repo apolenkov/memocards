@@ -12,12 +12,6 @@ a news admin page, and a UI in three languages (en, ru, es).
 
 ![Practice in Memocards: a study deck, a word, its translation and the session summary](docs/media/demo.gif)
 
-Graduation project of the OTUS course "Java Developer. Professional", 2025. The
-[graduation release v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) used Spring Boot 3.5.5 and
-Vaadin 24.9.2. The `master` branch runs on the stack below.
-
-> The public demo server is off. Run it locally with `make demo`.
-
 ## Stack
 
 - Java 21, Spring Boot 4.2, Spring Security, `JdbcTemplate` with explicit SQL
@@ -76,7 +70,7 @@ Documents:
 
 ## Run locally
 
-You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
+The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
 
 ### Demo in one command
 
@@ -138,9 +132,12 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 - One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
   sessions, which are not configured.
 
-## Releases
+## History and releases
 
-34 release tags, from `v0.1.0` to `v0.9.1`. The build version comes from `git describe`.
+Graduation project of the OTUS course "Java Developer. Professional", 2025. The
+[graduation release v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) used Spring Boot 3.5.5 and
+Vaadin 24.9.2; `master` has since moved to the stack above. There are 34 release tags, from `v0.1.0` to
+`v0.9.1`. The build version comes from `git describe`.
 
 ## License
 
