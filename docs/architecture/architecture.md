@@ -250,6 +250,7 @@ erDiagram
         varchar token UK "SHA-256 hash of the emailed token"
         bigint user_id FK
         timestamp expires_at
+        timestamp created_at
         boolean used
     }
 
