@@ -17,12 +17,13 @@ vps_locale: "en_US.UTF-8"
 # =============================================================================
 domain: "example.com"
 # Default image and version (can be overridden with --extra-vars "app_image=..." or "app_version=...")
-# app_image is the repository, or the repository with a tag or a digest:
-#   app_image: "ghcr.io/apolenkov/memocards"                # repository only: the tag is app_version
-#   app_image: "ghcr.io/apolenkov/memocards:0.1"            # specific version
-#   app_image: "ghcr.io/apolenkov/memocards:abc1234"        # specific commit
-#   app_image: "ghcr.io/apolenkov/memocards@sha256:<hex>"   # specific digest
-# Version pinning: set app_version (recommended for production) or put the tag into app_image.
+# app_image is the repository here. On the command line it may also carry a tag or a digest:
+#   --extra-vars "app_image=ghcr.io/apolenkov/memocards:0.1"            # specific version
+#   --extra-vars "app_image=ghcr.io/apolenkov/memocards:abc1234"        # specific commit
+#   --extra-vars "app_image=ghcr.io/apolenkov/memocards@sha256:<hex>"   # specific digest
+# Version pinning: set app_version (recommended for production), here or with --extra-vars "app_version=...".
+# Do not put a tag into app_image in this file: it wins over app_version, so a later --extra-vars "app_version=..."
+# (a rollback) would be ignored. A run without app_version deploys the value below, which is latest by default.
 app_image: "ghcr.io/apolenkov/memocards"
 app_version: "latest" # Tag used when app_image has none. Default latest, should be pinned in production
 # The image that the playbooks pull and docker compose runs (APP_IMAGE in the env file). Use this variable in

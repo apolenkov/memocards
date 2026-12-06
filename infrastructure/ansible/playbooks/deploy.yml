@@ -55,7 +55,7 @@
           - app_image != ""
           - app_image is string
           - "'ghcr.io' in app_image_ref"
-          - "app_image_ref is regex('[:@][^/]*$')"
+          - "app_image_ref is regex('(:[^/:@]+|@[^/@]+)$')"
         fail_msg: |
           ❌ INVALID DEPLOYMENT CONFIGURATION!
 
@@ -123,6 +123,13 @@
               ✅ Docker daemon: Running
 
               Ready to deploy: {{ app_image_ref }}
+
+    # Pull before the environment file is written. A tag that does not exist (a typo in a rollback) must stop the
+    # play here, while .env still names the image that runs.
+    - name: Pull application image before the environment file changes
+      community.docker.docker_image_pull:
+        name: "{{ app_image_ref }}"
+      tags: [deploy]
 
     - name: Update Docker Compose configuration
       ansible.builtin.copy:
