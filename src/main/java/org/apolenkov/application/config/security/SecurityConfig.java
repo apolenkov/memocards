@@ -46,16 +46,16 @@ public class SecurityConfig {
                 // Public static resources (icons, images, etc.)
                 .requestMatchers("/icons/**", "/styles/memocards/**")
                 .permitAll()
-                // Actuator endpoints: health, info, metrics, env, prometheus are public
+                // Actuator: health and info are public. Prometheus scrapes /actuator/prometheus
+                // inside the Docker network; the edge proxy returns 404 for it. Everything else
+                // under /actuator needs the ADMIN role.
                 .requestMatchers(
                         RouteConstants.ACTUATOR_HEALTH,
                         RouteConstants.ACTUATOR_INFO,
-                        RouteConstants.ACTUATOR_METRICS,
-                        RouteConstants.ACTUATOR_ENV,
                         RouteConstants.ACTUATOR_PROMETHEUS)
                 .permitAll()
                 .requestMatchers(RouteConstants.ACTUATOR_BASE_PATH)
-                .authenticated());
+                .hasAuthority(SecurityConstants.ROLE_ADMIN));
 
         // Configure Vaadin's security using VaadinSecurityConfigurer
         http.with(

@@ -88,20 +88,16 @@ public final class RouteConstants {
     public static final String ERROR_404_ROUTE = "error/404";
 
     /**
-     * Actuator endpoints - public access (no authentication required).
+     * Actuator endpoints open without login (see SecurityConfig).
      */
     public static final String ACTUATOR_HEALTH = "/actuator/health";
 
     public static final String ACTUATOR_INFO = "/actuator/info";
 
-    public static final String ACTUATOR_METRICS = "/actuator/metrics";
-
-    public static final String ACTUATOR_ENV = "/actuator/env";
-
     public static final String ACTUATOR_PROMETHEUS = "/actuator/prometheus";
 
     /**
-     * Actuator base path for authenticated endpoints.
+     * Actuator base path; endpoints not listed above need the ADMIN role.
      */
     public static final String ACTUATOR_BASE_PATH = "/actuator/**";
 
