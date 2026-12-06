@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,11 +12,11 @@ import java.util.Set;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
-import org.apolenkov.application.service.stats.StatsService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,7 +35,7 @@ class PracticeSessionServiceTest {
     private CardUseCase cardUseCase;
 
     @Mock
-    private StatsService statsService;
+    private StatsUseCase statsService;
 
     @Mock
     private PracticeSettingsService practiceSettingsService;
@@ -72,11 +72,11 @@ class PracticeSessionServiceTest {
 
     @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
     @Test
-    @DisplayName("Should throw exception for null StatsService")
-    void shouldThrowExceptionForNullStatsService() {
+    @DisplayName("Should throw exception for null StatsUseCase")
+    void shouldThrowExceptionForNullStatsUseCase() {
         assertThatThrownBy(() -> new PracticeSessionService(deckUseCase, cardUseCase, null, practiceSettingsService))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("StatsService cannot be null");
+                .hasMessage("StatsUseCase cannot be null");
     }
 
     @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation

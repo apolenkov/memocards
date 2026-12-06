@@ -1,11 +1,11 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
 import org.apolenkov.application.model.Card;
-import org.apolenkov.application.views.practice.business.PracticeSessionRecords.SessionData;
-import org.apolenkov.application.views.practice.business.PracticeSessionRecords.SessionState;
+import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionData;
+import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionState;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

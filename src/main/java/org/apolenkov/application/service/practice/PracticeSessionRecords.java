@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import java.time.Instant;
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -11,11 +11,11 @@ import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
-import org.apolenkov.application.service.stats.StatsService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,7 +28,7 @@ public final class PracticeSessionService {
     // Dependencies
     private final DeckUseCase deckUseCase;
     private final CardUseCase cardUseCase;
-    private final StatsService statsService;
+    private final StatsUseCase statsService;
     private final PracticeSettingsService practiceSettingsService;
 
     /**
@@ -43,7 +43,7 @@ public final class PracticeSessionService {
     public PracticeSessionService(
             final DeckUseCase useCase,
             final CardUseCase cardUseCaseValue,
-            final StatsService stats,
+            final StatsUseCase stats,
             final PracticeSettingsService practiceSettings) {
 
         if (useCase == null) {
@@ -53,7 +53,7 @@ public final class PracticeSessionService {
             throw new IllegalArgumentException("CardUseCase cannot be null");
         }
         if (stats == null) {
-            throw new IllegalArgumentException("StatsService cannot be null");
+            throw new IllegalArgumentException("StatsUseCase cannot be null");
         }
         if (practiceSettings == null) {
             throw new IllegalArgumentException("PracticeSettingsService cannot be null");

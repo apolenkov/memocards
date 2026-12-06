@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

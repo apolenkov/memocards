@@ -1,10 +1,10 @@
-package org.apolenkov.application.views.practice.business;
+package org.apolenkov.application.service.practice;
 
 import java.time.Instant;
 import java.util.List;
 import org.apolenkov.application.model.Card;
-import org.apolenkov.application.views.practice.business.PracticeSessionRecords.SessionData;
-import org.apolenkov.application.views.practice.business.PracticeSessionRecords.SessionState;
+import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionData;
+import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionState;
 
 /**
  * Immutable record representing a practice session.
