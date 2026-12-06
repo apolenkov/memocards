@@ -17,43 +17,33 @@ There is no separate staging environment.
 - Jib tags the image `latest`, the project version (from `git describe` on the last `v*` tag) and, when
   `GITHUB_SHA` is set, the short commit id. `latest` moves with every push, so only the version and
   commit tags identify one build.
-- `deploy.yml` pulls the image named by `app_image` and recreates the containers. Without an override that is
-  `ghcr.io/apolenkov/memocards:latest`.
-- `app_version` in `group_vars/all.yml` has no effect on the image that runs. `env.prod.j2` copies it to `APP_VERSION`
-  only when `app_image` has no tag, and the compose image line ignores `APP_VERSION` whenever `APP_IMAGE` is set.
-
-### Known gap: a tagged deploy still starts `latest`
-
-`--extra-vars app_image=ghcr.io/apolenkov/memocards:<tag>` makes `deploy.yml` pull that tag, but the container that
-starts is not that tag:
-
-1. `env.prod.j2` splits the value into `APP_IMAGE` (the repository, no tag) and `APP_VERSION` (the tag).
-2. `docker-compose.yml` has `image: ${APP_IMAGE:-ghcr.io/apolenkov/memocards:${APP_VERSION:-latest}}`. When `APP_IMAGE`
-   is set, `APP_VERSION` is never read.
-3. `docker compose up -d --pull always` then starts `ghcr.io/apolenkov/memocards`, which is `latest`.
-
-`setup.yml` renders the same template and ends the same way. Until the template or the compose line changes,
-the playbooks cannot pin a version. The usage comment at the top of `deploy.yml` shows the tagged call; it has this gap.
+- `deploy.yml` pulls the image `app_image_ref` and recreates the containers. The variable is built in
+  `infrastructure/ansible/inventory/group_vars/all.yml`: the tag or digest in `app_image` if it has one, otherwise
+  `app_version`, otherwise `latest`. Without an override that is `ghcr.io/apolenkov/memocards:latest`.
+- To pin a release, pass `--extra-vars "app_version=<tag>"` or
+  `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"`. A tag in `app_image` wins over `app_version`.
+- `env.prod.j2` writes the whole reference into `APP_IMAGE` and `docker-compose.yml` runs it. The template no
+  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset, as in a local run. An `.env` written
+  by an earlier version of the template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes
+  it again.
+- `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
+  the template with Ansible and lets `docker compose` resolve the image of the app service. Seven combinations of
+  `app_image` and `app_version` are covered, among them a digest and a registry with a port.
 
 ## Rollback
 
-There is no one-command rollback today. A tag passed to `deploy.yml` does not stick (see above), so running it
-again with an older tag deploys `latest`.
-
-A manual way, as root in `/opt/memocards` on the server: run the compose command of `deploy.yml` with the full image
-name set in the shell.
+Run `deploy.yml` again with the earlier tag, from `infrastructure/ansible/playbooks`:
 
 ```bash
-APP_IMAGE=ghcr.io/apolenkov/memocards:<tag> docker compose -p memocards-prod \
-  -f docker-compose.yml -f docker-compose.infrastructure.yml -f docker-compose.prod.yml \
-  --profile prod up -d --pull always --remove-orphans
+ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-vars "app_version=<tag>"
 ```
 
-- A shell variable takes precedence over the value in the environment file. `deploy.yml` writes that file with
-  mode 0600, hence root.
-- A plain `sudo` drops the variables of your shell. Use a root shell or `sudo env APP_IMAGE=... docker compose ...`.
-- This was checked only by resolving the `image:` line with `docker compose config`; it was not run on a server.
-- The next `deploy.yml` run writes the environment file again and returns the app to `latest`.
+- The tag must exist in `ghcr.io`. `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"` does the same.
+  A digest (`ghcr.io/apolenkov/memocards@sha256:<hex>`) also works and cannot move, unlike a tag.
+- Afterwards, `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows the reference the container was
+  created from.
+- The check above covers the template and the compose files. It was not run against a server: the pull from
+  `ghcr.io` and the start of an older image were not exercised.
 
 ### The "automatic rollback" in `deploy.yml`
 
