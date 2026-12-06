@@ -102,6 +102,21 @@ public final class RouteConstants {
     public static final String ACTUATOR_BASE_PATH = "/actuator/**";
 
     /**
+     * Hides the secret part of a route before the route is logged.
+     * A password reset link carries its token in the last segment.
+     *
+     * @param route route path, with or without the leading slash; may be null
+     * @return the route, or {@code reset-password/***} for a reset link
+     */
+    public static String maskForLog(final String route) {
+        if (route == null) {
+            return null;
+        }
+        final String path = route.startsWith(ROOT_PATH) ? route.substring(1) : route;
+        return path.startsWith(RESET_PASSWORD_ROUTE + "/") ? RESET_PASSWORD_ROUTE + "/***" : route;
+    }
+
+    /**
      * Private constructor to prevent instantiation.
      */
     private RouteConstants() {

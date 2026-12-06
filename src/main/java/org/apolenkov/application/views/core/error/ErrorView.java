@@ -132,9 +132,10 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
 
         errorState = new ErrorState(fromRoute, errorType, errorMessage, errorId);
 
+        final String loggedRoute = RouteConstants.maskForLog(errorState.fromRoute());
         LOGGER.info(
                 "Extracted parameters: fromRoute={}, errorType={}, errorId={}",
-                errorState.fromRoute(),
+                loggedRoute,
                 errorState.errorType(),
                 errorState.errorId());
     }
@@ -234,9 +235,10 @@ public final class ErrorView extends VerticalLayout implements HasDynamicTitle, 
      * Processes error in production profile with generic information only.
      */
     private void processProductionError() {
+        final String loggedRoute = RouteConstants.maskForLog(errorState.fromRoute());
         LOGGER.warn(
                 "Error occurred: fromRoute={}, errorType={}, errorId={}",
-                errorState.fromRoute(),
+                loggedRoute,
                 errorState.errorType(),
                 errorState.errorId());
         devInfo.hideDevInfo();

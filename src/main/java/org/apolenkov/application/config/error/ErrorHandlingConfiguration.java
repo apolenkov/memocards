@@ -61,14 +61,15 @@ public class ErrorHandlingConfiguration {
         final VaadinSession session = ui.getSession();
         final String currentRoute = getCurrentRoute(ui);
         final Throwable error = errorEvent.getThrowable();
+        final String loggedRoute = RouteConstants.maskForLog(currentRoute);
 
         // Filter out normal client disconnection events - not actual errors
         if (isClientAbortException(error)) {
-            LOGGER.debug("Client disconnected [uiId={}, route={}]: {}", ui.getUIId(), currentRoute, error.getMessage());
+            LOGGER.debug("Client disconnected [uiId={}, route={}]: {}", ui.getUIId(), loggedRoute, error.getMessage());
             return;
         }
 
-        LOGGER.error("UI error [uiId={}, route={}]", ui.getUIId(), currentRoute, error);
+        LOGGER.error("UI error [uiId={}, route={}]", ui.getUIId(), loggedRoute, error);
 
         // Skip if session is invalid (shutdown scenario)
         if (session == null || !isSessionValid(session)) {
