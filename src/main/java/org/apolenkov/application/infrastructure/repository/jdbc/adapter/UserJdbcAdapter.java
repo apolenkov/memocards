@@ -172,7 +172,7 @@ public class UserJdbcAdapter implements UserRepository {
             throw new IllegalArgumentException("Email cannot be null or empty");
         }
 
-        LOGGER.debug("Retrieving user by email from database: {}", email);
+        LOGGER.debug("Retrieving user by email from database");
         try {
             final List<UserDto> users = jdbcTemplate.query(
                     UserSqlQueries.SELECT_USER_WITH_ROLES_BY_EMAIL, USER_WITH_ROLES_ROW_MAPPER, email);
@@ -182,7 +182,7 @@ public class UserJdbcAdapter implements UserRepository {
 
             return Optional.of(toModel(users.getFirst()));
         } catch (DataAccessException e) {
-            throw new UserRetrievalException("Failed to retrieve user by email: " + email, e);
+            throw new UserRetrievalException("Failed to retrieve user by email", e);
         }
     }
 
@@ -202,15 +202,14 @@ public class UserJdbcAdapter implements UserRepository {
         }
 
         final boolean isNew = user.getId() == null;
-        LOGGER.debug("Saving user: email={}, isNew={}", user.getEmail(), isNew);
+        LOGGER.debug("Saving user: userId={}, isNew={}", user.getId(), isNew);
 
         try {
             final User saved = isNew ? createUser(user) : updateUser(user);
-            LOGGER.debug(
-                    "User saved: id={}, email={}, isNew={}, cache evicted", saved.getId(), saved.getEmail(), isNew);
+            LOGGER.debug("User saved: id={}, isNew={}, cache evicted", saved.getId(), isNew);
             return saved;
         } catch (DataAccessException e) {
-            throw new UserPersistenceException("Failed to save user: " + user.getEmail(), e);
+            throw new UserPersistenceException("Failed to save user", e);
         }
     }
 

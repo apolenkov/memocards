@@ -261,10 +261,8 @@ public final class DeckComplexDeleteDialog extends Dialog {
                 e -> confirmButton.setEnabled(currentDeck.getTitle().equals(e.getValue())));
 
         // Additional input listener for real-time feedback
-        confirmInput.addInputListener(e -> {
-            LOGGER.debug("Confirm input value: {}", confirmInput.getValue());
-            confirmButton.setEnabled(currentDeck.getTitle().equals(confirmInput.getValue()));
-        });
+        confirmInput.addInputListener(
+                e -> confirmButton.setEnabled(currentDeck.getTitle().equals(confirmInput.getValue())));
     }
 
     /**
@@ -295,7 +293,7 @@ public final class DeckComplexDeleteDialog extends Dialog {
      */
     private void performDeletion() {
         deckUseCase.deleteDeck(currentDeck.getId());
-        LOGGER.debug("Deck deleted successfully: id={}, title='{}'", currentDeck.getId(), currentDeck.getTitle());
+        LOGGER.debug("Deck deleted: id={}", currentDeck.getId());
     }
 
     /**

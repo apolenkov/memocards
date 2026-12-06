@@ -387,7 +387,7 @@
               ❌ APPLICATION DOCKER HEALTH CHECK FAILED!
 
               The application container did not become healthy after 30 retries (90 seconds).
-              
+
               Health Status Meanings:
               - "healthy" ✅ = Container is running AND healthcheck passed (SUCCESS)
               - "starting" ⏳ = Container is in start_period (waiting for healthcheck to start)
@@ -560,7 +560,7 @@
           📋 Verify:
           - Check application: curl https://{{ domain }}
           - View logs: docker logs -f memocards-app-prod
-          - Check metrics: curl http://localhost:{{ app_port }}/actuator/metrics
+          - Check metrics: curl -H "Host: {{ domain }}" http://localhost:{{ app_port }}/actuator/prometheus
       tags: [always]
 
     # =============================================================================

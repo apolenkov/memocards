@@ -65,8 +65,7 @@ public final class AuthConstants {
     public static final String AUTH_FORGOT_PASSWORD_SUBMIT_KEY = "auth.forgotPassword.submit";
     public static final String AUTH_FORGOT_PASSWORD_BACK_TO_LOGIN_KEY = "auth.forgotPassword.backToLogin";
     public static final String AUTH_FORGOT_PASSWORD_EMAIL_REQUIRED_KEY = "auth.forgotPassword.emailRequired";
-    public static final String AUTH_FORGOT_PASSWORD_TOKEN_CREATED_KEY = "auth.forgotPassword.tokenCreated";
-    public static final String AUTH_FORGOT_PASSWORD_EMAIL_NOT_FOUND_KEY = "auth.forgotPassword.emailNotFound";
+    public static final String AUTH_FORGOT_PASSWORD_REQUEST_ACCEPTED_KEY = "auth.forgotPassword.requestAccepted";
     public static final String AUTH_FORGOT_PASSWORD_ERROR_KEY = "auth.forgotPassword.error";
 
     // Reset password keys

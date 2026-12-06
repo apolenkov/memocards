@@ -63,7 +63,9 @@ public class DataInitializer {
     private static final String USER_NAME = "Demo User";
 
     /**
-     * Creates essential domain users (user and admin) if they don't exist.
+     * Creates the demo users (user and admin) when demo seeding is enabled.
+     * Their passwords are set from configuration on every start, so changing
+     * DEMO_ADMIN_PASSWORD and restarting rotates the admin password.
      * Runs before demo data initialization to ensure users exist.
      *
      * @param users user repository for user operations
@@ -74,6 +76,10 @@ public class DataInitializer {
     @Order(10)
     public CommandLineRunner ensureDomainUsers(final UserRepository users, final PasswordEncoder passwordEncoder) {
         return args -> {
+            if (!seedConfig.demo().enabled()) {
+                LOGGER.info("Demo users not created (app.seed.demo.enabled=false)");
+                return;
+            }
             LOGGER.info("=== Ensuring domain users exist ===");
 
             syncUser(

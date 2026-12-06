@@ -167,7 +167,7 @@ public class CreateDeckDialog extends Dialog {
 
             final Deck saved = deckUseCase.saveDeck(deck);
 
-            LOGGER.debug("Deck created successfully: id={}, title='{}'", saved.getId(), saved.getTitle());
+            LOGGER.debug("Deck created: id={}", saved.getId());
 
             NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.HOME_DECK_CREATED));
             close();
@@ -177,7 +177,7 @@ public class CreateDeckDialog extends Dialog {
             }
             NavigationHelper.navigateToDeck(saved.getId());
         } catch (RuntimeException ex) {
-            LOGGER.error("Error creating deck: {}", ex.getMessage(), ex);
+            LOGGER.error("Error creating deck", ex);
             NotificationHelper.showError(ex.getMessage());
         }
     }

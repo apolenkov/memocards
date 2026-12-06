@@ -4,12 +4,22 @@ entryPoints:
   web:
     address: ":8080"
     # Main entrypoint for internal routing (Nginx proxies all traffic here)
+    forwardedHeaders:
+      # Keep the X-Forwarded-For and X-Forwarded-Proto that nginx sets. Without this list Traefik
+      # replaces them, and the app sees one address and plain http for every client.
+      # The port is published on 127.0.0.1 only, so just nginx on the host reaches it;
+      # its connections arrive from the Docker bridge gateway.
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
 
 api:
   dashboard: true
   insecure: false  # Secure mode - use Docker labels for routing with basic auth
   debug: false  # Enable debug mode via environment variable TRAEFIK_DEBUG=true if needed
-  # Note: basePath is NOT supported in Traefik v3.0
+  # The API and dashboard stay on the default base path
   # Dashboard JavaScript client must request API with full path (/traefik/api/*)
   # Routing is handled via Docker labels with PathPrefix rules
 

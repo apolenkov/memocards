@@ -53,6 +53,13 @@ updates:
       security-updates:
         applies-to: security-updates
         patterns: ["*"]
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      infrastructure-images:
+        patterns: ["*"]
   - package-ecosystem: "github-actions"
     directories:
       - "/"

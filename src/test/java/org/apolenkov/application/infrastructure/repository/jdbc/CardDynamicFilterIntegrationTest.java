@@ -2,6 +2,8 @@ package org.apolenkov.application.infrastructure.repository.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.apolenkov.application.BaseIntegrationTest;
 import org.apolenkov.application.domain.model.FilterOption;
@@ -20,6 +22,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -41,6 +44,9 @@ class CardDynamicFilterIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private StatsRepository statsRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private User testUser;
     private Deck testDeck;
@@ -313,17 +319,47 @@ class CardDynamicFilterIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should order cards by updated_at DESC")
-    void testFindAllOrderedByUpdatedAt() {
-        // Given: Cards in database
+    @DisplayName("Should order cards by created_at DESC")
+    void testFindAllOrderedByCreatedAt() {
+        // Given: The five cards get distinct creation times, the card with the lowest id the oldest
         final PageRequest pageRequest = PageRequest.of(0, 10);
+        final List<Long> idsOldestFirst =
+                cardRepository.findCardsWithFilter(testDeck.getId(), null, FilterOption.ALL, pageRequest).stream()
+                        .map(Card::getId)
+                        .sorted()
+                        .toList();
+        final LocalDateTime base = LocalDateTime.of(2026, 1, 1, 12, 0);
+        for (int i = 0; i < idsOldestFirst.size(); i++) {
+            jdbcTemplate.update(
+                    "UPDATE cards SET created_at = ? WHERE id = ?",
+                    Timestamp.valueOf(base.plusDays(i)),
+                    idsOldestFirst.get(i));
+        }
 
         // When: Retrieving cards
         final List<Card> result =
                 cardRepository.findCardsWithFilter(testDeck.getId(), null, FilterOption.ALL, pageRequest);
 
-        // Then: Should be ordered by updated_at (newest first)
-        // We verify all cards are present (exact order verification would require timestamp manipulation)
-        assertThat(result).hasSize(5);
+        // Then: The newest card comes first
+        assertThat(result).extracting(Card::getId).containsExactlyElementsOf(idsOldestFirst.reversed());
+    }
+
+    @Test
+    @DisplayName("Should treat % and _ in the search text as plain characters")
+    void testSearchWildcardsAreLiteral() {
+        // Given: Two cards whose text contains the characters LIKE treats as wildcards
+        cardRepository.save(new Card(null, testDeck.getId(), "50% off", "discount", "sale"));
+        cardRepository.save(new Card(null, testDeck.getId(), "snake_case", "name", "style"));
+        final PageRequest pageRequest = PageRequest.of(0, 10);
+
+        // When / Then: Each character matches only the card that contains it
+        assertThat(cardRepository.findCardsWithFilter(testDeck.getId(), "%", FilterOption.ALL, pageRequest))
+                .extracting(Card::getFrontText)
+                .containsExactly("50% off");
+        assertThat(cardRepository.findCardsWithFilter(testDeck.getId(), "_", FilterOption.ALL, pageRequest))
+                .extracting(Card::getFrontText)
+                .containsExactly("snake_case");
+        assertThat(cardRepository.countCardsWithFilter(testDeck.getId(), "%", FilterOption.ALL))
+                .isEqualTo(1);
     }
 }

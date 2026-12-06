@@ -45,6 +45,11 @@ public class DeckView extends Composite<VerticalLayout>
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckView.class);
 
+    /**
+     * Entity id put into the not-found error for a malformed deck id; the raw URL text is not logged by the handler.
+     */
+    private static final String INVALID_DECK_ID = "invalid-deck-id";
+
     // ==================== Fields ====================
 
     // Dependencies
@@ -279,10 +284,10 @@ public class DeckView extends Composite<VerticalLayout>
             final long deckId = Long.parseLong(parameter);
             loadDeck(deckId);
         } catch (NumberFormatException e) {
-            LOGGER.warn("Invalid deck ID parameter: {}", parameter);
+            LOGGER.warn("Invalid deck ID parameter in deck route");
             // Throw exception for invalid ID - will be caught by EntityNotFoundErrorHandler
             throw new EntityNotFoundException(
-                    parameter, RouteConstants.DECKS_ROUTE, getTranslation(DeckConstants.DECK_INVALID_ID_KEY));
+                    INVALID_DECK_ID, RouteConstants.DECKS_ROUTE, getTranslation(DeckConstants.DECK_INVALID_ID_KEY));
         }
     }
 
@@ -373,7 +378,7 @@ public class DeckView extends Composite<VerticalLayout>
         final Optional<Deck> deckOpt = deckUseCase.getDeckById(deckId);
         if (deckOpt.isPresent()) {
             currentDeck = deckOpt.get();
-            LOGGER.info("Deck loaded successfully: {}", currentDeck.getTitle());
+            LOGGER.debug("Deck loaded: deckId={}", deckId);
         } else {
             LOGGER.warn("Deck not found with ID: {}", deckId);
             throw new EntityNotFoundException(

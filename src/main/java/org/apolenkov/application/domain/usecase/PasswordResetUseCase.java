@@ -1,19 +1,20 @@
 package org.apolenkov.application.domain.usecase;
 
-import java.util.Optional;
-
 /**
  * Core business operations for password reset functionality.
  */
 public interface PasswordResetUseCase {
     /**
-     * Creates password reset token for user with specified email address.
+     * Starts a password reset for the account with the given email address.
      *
-     * @param email email address of user requesting password reset
-     * @return Optional containing generated token if user exists, empty otherwise
+     * <p>For a known account a one-time token is created and the reset link is sent to the account
+     * owner. For an unknown address nothing happens. The caller gets no result either way, so the
+     * request form cannot be used to find out which addresses have accounts.</p>
+     *
+     * @param email email address entered in the request form
      * @throws IllegalArgumentException if email is null or empty
      */
-    Optional<String> createPasswordResetToken(String email);
+    void requestPasswordReset(String email);
 
     /**
      * Resets user's password using valid reset token.

@@ -6,11 +6,19 @@ on:
     types: [opened, synchronize, reopened]
     branches: [master]
 
+# Default to read-only; the one job below raises only what it needs.
+permissions:
+  contents: read
+
 jobs:
   check-breaking-changes:
     name: Check for Breaking Changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # contents: checkout. pull-requests: write: the github-script step posts a comment on the PR.
+    permissions:
+      contents: read
+      pull-requests: write
     
     steps:
       - name: Checkout code

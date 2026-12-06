@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.slf4j.Logger;
@@ -85,12 +86,28 @@ public class KnownCardsCache {
      * Gets known card IDs for multiple decks in batch.
      * Uses cache for individual decks, loads missing ones in batch.
      *
+     * <p>This overload cannot see which decks are missing, so the supplier loads whatever it was built for,
+     * usually every requested deck. Prefer {@link #getKnownCardsBatch(Set, Function)}.
+     *
      * @param deckIds deck IDs to get known cards for
-     * @param batchLoader supplier to load known cards for missing deck IDs in batch
+     * @param batchLoader supplier to load known cards for the decks, ignoring which ones were cached
      * @return map of deck ID to known card IDs
      */
     public Map<Long, Set<Long>> getKnownCardsBatch(
             final Set<Long> deckIds, final Supplier<Map<Long, Set<Long>>> batchLoader) {
+        return getKnownCardsBatch(deckIds, missingDeckIds -> batchLoader.get());
+    }
+
+    /**
+     * Gets known card IDs for multiple decks in batch.
+     * Uses cache for individual decks and asks the loader only for the decks that are not cached.
+     *
+     * @param deckIds deck IDs to get known cards for
+     * @param batchLoader function that loads known cards for the given missing deck IDs in batch
+     * @return map of deck ID to known card IDs
+     */
+    public Map<Long, Set<Long>> getKnownCardsBatch(
+            final Set<Long> deckIds, final Function<Set<Long>, Map<Long, Set<Long>>> batchLoader) {
         if (deckIds == null || deckIds.isEmpty()) {
             return Map.of();
         }
@@ -113,7 +130,7 @@ public class KnownCardsCache {
         // Load missing decks in batch
         if (!missingDeckIds.isEmpty()) {
             LOGGER.debug("Cache MISS: Loading known cards for {} decks in batch", missingDeckIds.size());
-            final Map<Long, Set<Long>> loaded = batchLoader.get();
+            final Map<Long, Set<Long>> loaded = batchLoader.apply(Set.copyOf(missingDeckIds));
 
             // Cache newly loaded data
             loaded.forEach((deckId, cardIds) -> {

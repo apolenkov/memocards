@@ -79,13 +79,13 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
      */
     @Override
     public Optional<PasswordResetToken> findByToken(final String token) {
-        LOGGER.debug("Finding password reset token: {}", token);
+        LOGGER.debug("Finding password reset token");
         try {
             final PasswordResetToken resetToken = jdbcTemplate.queryForObject(
                     PasswordResetTokenSqlQueries.SELECT_BY_TOKEN, PASSWORD_RESET_TOKEN_ROW_MAPPER, token);
             return Optional.ofNullable(resetToken);
         } catch (DataAccessException e) {
-            LOGGER.debug("No password reset token found: {}", token);
+            LOGGER.debug("No password reset token found");
             return Optional.empty();
         }
     }
@@ -120,5 +120,19 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
     public void markAsUsed(final long id) {
         LOGGER.debug("Marking password reset token as used: {}", id);
         jdbcTemplate.update(PasswordResetTokenSqlQueries.MARK_AS_USED, id);
+    }
+
+    /**
+     * Marks password reset token as used if it is still unused and not expired.
+     * The check and the change are one UPDATE statement, so concurrent calls cannot both succeed.
+     *
+     * @param id the token ID to use
+     * @param now current time; the token must expire after it
+     * @return true if this call changed the row
+     */
+    @Override
+    public boolean consume(final long id, final LocalDateTime now) {
+        LOGGER.debug("Consuming password reset token: {}", id);
+        return jdbcTemplate.update(PasswordResetTokenSqlQueries.CONSUME, id, now) == 1;
     }
 }

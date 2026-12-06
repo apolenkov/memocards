@@ -1,0 +1,151 @@
+# Memocards
+
+[![CI](https://github.com/apolenkov/memocards/actions/workflows/ci.yml/badge.svg)](https://github.com/apolenkov/memocards/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
+
+[English version](README.md)
+
+Веб-приложение для изучения слов по карточкам: колоды, карточки, режим тренировки, статистика,
+админка новостей, интерфейс на трех языках (ru, en, es).
+
+![Тренировка в Memocards: учебная колода, слово, перевод и итоги сессии](docs/media/demo.gif)
+
+## Стек
+
+- Java 21, Spring Boot 4.2.0, Spring Security, `JdbcTemplate` с явным SQL
+- Vaadin 25.3.6 (серверный UI)
+- PostgreSQL 16, миграции Flyway
+- Caffeine для кэша пользователей; небольшие кэши в сессии для колод, выученных карточек и счетчиков, инвалидация через Spring Events
+- JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
+- Docker-образ собирается через Jib; Prometheus, Loki и Grafana для мониторинга;
+  деплой через Ansible
+- На сервере nginx принимает TLS и передает запросы в Traefik v3.8. Traefik v3.0 не работает с Docker Engine 29:
+  его клиент Docker слишком старый, поэтому в compose закреплен v3.8.0
+
+## Архитектура
+
+Порты и адаптеры. Сервисы зависят от интерфейсов репозиториев в `domain/port`, JDBC-адаптеры их реализуют.
+Домен не полностью свободен от фреймворка: порт карточек принимает `Pageable` из Spring, а доменные события
+наследуют `ApplicationEvent` ([ADR-0003](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md)).
+
+```text
+views/ (Vaadin UI)
+   │
+   ▼
+service/ (сценарии, @Transactional, проверка доступа)
+   │
+   ▼
+domain/port/ (интерфейсы репозиториев)  ◄── domain/, model/ (сущности, события)
+   ▲
+   │ реализует
+infrastructure/repository/jdbc/ (JDBC-адаптеры, SQL)
+   │
+   ▼
+PostgreSQL (схема в db/migration, Flyway)
+```
+
+С чего начать чтение:
+
+- [DeckAccessGuard](src/main/java/org/apolenkov/application/service/security/DeckAccessGuard.java): кто может
+  видеть и менять колоду; [DeckOwnershipIntegrationTest](src/test/java/org/apolenkov/application/service/security/DeckOwnershipIntegrationTest.java) проверяет это на PostgreSQL.
+- [CardQueryBuilder](src/main/java/org/apolenkov/application/infrastructure/repository/jdbc/sql/CardQueryBuilder.java):
+  поиск и фильтры из готовых кусков SQL с параметрами.
+- [PasswordResetService](src/main/java/org/apolenkov/application/service/security/PasswordResetService.java):
+  одноразовые токены в виде хеша, порт отправки, пауза между запросами.
+- [PracticeSessionService](src/main/java/org/apolenkov/application/service/practice/PracticeSessionService.java):
+  логика тренировки отдельно от экранов Vaadin.
+
+Документы:
+
+- [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
+  компоненты), схема БД, потоки аутентификации и инвалидации кэша, деплой
+- [ADR](docs/architecture/adr/README.md): архитектурные решения
+- [security.md](docs/architecture/security.md),
+  [testing-strategy.md](docs/architecture/testing-strategy.md),
+  [observability.md](docs/architecture/observability.md),
+  [ci-cd.md](docs/architecture/ci-cd.md),
+  [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
+- [CONTRIBUTING.md](docs/CONTRIBUTING.md): как устроена разработка
+
+## Локальный запуск
+
+Демо-стенд выключен. Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
+
+### Демо одной командой
+
+```bash
+make demo         # PostgreSQL в Docker и приложение с демо-данными на http://localhost:8080
+make demo-stop    # остановить контейнеры, том с данными остается
+```
+
+Скрипт `scripts/demo.sh` создает `.env` из `env.sample`, если его нет, поднимает базу, собирает
+jar с production-сборкой интерфейса и печатает адрес и демо-логины, когда приложение готово.
+Первый запуск занимает несколько минут: Gradle скачивает зависимости и собирает фронтенд.
+Приложение останавливается по Ctrl+C.
+
+### Запуск для разработки
+
+```bash
+git clone https://github.com/apolenkov/memocards.git
+cd memocards
+cp env.sample .env      # значения по умолчанию годятся для локальной машины
+
+make start              # PostgreSQL 16 в Docker, порт 127.0.0.1:5432
+make dev                # ./gradlew bootRun с профилем dev
+```
+
+Приложение откроется на http://localhost:8080. При `SEED_DEMO_DATA=true` (так в `env.sample`)
+создаются два пользователя: `user@example.com` / `user` и `admin@example.com` / `admin`.
+
+Приложение и база в контейнерах (`docker-compose.yml` + `docker-compose.dev.yml`):
+
+```bash
+make jib                # собрать образ локально через Jib
+make docker             # поднять app + postgres, приложение на 127.0.0.1:8080
+make docker-stop
+```
+
+Мониторинг (Prometheus, Loki, Promtail, Grafana из `docker-compose.infrastructure.yml`):
+`make stack-up`, остановка: `make stack-down`.
+
+## Тесты и проверки
+
+```bash
+./gradlew test              # модульные тесты и порог покрытия
+./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
+./gradlew check             # тесты и статический анализ
+```
+
+## Известные ограничения
+
+- Почты нет. В `make dev` и `make demo` ссылка для сброса пароля попадает в лог
+  (для демо это `logs/demo-console.log`), в остальных профилях она не доставляется.
+- Неудачные входы приложение пишет в лог. После пяти попыток с одного адреса за 15 минут оно пишет
+  тревогу, но вход не замедляет и не блокирует.
+- Покрытие тестами неровное: порог 50% строк стоит на `domain`, `model` и `service`; у экранов Vaadin
+  мало тестов, браузерных сквозных тестов нет.
+- Content-Security-Policy разрешает встроенные скрипты и `eval`: без них Vaadin Flow не работает.
+- Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `env.sample`
+  включено). Локально пароли `admin` и `user`, шаблон для production берет их из Ansible Vault.
+- Сброс пароля не завершает другие сессии пользователя.
+- Настройки тренировки (число карточек, порядок, направление) хранятся в сессии браузера и после выхода
+  возвращаются к значениям по умолчанию.
+- Один экземпляр приложения. Vaadin хранит состояние интерфейса в серверной сессии, поэтому для второго
+  экземпляра нужны липкие сессии, а они не настроены.
+
+## История и релизы
+
+Выпускной проект курса OTUS "Java Developer. Professional", 2025. В [выпускной версии v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1)
+использованы Spring Boot 3.5.5 и Vaadin 24.9.2, с тех пор `master` перешел на стек, указанный выше.
+34 тега релизов, от `v0.1.0` до `v0.9.1`. Версия сборки берется из вывода `git describe`.
+
+В выпускной версии две уязвимости. Их нашло ревью в декабре 2026, исправлены в
+[#15](https://github.com/apolenkov/memocards/pull/15). Страница сброса пароля показывала токен тому, кто ввел
+email, так что можно было захватить любой аккаунт. Колоду можно было открыть по номеру без проверки, что она
+принадлежит пользователю. `v0.9.1` не разворачивайте.
+
+## Лицензия
+
+MIT, см. [LICENSE](LICENSE).

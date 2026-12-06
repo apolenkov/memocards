@@ -65,10 +65,7 @@ public final class DeckDeleteDialog {
         final boolean isEmpty = cardCount == 0;
 
         LOGGER.debug(
-                "Deck deletion check - Title: {}, Card count: {}, isEmpty: {}",
-                currentDeck.getTitle(),
-                cardCount,
-                isEmpty);
+                "Deck deletion check: id={}, card count: {}, isEmpty: {}", currentDeck.getId(), cardCount, isEmpty);
 
         if (isEmpty) {
             showSimpleDialog();

@@ -1,0 +1,45 @@
+package org.apolenkov.application.config.logging;
+
+/**
+ * Makes text that came from a request safe to write into one log line.
+ * Control characters and line separators become underscores, so a caller cannot start a fake log line,
+ * and long values are cut.
+ */
+public final class LogText {
+
+    private static final int MAX_LENGTH = 120;
+    private static final int LINE_SEPARATOR = 0x2028;
+    private static final int PARAGRAPH_SEPARATOR = 0x2029;
+
+    /**
+     * Cleans a request value for logging.
+     *
+     * @param value text taken from a request; may be null
+     * @return the text without control characters, cut to {@value #MAX_LENGTH} characters, or null
+     */
+    public static String clean(final String value) {
+        if (value == null) {
+            return null;
+        }
+        final boolean tooLong = value.length() > MAX_LENGTH;
+        final String limited = tooLong ? value.substring(0, MAX_LENGTH) : value;
+        final StringBuilder out = new StringBuilder(limited.length() + 3);
+        limited.codePoints().forEach(codePoint -> {
+            final boolean unsafe = Character.isISOControl(codePoint)
+                    || codePoint == LINE_SEPARATOR
+                    || codePoint == PARAGRAPH_SEPARATOR;
+            out.appendCodePoint(unsafe ? '_' : codePoint);
+        });
+        if (tooLong) {
+            out.append("...");
+        }
+        return out.toString();
+    }
+
+    /**
+     * Private constructor to prevent instantiation.
+     */
+    private LogText() {
+        // Utility class - prevent instantiation
+    }
+}

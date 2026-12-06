@@ -2,33 +2,31 @@
 
 ## Metrics
 - Source: Spring Boot Actuator `/actuator/prometheus` (scrape 15s).
-- Key metrics: HTTP server latency, error rates, DB connection pool, cache hit/miss.
-- Dashboards: Grafana → Memocards Overview; links from SLO doc.
+- Key metrics: HTTP server latency (histogram buckets on, for p95), error rates, DB connection pool, cache hit/miss.
+- Vaadin sends most UI traffic to one endpoint, so latency is measured for the UI as a whole, not per page.
+- Dashboards: in Grafana, the Memocards dashboard (see below).
 
 ## Logging
-- Stack: Promtail → Loki → Grafana.
-- Format: structured, MDC includes requestId and userId.
-- Retention: 14 days (adjust in Loki config).
+- Stack: Promtail ships logs to Loki, Grafana reads them.
+- Format: plain text by pattern (`logback-spring.xml`); MDC adds `requestId` and `userRef`, a 12-character
+  SHA-256 fingerprint of the login, so the email is not in the log line.
+- Retention: 30 days (`retention_period` in [loki.yml](../../infrastructure/loki/loki.yml)).
 
-## Tracing (future)
-- OpenTelemetry SDK; propagation via HTTP headers.
+## Tracing
+- Not set up. Log lines of one request share its `requestId` (MDC).
 
 ## Alerting
-- Prometheus/Grafana rules:
-  - High error rate (>1% 5m)
-  - Latency p95 above SLO for 15m
-  - Instance down
+- Prometheus rules in [alerts.yml](../../infrastructure/prometheus/alerts.yml), for example:
+  - `HighErrorRate`: more than 1% of requests return 5xx over 5 minutes
+  - `HighResponseTime`: p95 latency above 500 ms for 10 minutes, without `/actuator` requests
+  - connection pool, JVM heap, CPU, memory and disk usage, and health of Loki, Promtail, Prometheus and Grafana
 - Runbooks: see [operations-runbooks.md](./operations-runbooks.md).
 
-## Grafana Dashboards (links)
-- [Overview](https://example.com/grafana/d/<overview-uid>/<overview-slug>)
-- [Application (HTTP/Cache)](https://example.com/grafana/d/<app-uid>/<app-slug>)
-- [Database (PostgreSQL)](https://example.com/grafana/d/<db-uid>/<db-slug>)
-- [Logs (Loki Explore)](https://example.com/grafana/explore?left=%5B%22now-1h%22,%22now%22,%22Loki%22,%7B%7D%5D)
-
-Replace <...-uid>/<...-slug> with real dashboard UID/slug.
+## Grafana dashboards
+- Dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json),
+  provisioned by the monitoring stack (`docker-compose.infrastructure.yml`), served under `/grafana`.
+- Panel guide: [grafana-dashboard-guide.md](./grafana-dashboard-guide.md).
 
 ## Links
 - Cache metrics collector: [CacheMetricsCollector.java](../../src/main/java/org/apolenkov/application/service/stats/metrics/CacheMetricsCollector.java)
-- Cache metrics logger: [CacheMetricsLogger.java](../../src/main/java/org/apolenkov/application/config/monitoring/CacheMetricsLogger.java)
 - Actuator/Prometheus: [build.gradle.kts](../../build.gradle.kts)

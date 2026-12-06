@@ -1,7 +1,11 @@
 package org.apolenkov.application.service.deck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.validation.Validator;
@@ -9,7 +13,10 @@ import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
+import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.Deck;
+import org.apolenkov.application.model.User;
+import org.apolenkov.application.service.security.DeckAccessGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,10 +24,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("DeckUseCaseService Core Tests")
 class DeckUseCaseServiceTest {
+
+    private static final long OWNER_ID = 1L;
+    private static final long OTHER_USER_ID = 2L;
 
     @Mock
     private DeckRepository deckRepository;
@@ -34,144 +45,124 @@ class DeckUseCaseServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private UserUseCase userUseCase;
+
     private DeckUseCaseService deckUseCaseService;
 
     @BeforeEach
     void setUp() {
-        deckUseCaseService = new DeckUseCaseService(deckRepository, cardRepository, validator, eventPublisher);
+        lenient().when(userUseCase.getCurrentUser()).thenReturn(new User(OWNER_ID, "owner@example.com", "Owner"));
+        final DeckAccessGuard guard = new DeckAccessGuard(deckRepository, cardRepository, userUseCase);
+        deckUseCaseService = new DeckUseCaseService(deckRepository, cardRepository, validator, eventPublisher, guard);
     }
 
     @Test
-    @DisplayName("Should get all decks for user")
-    void shouldGetAllDecksForUser() {
-        // Given
-        final long userId = 1L;
+    @DisplayName("Should get decks of the current user")
+    void shouldGetDecksOfCurrentUser() {
         final List<Deck> expectedDecks = List.of(
-                new Deck(1L, userId, "Deck 1", "Description 1"), new Deck(2L, userId, "Deck 2", "Description 2"));
-        when(deckRepository.findByUserId(userId)).thenReturn(expectedDecks);
+                new Deck(1L, OWNER_ID, "Deck 1", "Description 1"), new Deck(2L, OWNER_ID, "Deck 2", "Description 2"));
+        when(deckRepository.findByUserId(OWNER_ID)).thenReturn(expectedDecks);
 
-        // When
-        final List<Deck> result = deckUseCaseService.getDecksByUserId(userId);
-
-        // Then
-        assertThat(result).hasSize(2).containsExactlyElementsOf(expectedDecks);
+        assertThat(deckUseCaseService.getDecksByUserId(OWNER_ID)).containsExactlyElementsOf(expectedDecks);
     }
 
     @Test
-    @DisplayName("Should get deck by id")
-    void shouldGetDeckById() {
-        // Given
-        final long deckId = 1L;
-        final Deck expectedDeck = new Deck(deckId, 1L, "Test Deck", "Description");
-        when(deckRepository.findById(deckId)).thenReturn(Optional.of(expectedDeck));
-
-        // When
-        final Optional<Deck> result = deckUseCaseService.getDeckById(deckId);
-
-        // Then
-        assertThat(result).isPresent().contains(expectedDeck);
+    @DisplayName("Should refuse to list decks of another user")
+    void shouldRefuseDecksOfAnotherUser() {
+        assertThatThrownBy(() -> deckUseCaseService.getDecksByUserId(OTHER_USER_ID))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(deckRepository, never()).findByUserId(OTHER_USER_ID);
     }
 
     @Test
-    @DisplayName("Should save deck")
-    void shouldSaveDeck() {
-        // Given
-        final Deck deckToSave = new Deck(1L, 1L, "New Deck", "Description");
-        when(deckRepository.save(any(Deck.class))).thenReturn(deckToSave);
+    @DisplayName("Should get own deck by id")
+    void shouldGetOwnDeckById() {
+        final Deck deck = new Deck(1L, OWNER_ID, "Test Deck", "Description");
+        when(deckRepository.findById(1L)).thenReturn(Optional.of(deck));
 
-        // When
-        final Deck result = deckUseCaseService.saveDeck(deckToSave);
-
-        // Then
-        assertThat(result).isEqualTo(deckToSave);
+        assertThat(deckUseCaseService.getDeckById(1L)).contains(deck);
     }
 
     @Test
-    @DisplayName("Should delete deck")
-    void shouldDeleteDeck() {
-        // Given
-        final long deckId = 1L;
+    @DisplayName("Should treat a deck of another user as missing")
+    void shouldHideDeckOfAnotherUser() {
+        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
 
-        // When
-        deckUseCaseService.deleteDeck(deckId);
-
-        // Then - no exception should be thrown
-        assertThat(deckId).isEqualTo(1L); // Just to verify test runs
-    }
-
-    @Test
-    @DisplayName("Should get all decks")
-    void shouldGetAllDecks() {
-        // Given
-        final List<Deck> expectedDecks =
-                List.of(new Deck(1L, 1L, "Deck 1", "Description 1"), new Deck(2L, 1L, "Deck 2", "Description 2"));
-        when(deckRepository.findAll()).thenReturn(expectedDecks);
-
-        // When
-        final List<Deck> result = deckUseCaseService.getAllDecks();
-
-        // Then
-        assertThat(result).hasSize(2).containsExactlyElementsOf(expectedDecks);
+        assertThat(deckUseCaseService.getDeckById(5L)).isEmpty();
     }
 
     @Test
     @DisplayName("Should handle deck not found")
     void shouldHandleDeckNotFound() {
-        // Given
-        final long deckId = 999L;
-        when(deckRepository.findById(deckId)).thenReturn(Optional.empty());
+        when(deckRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // When
-        final Optional<Deck> result = deckUseCaseService.getDeckById(deckId);
-
-        // Then
-        assertThat(result).isEmpty();
+        assertThat(deckUseCaseService.getDeckById(999L)).isEmpty();
     }
 
     @Test
-    @DisplayName("Should handle empty deck list")
-    void shouldHandleEmptyDeckList() {
-        // Given
-        final long userId = 1L;
-        when(deckRepository.findByUserId(userId)).thenReturn(List.of());
-
-        // When
-        final List<Deck> result = deckUseCaseService.getDecksByUserId(userId);
-
-        // Then
-        assertThat(result).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should create new deck")
+    @DisplayName("Should create a deck for the current user")
     void shouldCreateNewDeck() {
-        // Given
-        final Deck newDeck = new Deck(null, 1L, "New Deck", "Description");
-        final Deck savedDeck = new Deck(1L, 1L, "New Deck", "Description");
+        final Deck newDeck = new Deck(null, OWNER_ID, "New Deck", "Description");
+        final Deck savedDeck = new Deck(1L, OWNER_ID, "New Deck", "Description");
         when(deckRepository.save(newDeck)).thenReturn(savedDeck);
 
-        // When
         final Deck result = deckUseCaseService.saveDeck(newDeck);
 
-        // Then
-        assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo(1L);
         assertThat(result.getTitle()).isEqualTo("New Deck");
     }
 
     @Test
-    @DisplayName("Should update existing deck")
-    void shouldUpdateExistingDeck() {
-        // Given
-        final Deck existingDeck = new Deck(1L, 1L, "Updated Title", "Updated Description");
+    @DisplayName("Should refuse to create a deck for another user")
+    void shouldRefuseDeckForAnotherUser() {
+        final Deck newDeck = new Deck(null, OTHER_USER_ID, "New Deck", "Description");
+
+        assertThatThrownBy(() -> deckUseCaseService.saveDeck(newDeck)).isInstanceOf(AccessDeniedException.class);
+        verify(deckRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should update own deck")
+    void shouldUpdateOwnDeck() {
+        final Deck existingDeck = new Deck(1L, OWNER_ID, "Updated Title", "Updated Description");
+        when(deckRepository.findById(1L)).thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Old", "")));
         when(deckRepository.save(existingDeck)).thenReturn(existingDeck);
 
-        // When
         final Deck result = deckUseCaseService.saveDeck(existingDeck);
 
-        // Then
-        assertThat(result).isNotNull();
         assertThat(result.getTitle()).isEqualTo("Updated Title");
         assertThat(result.getDescription()).isEqualTo("Updated Description");
+    }
+
+    @Test
+    @DisplayName("Should refuse to take over a deck of another user")
+    void shouldRefuseUpdateOfForeignDeck() {
+        final Deck takeover = new Deck(5L, OWNER_ID, "Mine now", "");
+        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
+
+        assertThatThrownBy(() -> deckUseCaseService.saveDeck(takeover)).isInstanceOf(AccessDeniedException.class);
+        verify(deckRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should delete own deck with its cards")
+    void shouldDeleteOwnDeck() {
+        when(deckRepository.findById(1L)).thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Deck", "")));
+
+        deckUseCaseService.deleteDeck(1L);
+
+        verify(cardRepository).deleteByDeckId(1L);
+        verify(deckRepository).deleteById(1L);
+    }
+
+    @Test
+    @DisplayName("Should refuse to delete a deck of another user")
+    void shouldRefuseDeleteOfForeignDeck() {
+        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
+
+        assertThatThrownBy(() -> deckUseCaseService.deleteDeck(5L)).isInstanceOf(AccessDeniedException.class);
+        verify(cardRepository, never()).deleteByDeckId(5L);
+        verify(deckRepository, never()).deleteById(5L);
     }
 }

@@ -2,6 +2,7 @@ package org.apolenkov.application.service.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.vaadin.flow.spring.annotation.VaadinSessionScope;
 import org.apolenkov.application.model.PracticeDirection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,13 @@ class PracticeSettingsServiceTest {
     @BeforeEach
     void setUp() {
         settingsService = new PracticeSettingsService();
+    }
+
+    @Test
+    @DisplayName("Should keep settings per browser session, not in one shared singleton")
+    void shouldBeSessionScoped() {
+        assertThat(PracticeSettingsService.class.isAnnotationPresent(VaadinSessionScope.class))
+                .isTrue();
     }
 
     // ==================== Default Count Tests ====================

@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
-import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.event.DeckModifiedEvent;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.apolenkov.application.domain.model.FilterOption;
@@ -41,7 +40,6 @@ import org.springframework.web.context.WebApplicationContext;
  *   <li>Event-driven: DeckModifiedEvent (deck delete invalidates all counts)</li>
  *   <li>Event-driven: ProgressChangedEvent (known/unknown status change)</li>
  *   <li>Smart invalidation: FilterOption.ALL is NOT invalidated on progress change (count unchanged)</li>
- *   <li>Debouncing: cooldown prevents excessive invalidations during rapid clicks (balanced UX/performance)</li>
  *   <li>TTL-based: configurable backup fallback</li>
  * </ul>
  */
@@ -53,10 +51,8 @@ public class PaginationCountCache {
     private static final String CACHE_TYPE = "pagination-count";
 
     private final Map<CountKey, CachedCount> cache = new ConcurrentHashMap<>();
-    private final Map<Long, Instant> lastInvalidationTime = new ConcurrentHashMap<>();
     private final AtomicLong hitCount = new AtomicLong();
     private final AtomicLong missCount = new AtomicLong();
-    private final AtomicLong skippedInvalidations = new AtomicLong();
 
     @Value("${app.cache.pagination-count.ttl-ms:30000}")
     private long ttlMs;
@@ -105,12 +101,7 @@ public class PaginationCountCache {
             metricsCollector.recordCacheHitMiss(CACHE_TYPE, true);
 
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug(
-                        "COUNT cache HIT: deckId={}, filter={}, search='{}', count={}",
-                        deckId,
-                        filterOption,
-                        key.searchQuery(),
-                        cached.count());
+                LOGGER.debug("COUNT cache HIT: deckId={}, filter={}, count={}", deckId, filterOption, cached.count());
             }
             return cached.count();
         }
@@ -128,12 +119,7 @@ public class PaginationCountCache {
         cache.put(key, new CachedCount(count, Instant.now()));
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug(
-                    "COUNT cache MISS: deckId={}, filter={}, search='{}', count={} (cached)",
-                    deckId,
-                    filterOption,
-                    key.searchQuery(),
-                    count);
+            LOGGER.debug("COUNT cache MISS: deckId={}, filter={}, count={} (cached)", deckId, filterOption, count);
         }
 
         return count;
@@ -199,28 +185,6 @@ public class PaginationCountCache {
     }
 
     /**
-     * Checks if deck is in invalidation cooldown period.
-     * Prevents excessive invalidations during rapid user interactions (practice mode).
-     *
-     * <p>Note: Cooldown uses
-     * {@value org.apolenkov.application.domain.constants.BusinessConstants#CACHE_INVALIDATION_COOLDOWN_MS}ms
-     * for better UX (was 2s). This ensures counts update quickly enough while still preventing DB spam.
-     * UI-level debouncing (beforeClientResponse/UI.access) provides additional protection.
-     *
-     * @param deckId the deck ID
-     * @return true if in cooldown, false otherwise
-     */
-    private boolean isInCooldown(final Long deckId) {
-        final Instant lastInvalidation = lastInvalidationTime.get(deckId);
-        if (lastInvalidation == null) {
-            return false;
-        }
-
-        final Instant now = Instant.now();
-        return now.isBefore(lastInvalidation.plusMillis(BusinessConstants.CACHE_INVALIDATION_COOLDOWN_MS));
-    }
-
-    /**
      * Handles deck modified events for automatic cache invalidation.
      * Event-driven approach ensures data consistency after deck deletion.
      *
@@ -249,12 +213,12 @@ public class PaginationCountCache {
      * <p>Optimization strategies:
      * <ul>
      *   <li>Smart invalidation: FilterOption.ALL is NOT invalidated (total count unchanged)</li>
-     *   <li>Debouncing: cooldown prevents excessive invalidations during rapid clicks</li>
      *   <li>Selective: Only KNOWN_ONLY and UNKNOWN_ONLY filters are invalidated</li>
      * </ul>
      *
-     * <p>Performance note: Cooldown balances UX and performance.
-     * UI-level debouncing (UI.access) provides additional layer of protection against excessive updates.
+     * <p>Every event invalidates immediately; an invalidation is never skipped or delayed. The listener runs
+     * before the transaction commits, so a count loaded between the invalidation and the commit can stay cached
+     * until the next event or the TTL.
      *
      * @param event progress changed event
      */
@@ -266,25 +230,10 @@ public class PaginationCountCache {
 
         final Long deckId = event.getDeckId();
 
-        // Debouncing: Skip if last invalidation was < 300ms ago
-        if (isInCooldown(deckId)) {
-            skippedInvalidations.incrementAndGet();
-            if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug(
-                        "COUNT cache invalidation skipped (cooldown): deckId={}, changeType={}",
-                        deckId,
-                        event.getChangeType());
-            }
-            return;
-        }
-
         // Smart invalidation: Only invalidate filters affected by card status change
         // FilterOption.ALL count doesn't change when card status toggles (total remains same)
         invalidateByFilter(deckId, FilterOption.KNOWN_ONLY);
         invalidateByFilter(deckId, FilterOption.UNKNOWN_ONLY);
-
-        // Update last invalidation time for debouncing
-        lastInvalidationTime.put(deckId, Instant.now());
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug(
@@ -297,15 +246,15 @@ public class PaginationCountCache {
     /**
      * Returns cache statistics for monitoring and testing.
      *
-     * @return cache statistics including hit/miss counts, current size, and skipped invalidations
+     * @return cache statistics including hit/miss counts and current size
      */
     public CacheStats getStats() {
-        return new CacheStats(hitCount.get(), missCount.get(), cache.size(), skippedInvalidations.get());
+        return new CacheStats(hitCount.get(), missCount.get(), cache.size());
     }
 
     /**
      * Logs cache statistics at DEBUG level.
-     * Useful for monitoring cache effectiveness and debouncing impact.
+     * Useful for monitoring cache effectiveness.
      */
     public void logStats() {
         if (LOGGER.isDebugEnabled()) {
@@ -313,12 +262,11 @@ public class PaginationCountCache {
             final long total = stats.hits() + stats.misses();
             final String hitRate = total > 0 ? String.format("%.1f%%", (double) stats.hits() / total * 100) : "N/A";
             LOGGER.debug(
-                    "COUNT cache stats: hits={}, misses={}, hitRate={}, size={}, skippedInvalidations={}",
+                    "COUNT cache stats: hits={}, misses={}, hitRate={}, size={}",
                     stats.hits(),
                     stats.misses(),
                     hitRate,
-                    stats.size(),
-                    stats.skippedInvalidations());
+                    stats.size());
         }
     }
 
@@ -343,7 +291,10 @@ public class PaginationCountCache {
                 .ifPresent(oldest -> {
                     cache.remove(oldest.getKey());
                     if (LOGGER.isDebugEnabled()) {
-                        LOGGER.debug("COUNT cache eviction: removed oldest entry for key={}", oldest.getKey());
+                        LOGGER.debug(
+                                "COUNT cache eviction: removed oldest entry for deckId={}, filter={}",
+                                oldest.getKey().deckId(),
+                                oldest.getKey().filterOption());
                     }
                 });
     }
@@ -363,6 +314,17 @@ public class PaginationCountCache {
             Objects.requireNonNull(deckId, "deckId cannot be null");
             Objects.requireNonNull(searchQuery, "searchQuery cannot be null");
             Objects.requireNonNull(filterOption, "filterOption cannot be null");
+        }
+
+        /**
+         * Describes the key without the search text, so the key can be logged safely.
+         *
+         * @return text with deck id, filter and search length
+         */
+        @Override
+        public String toString() {
+            return "CountKey[deckId=" + deckId + ", filterOption=" + filterOption + ", searchLength="
+                    + searchQuery.length() + "]";
         }
     }
 
@@ -384,9 +346,8 @@ public class PaginationCountCache {
      * @param hits number of cache hits
      * @param misses number of cache misses
      * @param size current cache size
-     * @param skippedInvalidations number of invalidations skipped due to debouncing
      */
-    public record CacheStats(long hits, long misses, int size, long skippedInvalidations) {
+    public record CacheStats(long hits, long misses, int size) {
         /**
          * Calculates cache hit rate.
          *

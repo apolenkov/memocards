@@ -3,6 +3,7 @@ package org.apolenkov.application.service.stats.metrics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -150,6 +151,34 @@ class CacheMetricsCollectorTest {
 
         // Verify no exception was propagated
         assertThat(metricsCollector.getInvalidationCount()).isEqualTo(0.0);
+    }
+
+    @Test
+    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly")
+    @DisplayName("Should report the latest cache size and keep the gauge after GC")
+    void shouldReportLatestCacheSizeAfterGc() {
+        // When: two updates with different sizes
+        metricsCollector.recordCacheSize("pagination-count", 10);
+        metricsCollector.recordCacheSize("pagination-count", 25);
+        metricsCollector.recordCacheSize("known-cards", 3);
+
+        // And: a garbage collection that would clear a weakly held gauge value
+        System.gc();
+
+        // Then: each gauge shows the last value for its cache type
+        final Gauge paginationGauge = meterRegistry
+                .find("cache.size")
+                .tag("cache_type", "pagination-count")
+                .gauge();
+        final Gauge knownCardsGauge = meterRegistry
+                .find("cache.size")
+                .tag("cache_type", "known-cards")
+                .gauge();
+        assertThat(paginationGauge).isNotNull();
+        assertThat(paginationGauge.value()).isEqualTo(25.0);
+        assertThat(knownCardsGauge).isNotNull();
+        assertThat(knownCardsGauge.value()).isEqualTo(3.0);
+        assertThat(meterRegistry.find("cache.size").gauges()).hasSize(2);
     }
 
     @Test
