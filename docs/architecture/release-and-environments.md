@@ -101,17 +101,22 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   that ran before, a restarting container, two runs limited by tags, and Grafana that never gets healthy or is switched off.
   It also checks the backups and the files that the rescue block restores.
 - The Grafana check of `deploy.yml` and the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) use
-  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform, and the summary shows
-  the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`). Traefik has no
-  healthcheck and is read by its status. The route check of the role carries the extra tag `routes`, so a test can skip it.
+  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform. The summary of the role shows
+  the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`); the summary line of
+  `deploy.yml` says `READY`, `NOT READY` or `DISABLED` for Grafana. Traefik has no healthcheck and is read by its status. The
+  route check of the role carries the extra tag `routes`, so a test can skip it.
 - `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
   `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
   arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash and
-  `pipefail`.
-- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&` and `2>` in a command task of every yml file under
-  `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such text
-  reaches the program as arguments. Use the shell module when a task needs a shell. A line with `sh -c` or `bash -c` is not
-  reported: there the quoted text is one argument of the shell that docker starts.
+  `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
+  replaces the value of every one whose name holds `PASSWORD`, `SECRET`, `TOKEN` or `KEY` with stars; the test puts a
+  password, a key and a token into the fake environment and checks that none of them reaches the output.
+- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
+  file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
+  text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or
+  `bash -c` is not read: there it is one argument of the shell that docker starts; the same operators outside the quotes
+  are reported. A second rule finds a shell task that uses `pipefail`, `{1..30}`, `[[` or `<(` without
+  `executable: /bin/bash`: Ansible then runs `/bin/sh`, which is dash on Debian and Ubuntu.
 - The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
   variable wins over an env file that names another image (a throwaway project, two images).
   The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files. Not run: a real Docker, a
