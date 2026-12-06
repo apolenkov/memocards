@@ -31,7 +31,7 @@ The system SHALL keep for each answered card a box from 0 to 7 and a due date, a
 
 ### Requirement: A card is promoted once a day
 
-The system SHALL NOT promote a card in box 1 or higher, or change its due date, for a know answer given on the day the card was already reviewed; a hard answer SHALL always apply, and a know answer for a card in box 0 SHALL always apply.
+The system SHALL NOT promote a card in box 1 or higher, or change its due date, for a know answer given on the day the card was already reviewed (its last review date is that day); a hard answer SHALL always apply, and a know answer for a card in box 0 SHALL always apply.
 
 #### Scenario: Know twice on one day
 
@@ -48,37 +48,71 @@ The system SHALL NOT promote a card in box 1 or higher, or change its due date, 
 - **WHEN** a card is answered hard and later the same day know
 - **THEN** the card is in box 1 and is due the next day
 
-### Requirement: The due filter lists due cards first
+### Requirement: A due session lists due cards first
 
-The system SHALL offer a practice filter "due" that lists the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, followed by new cards.
+The system SHALL offer, next to the existing practice, a start action "Practice due cards" whose session lists the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, at most `app.practice.max-due-per-session` of them (50 by default), followed by new cards. The deck of a card SHALL be the deck in which the card is now.
 
 #### Scenario: Due cards in order
 
 - **WHEN** a deck has cards due on three different dates
-- **THEN** the filter lists them from the oldest due date to the newest
+- **THEN** the session lists them from the oldest due date to the newest
 
 #### Scenario: A card not yet due is not listed
 
 - **WHEN** a card has a due date after today
-- **THEN** the filter does not list it
+- **THEN** the session does not list it
+
+#### Scenario: More cards are due than the cap
+
+- **WHEN** 70 cards are due and the cap is 50
+- **THEN** the session lists the 50 with the oldest due dates and the other 20 stay due
+
+#### Scenario: A moved card
+
+- **WHEN** a due card is moved to another deck of the same user
+- **THEN** it is listed in the due session of the new deck and not of the old one
+
+### Requirement: A due session is not the ordinary practice
+
+The system SHALL keep the order of a due session as listed, SHALL NOT shuffle it or cut it to the default session size, and SHALL start it for a deck in which every card is marked known. When nothing is due and no new card is allowed, the action SHALL show a message and start no session.
+
+#### Scenario: A deck in which every card is known
+
+- **WHEN** every card of a deck is marked known and some are due
+- **THEN** the due session lists the due cards and the congratulation for a fully known deck is not shown during it
+
+#### Scenario: The order is kept
+
+- **WHEN** a due session with more cards than the default session size starts
+- **THEN** all its cards are shown in the listed order
+
+#### Scenario: Nothing to practice
+
+- **WHEN** no card is due and no new card is allowed
+- **THEN** the action shows a message and no session starts
 
 ### Requirement: New cards are limited per day
 
-The system SHALL add to the due filter only as many new cards (cards of the deck without a schedule), in card id order, as the daily limit allows after the cards of that deck first answered today are subtracted; the limit is the property `app.practice.new-cards-per-day`, 10 by default. Due cards SHALL NOT count against the limit.
+The system SHALL add to the due session only as many new cards (cards of the deck without a schedule), in card id order, as the daily limit allows after the cards of that deck that got their first answer today are subtracted; the limit is the property `app.practice.new-cards-per-day`, 10 by default. Due cards SHALL NOT count against the limit, and cards taken over from the known list SHALL NOT count as answered today.
 
 #### Scenario: The limit is reached
 
 - **WHEN** ten new cards of a deck were answered today and the limit is ten
-- **THEN** the filter lists no new card of that deck
+- **THEN** the session lists no new card of that deck
 
 #### Scenario: The limit is per deck
 
 - **WHEN** the limit is reached in one deck
 - **THEN** another deck of the same user still lists new cards
 
+#### Scenario: Due cards do not use up the limit
+
+- **WHEN** a deck has 30 due cards and 40 new cards and the limit is ten
+- **THEN** the session lists the due cards and ten new cards
+
 ### Requirement: Answers are recorded with the session
 
-The system SHALL apply the answers of a practice session to the schedule when the session is recorded, in the same transaction as the session counters, and SHALL refuse an answer for a card that does not belong to the deck of the session.
+The system SHALL apply the answers of a practice session to the schedule when the session is recorded, in the same transaction as the session counters, and SHALL refuse an answer for a card that does not belong to the deck of the session. A session that the user leaves before it ends SHALL record nothing, as today.
 
 #### Scenario: Answers of a session
 
@@ -90,20 +124,58 @@ The system SHALL apply the answers of a practice session to the schedule when th
 - **WHEN** a recorded session names a card of another deck
 - **THEN** the session is refused and no schedule changes
 
+#### Scenario: A session left early
+
+- **WHEN** the user leaves a session in the middle
+- **THEN** no answer of that session is recorded and its cards keep their schedule
+
+### Requirement: Answers for one card are applied one after another
+
+The system SHALL apply answers that reach the same card at the same time one after another, each to the state that the previous one left, so that no answer is lost.
+
+#### Scenario: Two sessions answer one card
+
+- **WHEN** two sessions record an answer for the same card at the same moment, one know and one hard
+- **THEN** both answers are applied in some order and the card is in the state that this order gives
+
 ### Requirement: Known cards are brought into the schedule
 
-The system SHALL, when it is first upgraded to this feature, give every card in the known list a schedule in box 2 with a due date of 3 to 7 days after the upgrade day (3 plus card id modulo 5), and SHALL NOT create a schedule for any other card.
+The system SHALL, when it is first upgraded to this feature, give every card in the known list a schedule in box 2 with a due date of 3 to 7 days after the upgrade day (3 plus card id modulo 5), with no recorded review, and SHALL NOT create a schedule for any other card. The deck of a card SHALL be read from the card, and a card that appears in the known list for more than one deck SHALL get one schedule.
 
 #### Scenario: Upgrade
 
 - **WHEN** the database is migrated with some cards in the known list
 - **THEN** those cards have box 2 and a due date between 3 and 7 days ahead, and cards outside the list have no schedule
 
+#### Scenario: A card in the known list of two decks
+
+- **WHEN** a card that was moved between decks has known-list rows for both decks
+- **THEN** it has exactly one schedule
+
 ### Requirement: The known flag keeps its meaning
 
-The system SHALL keep setting the known flag on know and clearing it on hard, and SHALL keep the known and unknown filters and the deck progress percent computed from the flag only.
+The system SHALL keep setting the known flag on know, SHALL NOT clear it on hard, and SHALL keep the known and unknown filters and the deck progress percent computed from the flag only; the schedule SHALL NOT change the flag.
 
 #### Scenario: Progress is unchanged
 
-- **WHEN** a deck is practiced with the due filter
+- **WHEN** a deck is practiced with a due session
 - **THEN** the deck progress percent equals the share of cards with the known flag, as before
+
+#### Scenario: Hard on a known card
+
+- **WHEN** a card marked known is answered hard in a due session
+- **THEN** it is in box 0, due today, and still marked known
+
+### Requirement: The flag and the schedule are separate for manual changes
+
+The system SHALL NOT create a schedule when the user marks a card known by hand, and SHALL NOT delete one when the user unmarks it. Resetting the progress of a deck SHALL delete the schedule of every card of the deck.
+
+#### Scenario: A card marked by hand
+
+- **WHEN** a card without a schedule is marked known on the deck screen
+- **THEN** it still has no schedule and a due session offers it as a new card
+
+#### Scenario: Reset of progress
+
+- **WHEN** the progress of a deck is reset
+- **THEN** no card of the deck has a schedule and all its cards are new

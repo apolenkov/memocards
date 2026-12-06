@@ -2,19 +2,22 @@
 
 The practice screen has two answers: know and hard. A session records counters per deck and day (`deck_daily_stats`) and the ids of the cards marked known (`known_cards`, one row per deck and card). Nothing records when a card was seen or when it should be seen again. A deck belongs to one user, and ownership is checked by `DeckAccessGuard`.
 
+Today a practice session is built from the cards that are not marked known (`PracticeView.startDefaultPractice`), shuffled and cut to a default count of 10. A deck whose cards are all known shows a congratulation and no session. The filters of the deck screen (`deck.filter.*`) belong to the card list, not to practice. So a due session cannot be one more filter entry: it needs a start path of its own.
+
 ## Goals / Non-Goals
 
 **Goals**
 
 - One pure, deterministic scheduler that is easy to test exhaustively.
 - The schedule survives restarts and moves with every recorded answer.
-- No change for a user who never picks the new filter, except that the schedule is kept in the background.
+- No change for a user who never starts a due session, except that the schedule is kept in the background.
 
 **Non-Goals**
 
 - Adaptive ease (SM-2): it needs four grades; the screen has two. The scheduler takes a grade type, so adding grades later changes one class.
 - A per-user time zone: the application has none; dates use the server zone, as every timestamp in the code does.
-- A settings page for the daily limit: a configuration property is enough for now.
+- A settings page for the limits: configuration properties are enough for now.
+- Recording the answers of a session that the user leaves in the middle: today such a session records nothing (`PracticeView.handleBackToDeck`), and it stays so; the cards stay due.
 
 ## Decisions
 
@@ -35,54 +38,70 @@ Alternative considered: SM-2 with an ease factor per card. Rejected for now: wit
 
 ### 2. A card is promoted once a day
 
-If a card in box 1 or higher was already reviewed today and the answer is know, the state does not change: a second know on the same day neither promotes the card nor moves its due date. A hard answer always applies, so a wrong second answer is never lost. A know answer for a card in box 0 always applies: that is how a card that was hard earlier today leaves learning, and it goes to box 1. This keeps a long session that shows a card twice from jumping boxes, and keeps a double submit harmless.
+A card was reviewed today when `last_reviewed_on` is today. If a card in box 1 or higher was reviewed today and the answer is know, the state does not change: a second know on the same day neither promotes the card nor moves its due date. A hard answer always applies, so a wrong second answer is never lost. A know answer for a card in box 0 always applies: that is how a card that was hard earlier today leaves learning, and it goes to box 1. This keeps a long session that shows a card twice from jumping boxes, and keeps a double submit harmless.
 
 ### 3. Due means due date up to today
 
-A card is due when a schedule exists and `due_date <= today`. Due cards are ordered by due date, then by box (lower first), then by id, so that the oldest and the weakest come first and the order is stable.
+A card is due when a schedule exists and `due_date <= today`. Due cards are ordered by due date, then by box (lower first), then by id, so that the oldest and the weakest come first and the order is stable. The deck of a card is always read from `cards`, so a card moved to another deck is due in its new deck.
 
-### 4. New cards are limited per day
+### 4. A due session is a start path of its own
 
-A new card is a card of the deck without a schedule row. A session of the "due" filter adds new cards in id order after the due ones, up to `app.practice.new-cards-per-day` (default 10) minus the cards of this deck that were first seen today (`first_reviewed_on = today`). Cards that are due do not count against the limit.
+The practice screen gets a second start action, "Practice due cards". It does not use the not-known filter, the shuffle or the default count:
+
+- The session lists the due cards of the deck in the order of decision 3, at most `app.practice.max-due-per-session` of them (default 50); the rest stay due for the next session.
+- Then it adds new cards in card id order. A new card is a card of the deck without a schedule row. The number of new cards is `app.practice.new-cards-per-day` (default 10) minus the cards of this deck that got their first answer today (`introduced_on = today`). Cards that are due do not count against the limit.
+- The order is kept as listed: no shuffle, no cut to the default count.
+- It works for a deck whose cards are all marked known. The "all cards known" congratulation, which fires on every progress event of such a deck, is skipped in a due session.
+- With nothing due and no new card allowed, the action shows a message and starts no session.
 
 ### 5. Data model
 
 ```
 card_schedules
   card_id          BIGINT PRIMARY KEY  -> cards(id) ON DELETE CASCADE
-  deck_id          BIGINT NOT NULL     -> decks(id) ON DELETE CASCADE
   box              SMALLINT NOT NULL   CHECK (box BETWEEN 0 AND 7)
   due_date         DATE NOT NULL
   lapses           INT NOT NULL DEFAULT 0
   reviews          INT NOT NULL DEFAULT 0
-  first_reviewed_on DATE NOT NULL
-  last_reviewed_on  DATE NOT NULL
-  INDEX (deck_id, due_date)
+  introduced_on    DATE NULL           day a new card got its first answer; null for cards taken over from known_cards
+  last_reviewed_on DATE NULL           day of the last answer; null until the first answer
+  INDEX (due_date)
 ```
 
-One row per card is enough because a deck, and so its cards, belongs to one user. All SQL is explicit in a `CardScheduleSqlQueries` class and a JDBC adapter, as for the other tables. A save is one `INSERT ... ON CONFLICT (card_id) DO UPDATE`, so two answers for one card at once cannot create two rows.
+There is no deck column: the deck of a card is read from `cards`, so a schedule cannot point at a stale deck. One row per card is enough because a deck, and so its cards, belongs to one user. All SQL is explicit in a `CardScheduleSqlQueries` class and a JDBC adapter, as for the other tables. A card without a row is a new card.
 
 ### 6. Relation to the known flag
 
-The flag keeps its rules: know sets it, hard clears it, filters and the deck progress percent read it. The schedule is written next to it, not instead of it. The migration schedules every card of `known_cards` in box 2 with a due date of today plus 3 to 7 days (3 + card id modulo 5), so a user with many known cards does not see them all on one day.
+The scheduler never changes the known flag. The flag keeps its rules: a know answer in a session sets it, as `StatsJdbcAdapter.appendSession` does today; a hard answer does not clear it, as today; the user marks and unmarks it on the deck screen. Filters and the deck progress percent read the flag only. The schedule is written next to it, not instead of it.
+
+- A card marked known by hand has no schedule and is offered as a new card in a due session. A card unmarked by hand keeps its schedule.
+- Resetting the progress of a deck also deletes the schedule rows of the cards of that deck, so the whole deck is new again.
+- A card that lapses (hard) while marked known stays marked known: the progress percent does not drop, and the card comes back through the schedule, not through the "failed cards" round, which looks at cards that are not known.
+
+The migration schedules every card of `known_cards` in box 2 with a due date of today plus 3 to 7 days (3 + card id modulo 5), so a user with many known cards does not see them all on one day. The deck of a card comes from `cards`; a card that has a row in `known_cards` for more than one deck (it was moved) gets one schedule (`ON CONFLICT (card_id) DO NOTHING`). Rows taken over this way have `reviews = 0`, `lapses = 0`, `introduced_on = NULL` and `last_reviewed_on = NULL`: nobody has answered them yet, and they do not use up the new-card limit of the upgrade day.
 
 ### 7. Where answers are recorded
 
 `SessionStatsDto` already carries the ids of the cards marked known at the end of a session. It gets the ids of the cards marked hard as well, and `StatsService.recordSession` applies the scheduler to each card in one transaction. The ids are checked against the deck of the session, so a forged id of a foreign card is refused.
 
+Two sessions can answer one card at the same time (two browser tabs). The transaction first inserts a row for each new card with `ON CONFLICT (card_id) DO NOTHING`, then reads the rows of the session's cards `FOR UPDATE` in ascending card id order (a fixed order avoids deadlocks), computes the next state and updates the rows. The second transaction waits for the first one and applies its answer to the state the first one left, so no answer is lost. A new card gets `introduced_on` from its first answer.
+
 ### 8. Rollout and rollback
 
-Migration V12 only adds. The previous release does not read the table, so redeploying it is a complete rollback; the rows stay and are used again by the next release. Cards deleted with their deck take their schedule with them (`ON DELETE CASCADE`).
+The migration only adds; it takes the next free version number (V12 if the open changes for case-insensitive emails and for the issue time of reset tokens are merged first, and the order is checked when this change is implemented). The previous release does not read the table, so redeploying it is a complete rollback; the rows stay and are used again by the next release. Cards deleted with their deck take their schedule with them (`ON DELETE CASCADE` through `cards`).
 
 ## Risks / Trade-offs
 
 - **Two buttons lose information.** A card the user found easy and one that was only just remembered get the same step. The ladder is gentle at the start (1, 3, 7 days) to make up for it. Adding grades later is a change of the scheduler only.
 - **Server date, not user date.** Near midnight a user in another zone may see a card a few hours early or late. Accepted; there is no user zone to use.
 - **Backfill guesses.** A card in `known_cards` has no review history. Box 2 is a guess; it errs on the side of seeing the card again soon.
-- **No browser tests.** The practice screen is not covered by browser tests; the behaviour is tested at the scheduler, repository and service level, and the screen change is limited to one more filter entry and its texts.
+- **Rollback gap.** Cards marked known while the previous release runs get no schedule row, because the backfill runs once; after the next release they are offered as new cards. Accepted: the cost is one more look at a card.
+- **A lapsed known card stays known.** See decision 6. The alternative, clearing the flag on hard, would change the progress percent and the "failed cards" round for everyone; it can be a separate change.
+- **Lost answers on early exit.** A session that is left in the middle records nothing, so its answers are lost and the cards stay due. This is how practice works today.
+- **No browser tests.** The practice screen is not covered by browser tests; the behaviour is tested at the scheduler, repository and service level, and the screen change is limited to one start action, the session builder behind it and the texts.
 
 ## Migration Plan
 
-1. Merge the migration and the code together; the table is empty of rows for non-known cards, which are "new".
-2. After deploy, `known_cards` rows have a schedule within 7 days.
+1. Merge the migration and the code together; cards without a row are "new".
+2. After deploy, every card of `known_cards` has a schedule that falls due within 7 days.
 3. Rollback: redeploy the previous release; do not drop the table.

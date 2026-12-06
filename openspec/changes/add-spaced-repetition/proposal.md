@@ -5,10 +5,11 @@ Practice shows every card of a deck in every session. The only memory of the use
 ## What Changes
 
 - Add a scheduler: a pure domain service that takes the current state of a card and the answer (know or hard) and returns the next state with a due date. It uses a ladder of growing intervals (Leitner boxes).
-- Remember the schedule of each card: a new table `card_schedules` (box, due date, lapses, reviews, first and last review) and a migration that schedules the cards already marked as known.
-- Record the answers of a practice session through the existing end-of-session path, so the schedule moves with the answers.
-- Add a practice filter "due": the cards that are due today, oldest first, plus a limited number of new cards per day.
-- The known and unknown flag, its filters and the deck progress percent keep their meaning.
+- Remember the schedule of each card: a new table `card_schedules` (box, due date, lapses, reviews, day of the first answer, day of the last answer) and a migration that schedules the cards already marked as known.
+- Record the answers of a practice session through the existing end-of-session path, so the schedule moves with the answers; answers for one card that arrive at the same time are applied one after another.
+- Add a start action "Practice due cards": a session of the cards that are due today, oldest first and in that order, plus a limited number of new cards per day. It is a start path of its own, because today practice is built from the cards that are not known, shuffled and cut to a default size.
+- Reset of a deck's progress also clears its schedule.
+- The known and unknown flag, its filters and the deck progress percent keep their meaning: the schedule never changes the flag.
 
 ## Capabilities
 
@@ -22,6 +23,6 @@ None. There is no accepted spec in this repository yet; this change adds the fir
 
 ## Impact
 
-- Database: migration V12 adds `card_schedules` and fills it from `known_cards`. Additive; the previous release ignores the table, so a rollback of the application needs no database step.
-- Code: a scheduler in the domain layer, a repository port and a JDBC adapter, the practice session record path (`StatsService.recordSession` and `SessionStatsDto`), the practice filter and its texts in three languages.
+- Database: one migration (the next free version after the open changes for email case and reset token time) adds `card_schedules` and fills it from `known_cards`. Additive; the previous release ignores the table, so a rollback of the application needs no database step.
+- Code: a scheduler in the domain layer, a repository port and a JDBC adapter, the practice session record path (`StatsService.recordSession` and `SessionStatsDto`), the deck progress reset, a due session builder and a start action on the practice screen, and their texts in three languages.
 - Out of scope: ease factors of SM-2 (the practice screen has two answer buttons), time zones per user, a settings page for the daily limit, importing from other flashcard programs.
