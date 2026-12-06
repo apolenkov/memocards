@@ -35,23 +35,12 @@ public final class CardQueryBuilder {
      */
     public void withSearchQuery(final String searchQuery) {
         if (searchQuery != null && !searchQuery.isBlank()) {
-            final String searchPattern = "%" + escapeLikePattern(searchQuery.trim()) + "%";
+            final String searchPattern = SqlLike.contains(searchQuery.trim());
             conditions.add("(f.front_text ILIKE ? OR f.back_text ILIKE ? OR f.example ILIKE ?)");
             parameters.add(searchPattern);
             parameters.add(searchPattern);
             parameters.add(searchPattern);
         }
-    }
-
-    /**
-     * Escapes the characters that ILIKE treats as wildcards. PostgreSQL uses the backslash as the
-     * default escape character.
-     *
-     * @param text text typed by the user
-     * @return text that matches itself only
-     */
-    private static String escapeLikePattern(final String text) {
-        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**

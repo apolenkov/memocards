@@ -9,6 +9,7 @@ import org.apolenkov.application.infrastructure.repository.jdbc.dto.DeckDto;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.DeckPersistenceException;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.DeckRetrievalException;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.DeckSqlQueries;
+import org.apolenkov.application.infrastructure.repository.jdbc.sql.SqlLike;
 import org.apolenkov.application.model.Deck;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -146,7 +147,7 @@ public class DeckJdbcAdapter implements DeckRepository {
             throw new IllegalArgumentException("Search query cannot be null or blank");
         }
 
-        final String searchPattern = "%" + searchQuery.trim() + "%";
+        final String searchPattern = SqlLike.contains(searchQuery.trim());
         LOGGER.debug("Searching decks for user ID: {}", userId);
 
         try {

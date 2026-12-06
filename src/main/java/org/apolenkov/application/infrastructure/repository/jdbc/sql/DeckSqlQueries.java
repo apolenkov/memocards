@@ -43,7 +43,8 @@ public final class DeckSqlQueries {
     /**
      * SQL query to search decks by user ID and search query.
      * Searches in title and description fields (case-insensitive).
-     * Uses ILIKE for case-insensitive pattern matching (PostgreSQL).
+     * Uses ILIKE for case-insensitive pattern matching (PostgreSQL); the caller escapes wildcards with
+     * {@link SqlLike#contains(String)}.
      */
     public static final String SELECT_DECKS_BY_USER_ID_AND_SEARCH = """
             SELECT d.id, d.user_id, d.title, d.description, d.created_at, d.updated_at
