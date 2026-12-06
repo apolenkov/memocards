@@ -31,7 +31,15 @@ class CacheInvalidationAfterCommitTest {
     private static final long DECK_ID = 7L;
     private static final long USER_ID = 3L;
 
-    /** One cache, how to fill it, how many entries it holds, and an event that must empty it. */
+    /**
+     * One cache, how to fill it, how many entries it holds, and an event that must empty it.
+     *
+     * @param name label shown in the test report
+     * @param cache the cache under test
+     * @param fill puts one entry into the cache
+     * @param size counts the entries in the cache
+     * @param event the event that must empty the cache after the commit
+     */
     private record Subject(String name, Object cache, Runnable fill, IntSupplier size, ApplicationEvent event) {
 
         @Override

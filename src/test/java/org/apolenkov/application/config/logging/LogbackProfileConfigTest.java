@@ -53,7 +53,7 @@ class LogbackProfileConfigTest {
     private static Logger loadLogger(final String profile, final String loggerName) {
         final MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles(profile);
-        final LoggingSystem system = LoggingSystem.get(LogbackProfileConfigTest.class.getClassLoader());
+        final LoggingSystem system = LoggingSystem.get(Thread.currentThread().getContextClassLoader());
         system.beforeInitialize();
         system.initialize(new LoggingInitializationContext(environment), "classpath:logback-spring.xml", null);
         return ((LoggerContext) LoggerFactory.getILoggerFactory()).getLogger(loggerName);

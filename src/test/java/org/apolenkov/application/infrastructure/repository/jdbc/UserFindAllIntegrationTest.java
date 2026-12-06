@@ -36,7 +36,11 @@ class UserFindAllIntegrationTest extends BaseIntegrationTest {
         return userRepository.save(user);
     }
 
-    /** Counts the queries that the adapter hands to JdbcTemplate with a row mapper: one per statement it sends. */
+    /**
+     * Counts the queries that the adapter hands to JdbcTemplate with a row mapper: one per statement it sends.
+     *
+     * @return the number of such queries since the last reset of the spy
+     */
     private long queriesWithRowMapper() {
         return Mockito.mockingDetails(jdbcTemplate).getInvocations().stream()
                 .filter(call -> call.getMethod().getName().equals("query"))
