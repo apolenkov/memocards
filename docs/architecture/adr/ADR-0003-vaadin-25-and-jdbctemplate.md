@@ -9,7 +9,7 @@ Accepted. Supersedes [ADR-0001](./ADR-0001-adopt-vaadin-and-spring-data-jdbc.md)
 ADR-0001 chose Vaadin 24 and Spring Data JDBC. The code moved on:
 
 - The UI runs on Vaadin 25 (`vaadinVersion` in `gradle.properties`) with Spring Boot 4.
-- Data access never used Spring Data JDBC repositories. Adapters in
+- Data access does not use Spring Data JDBC repositories. Adapters in
   `infrastructure/repository/jdbc/adapter` call `JdbcTemplate` with SQL kept in
   `infrastructure/repository/jdbc/sql` and map rows by hand.
 
@@ -21,6 +21,8 @@ The ADR has to describe what the code does, so a reader does not look for reposi
 - `JdbcTemplate` with explicit SQL and bound parameters for all data access, behind the domain ports in
   `domain/port`. Batch writes use `JdbcTemplate.batchUpdate`.
 - Flyway owns the schema.
+- One exception to the ports: `service/seed/generator/DataSeedRepository` writes generated load-test data
+  with `JdbcTemplate` directly. It runs only in the `dev` and `test` profiles.
 - `spring-data-commons` stays only for `Pageable` in the card port and use case. This ties them to a
   Spring type; we accept it because our own paging type would add code without changing behaviour.
 

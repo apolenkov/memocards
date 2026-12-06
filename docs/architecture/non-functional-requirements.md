@@ -14,7 +14,8 @@ the numbers that come from configuration are marked with their source.
 ## Availability and recovery
 
 - One application instance and one PostgreSQL instance. No failover.
-- Database backup: daily at 02:00 by cron, kept for 30 days (`backup_retention_days`).
+- Database backup: daily at 02:00 by cron. `cleanup-backups.sh` keeps daily copies for 7 days and removes
+  any backup older than `backup_retention_days` (30).
 - So the recovery point is up to 24 hours of data. Restore steps: [data-lifecycle.md](./data-lifecycle.md).
 
 ## Scalability
@@ -25,8 +26,9 @@ the numbers that come from configuration are marked with their source.
 
 ## Capacity
 
-- Monitoring containers have memory limits in `docker-compose.infrastructure.yml`.
-- The application and database containers have no limits set; size the VM instead.
+- `docker-compose.yml` limits the application container to 1500 MB (`APP_MEMORY_LIMIT`) and PostgreSQL to
+  512 MB (`POSTGRES_MEMORY_LIMIT`).
+- Monitoring containers have their own limits in `docker-compose.infrastructure.yml`.
 
 ## Security
 

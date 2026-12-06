@@ -5,7 +5,8 @@
 - Policy: One change per migration. Never modify applied migrations.
 
 ## Backups & Restore
-- Backups: daily full `pg_dump` at 02:00 (Ansible role `backup`), kept for `backup_retention_days` (30).
+- Backups: daily full `pg_dump` at 02:00 (Ansible role `backup`). `cleanup-backups.sh` keeps daily copies
+  for 7 days and removes any backup older than `backup_retention_days` (30).
 - Restore check: `verify-backup.sh` from the same role checks that a dump can be read.
 - Recovery point: up to 24 hours, because backups are daily.
 

@@ -24,7 +24,7 @@ Vaadin 24.9.2. The `master` branch runs on the stack below.
 - Vaadin 25.3 (server-side UI)
 - PostgreSQL 16, Flyway migrations
 - Caffeine cache, invalidated through Spring application events
-- JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, Spotless
+- JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
 
 ## Architecture

@@ -17,6 +17,9 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Session cookie: `HttpOnly`, `SameSite=Lax`. `Secure` is set by `SESSION_COOKIE_SECURE=true`,
   which the production env template sets because production runs behind HTTPS.
 - Logout invalidates the session and deletes the session cookie.
+- Demo users (`user@example.com`, `admin@example.com`) exist only when `SEED_DEMO_DATA=true`. Their passwords
+  come from `DEMO_USER_PASSWORD` and `DEMO_ADMIN_PASSWORD` and are set again on every start; the production
+  env template takes them from Ansible Vault.
 
 ## Authorization
 

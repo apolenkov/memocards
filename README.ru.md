@@ -23,7 +23,7 @@
 - Vaadin 25.3.6 (серверный UI)
 - PostgreSQL 16, миграции Flyway
 - Caffeine для кэша, инвалидация через Spring Events
-- JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, Spotless
+- JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Docker-образ собирается через Jib; Prometheus, Loki и Grafana для мониторинга;
   деплой через Ansible
 

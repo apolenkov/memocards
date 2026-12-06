@@ -10,8 +10,8 @@
 - Format: structured, MDC includes requestId and userId.
 - Retention: 30 days (`retention_period` in [loki.yml](../../infrastructure/loki/loki.yml)).
 
-## Tracing (future)
-- OpenTelemetry SDK; propagation via HTTP headers.
+## Tracing
+- Not set up. Log lines of one request share its `requestId` (MDC).
 
 ## Alerting
 - Prometheus rules in [alerts.yml](../../infrastructure/prometheus/alerts.yml), for example:
