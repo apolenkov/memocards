@@ -1,1 +1,21 @@
- 
+extends: default
+
+rules:
+  # Ansible files use long Jinja expressions and task names.
+  line-length:
+    max: 200
+  # Ansible playbooks do not start with "---" everywhere.
+  document-start: disable
+  # Ansible accepts yes/no in module arguments.
+  truthy:
+    allowed-values: ["true", "false", "yes", "no"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  # Ansible "{{ var }}" templates put spaces inside braces.
+  braces:
+    max-spaces-inside: 1
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent

@@ -54,8 +54,7 @@ PostgreSQL (схема в db/migration, Flyway)
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),
   [ci-cd.md](docs/architecture/ci-cd.md),
-  [non-functional-requirements.md](docs/architecture/non-functional-requirements.md),
-  [slo.md](docs/architecture/slo.md)
+  [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md): как устроена разработка
 
 ## Локальный запуск

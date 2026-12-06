@@ -282,7 +282,6 @@ Add section explaining how to run full stack with Docker Compose.
 3. **Update documentation** if needed:
     - README.md for user-facing changes
     - Javadoc for API changes
-    - CHANGELOG.md with your changes
 
 4. **Create Pull Request**:
     - Use descriptive title
@@ -337,11 +336,12 @@ class CardJdbcAdapterIntegrationTest extends BaseIntegrationTest {
 
 ### Test Coverage
 
-Aim for:
+CI fails when line coverage of the `domain`, `model` and `service` packages drops below 50%
+(`jacocoTestCoverageVerification`, measured on unit tests). Vaadin views are not gated yet.
 
-- **Service layer**: 80%+ coverage
-- **Repository layer**: Integration tests for all operations
-- **Critical paths**: 100% coverage (authentication, payments, etc.)
+- New service code comes with unit tests.
+- A change to SQL comes with an integration test on PostgreSQL (Testcontainers).
+- A change to access rules or authentication comes with a test for the other user's case.
 
 ## Documentation
 

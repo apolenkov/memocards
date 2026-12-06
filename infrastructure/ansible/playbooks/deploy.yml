@@ -387,7 +387,7 @@
               ❌ APPLICATION DOCKER HEALTH CHECK FAILED!
 
               The application container did not become healthy after 30 retries (90 seconds).
-              
+
               Health Status Meanings:
               - "healthy" ✅ = Container is running AND healthcheck passed (SUCCESS)
               - "starting" ⏳ = Container is in start_period (waiting for healthcheck to start)

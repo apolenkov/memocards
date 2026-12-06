@@ -492,12 +492,10 @@ labels:
 ### Documentation Index
 
 - Architecture Overview (this file)
-- SLO/SLI/SLA: [slo.md](./slo.md)
 - Non-functional Requirements: [non-functional-requirements.md](./non-functional-requirements.md)
 - Observability: [observability.md](./observability.md)
 - Security & Privacy: [security.md](./security.md)
 - Data Lifecycle: [data-lifecycle.md](./data-lifecycle.md)
-- API Contracts: [api-contracts.md](./api-contracts.md)
 - Release & Environments: [release-and-environments.md](./release-and-environments.md)
 - CI/CD: [ci-cd.md](./ci-cd.md)
 - Testing Strategy: [testing-strategy.md](./testing-strategy.md)
@@ -505,10 +503,9 @@ labels:
 - UX/i18n/a11y: [ux-i18n-a11y.md](./ux-i18n-a11y.md)
 - ADRs: [adr/](./adr/)
 - Glossary: [glossary.md](./glossary.md)
-- Ownership: [ownership.md](./ownership.md)
 - Config Matrix: [config-matrix.md](./config-matrix.md)
 
 Other:
-- Grafana dashboard JSON: [dashboard-memocards.json](../grafana/dashboard-memocards.json)
-- Project overview: [README.md](../README.md)
+- Grafana dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json)
+- Project overview: [README.md](../../README.md)
 - Contributor guide: [CONTRIBUTING.md](../CONTRIBUTING.md)
