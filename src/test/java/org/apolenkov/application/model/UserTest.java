@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
-import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -227,13 +226,13 @@ class UserTest {
     @Test
     @DisplayName("Should pass bean validation when required fields are present")
     void shouldPassBeanValidationForValidUser() {
-        assertThat(validator().validate(validUser())).isEmpty();
+        assertThat(violationsOf(validUser())).isEmpty();
     }
 
     @Test
     @DisplayName("Should fail bean validation for user created without email and name")
     void shouldFailBeanValidationForEmptyUser() {
-        assertThat(validator().validate(new User()))
+        assertThat(violationsOf(new User()))
                 .extracting(v -> v.getPropertyPath().toString())
                 .containsExactlyInAnyOrder("email", "name");
     }
@@ -246,7 +245,7 @@ class UserTest {
         user.setEmail("not-an-email");
 
         assertThat(user.getEmail()).isEqualTo("not-an-email");
-        assertThat(validator().validate(user))
+        assertThat(violationsOf(user))
                 .singleElement()
                 .satisfies(v -> assertThat(v.getPropertyPath()).hasToString("email"));
     }
@@ -257,20 +256,21 @@ class UserTest {
         final User atLimit = validUser();
         atLimit.setName("A".repeat(120));
         atLimit.setPasswordHash("h".repeat(255));
-        assertThat(validator().validate(atLimit)).isEmpty();
+        assertThat(violationsOf(atLimit)).isEmpty();
 
         final User overLimit = validUser();
         overLimit.setName("A".repeat(121));
         overLimit.setPasswordHash("h".repeat(256));
-        assertThat(validator().validate(overLimit))
+        assertThat(violationsOf(overLimit))
                 .extracting(ConstraintViolation::getPropertyPath)
                 .extracting(Object::toString)
                 .containsExactlyInAnyOrder("name", "passwordHash");
     }
 
-    private static Validator validator() {
+    // The factory is closed after the call; only the violations, which are plain objects, are used afterwards
+    private static <T> Set<ConstraintViolation<T>> violationsOf(final T bean) {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            return factory.getValidator();
+            return factory.getValidator().validate(bean);
         }
     }
 }

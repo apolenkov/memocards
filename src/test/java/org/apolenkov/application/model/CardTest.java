@@ -5,10 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
-import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -231,13 +232,13 @@ class CardTest {
     @Test
     @DisplayName("Should pass bean validation when required fields are present")
     void shouldPassBeanValidationForValidCard() {
-        assertThat(validator().validate(validCard())).isEmpty();
+        assertThat(violationsOf(validCard())).isEmpty();
     }
 
     @Test
     @DisplayName("Should fail bean validation for card created without text")
     void shouldFailBeanValidationForEmptyCard() {
-        assertThat(validator().validate(new Card()))
+        assertThat(violationsOf(new Card()))
                 .extracting(v -> v.getPropertyPath().toString())
                 .containsExactlyInAnyOrder("frontText", "backText");
     }
@@ -249,18 +250,19 @@ class CardTest {
             final String property, final int max, final BiConsumer<Card, String> setter) {
         final Card atLimit = validCard();
         setter.accept(atLimit, "A".repeat(max));
-        assertThat(validator().validate(atLimit)).isEmpty();
+        assertThat(violationsOf(atLimit)).isEmpty();
 
         final Card overLimit = validCard();
         setter.accept(overLimit, "A".repeat(max + 1));
-        assertThat(validator().validate(overLimit))
+        assertThat(violationsOf(overLimit))
                 .singleElement()
                 .satisfies(v -> assertThat(v.getPropertyPath()).hasToString(property));
     }
 
-    private static Validator validator() {
+    // The factory is closed after the call; only the violations, which are plain objects, are used afterwards
+    private static <T> Set<ConstraintViolation<T>> violationsOf(final T bean) {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            return factory.getValidator();
+            return factory.getValidator().validate(bean);
         }
     }
 }
