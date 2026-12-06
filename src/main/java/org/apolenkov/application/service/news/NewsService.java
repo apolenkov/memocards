@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.apolenkov.application.domain.port.NewsRepository;
 import org.apolenkov.application.domain.usecase.NewsUseCase;
 import org.apolenkov.application.model.News;
+import org.apolenkov.application.service.security.AdminAccessGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class NewsService implements NewsUseCase {
     // ==================== Fields ====================
 
     private final NewsRepository newsRepository;
+    private final AdminAccessGuard adminAccessGuard;
 
     // ==================== Constructor ====================
 
@@ -32,9 +34,11 @@ public class NewsService implements NewsUseCase {
      * Creates NewsService with required repository dependency.
      *
      * @param newsRepositoryValue repository for persisting and retrieving news items
+     * @param adminAccessGuardValue guard that limits changes to administrators
      */
-    public NewsService(final NewsRepository newsRepositoryValue) {
+    public NewsService(final NewsRepository newsRepositoryValue, final AdminAccessGuard adminAccessGuardValue) {
         this.newsRepository = newsRepositoryValue;
+        this.adminAccessGuard = adminAccessGuardValue;
     }
 
     // ==================== Public API ====================
@@ -56,9 +60,11 @@ public class NewsService implements NewsUseCase {
      * @param content main text content of the news item
      * @param author name of the person who wrote the news
      * @throws IllegalArgumentException if title or content is null or empty
+     * @throws org.springframework.security.access.AccessDeniedException if the caller is not an administrator
      */
     @Override
     public void createNews(final String title, final String content, final String author) {
+        adminAccessGuard.requireAdmin();
         LOGGER.debug("Creating news: title='{}', author={}", title, author);
 
         validate(title, content);
@@ -77,9 +83,11 @@ public class NewsService implements NewsUseCase {
      * @param content new main text content for news item
      * @param author new author name for news item
      * @throws IllegalArgumentException if title or content is null or empty, or if news item not found
+     * @throws org.springframework.security.access.AccessDeniedException if the caller is not an administrator
      */
     @Override
     public void updateNews(final long id, final String title, final String content, final String author) {
+        adminAccessGuard.requireAdmin();
         LOGGER.debug("Updating news: id={}, title='{}'", id, title);
 
         final Optional<News> existingOpt = newsRepository.findById(id);
@@ -107,9 +115,11 @@ public class NewsService implements NewsUseCase {
      * Deletes news item by ID (no error if item doesn't exist).
      *
      * @param id unique identifier of news item to delete
+     * @throws org.springframework.security.access.AccessDeniedException if the caller is not an administrator
      */
     @Override
     public void deleteNews(final long id) {
+        adminAccessGuard.requireAdmin();
         LOGGER.debug("Deleting news: id={}", id);
 
         final Optional<News> newsOpt = newsRepository.findById(id);

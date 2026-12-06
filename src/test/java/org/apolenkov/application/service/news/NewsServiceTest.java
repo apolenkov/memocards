@@ -2,6 +2,7 @@ package org.apolenkov.application.service.news;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.domain.port.NewsRepository;
 import org.apolenkov.application.model.News;
+import org.apolenkov.application.service.security.AdminAccessGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * Unit tests for NewsService business operations.
@@ -31,11 +34,32 @@ class NewsServiceTest {
     @Mock
     private NewsRepository newsRepository;
 
+    @Mock
+    private AdminAccessGuard adminAccessGuard;
+
     private NewsService newsService;
 
     @BeforeEach
     void setUp() {
-        newsService = new NewsService(newsRepository);
+        newsService = new NewsService(newsRepository, adminAccessGuard);
+    }
+
+    @Test
+    @DisplayName("Should refuse to create, update or delete news when the caller is not an administrator")
+    void shouldRefuseChangesFromNonAdministrator() {
+        // Given
+        doThrow(new AccessDeniedException("Access denied"))
+                .when(adminAccessGuard)
+                .requireAdmin();
+
+        // When / Then
+        assertThatThrownBy(() -> newsService.createNews("Title", "Content", "author"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> newsService.updateNews(1L, "Title", "Content", "author"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> newsService.deleteNews(1L)).isInstanceOf(AccessDeniedException.class);
+        verify(newsRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(newsRepository, never()).deleteById(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
