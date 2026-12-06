@@ -114,7 +114,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 ## Dependencies
 
 - Dependabot opens monthly update pull requests for Gradle, npm, GitHub Actions and Docker Compose images.
-- OWASP Dependency-Check and the Trivy image scan run from the Security Audit workflow on demand.
+- The Security Audit workflow runs OSV-Scanner over the libraries in the application jar and `package-lock.json` for pull requests that change dependencies and every week; a known vulnerability fails the run. The Trivy image scan runs from it on demand.
 
 ## Known gaps
 

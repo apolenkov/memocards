@@ -2,7 +2,7 @@
 name: Security Audit
 
 on:
-  # A pull request that changes dependencies or the build gets the dependency check
+  # A pull request that changes dependencies or the build gets the vulnerability scan
   pull_request:
     branches: [master]
     paths:
@@ -27,15 +27,12 @@ env:
   GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
 
 jobs:
-  dependency-check:
-    name: OWASP Dependency Check
+  dependency-scan:
+    name: Dependency Vulnerability Scan
     runs-on: ubuntu-latest
-    # The first run downloads the whole vulnerability database; later runs restore it from the cache
-    timeout-minutes: 45
-    # A pull request from a fork gets no secrets, so it has no NVD key and nothing to run
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    outputs:
-      has_key: ${{ steps.nvd-key.outputs.has_key }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout code
@@ -43,103 +40,38 @@ jobs:
         with:
           persist-credentials: false
 
-      # The vulnerability database cannot be updated without an NVD key (dependency-check 13.0.0 stops
-      # with "Invalid API Key"). A pull request without the key is skipped with a warning; a scheduled
-      # or manual run fails, so a missing secret is seen and not mistaken for a clean scan.
-      - name: Check the NVD key
-        id: nvd-key
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      - name: Setup Gradle environment
+        uses: ./.github/actions/setup-gradle
+
+      # The jar holds the libraries the application ships, in the versions Gradle resolved.
+      - name: Build the application jar
+        run: ./gradlew bootJar -Pvaadin.productionMode=true
+
+      # The scanner action turns "nothing to scan" into a pass, so a missing or empty jar has to stop the job here.
+      - name: Check that the jar holds the libraries
         run: |
-          if [ -n "$NVD_API_KEY" ]; then
-            echo "has_key=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=Dependency check skipped::The NVD_API_KEY secret is not available to this run, so nothing was scanned. Add the secret in the repository settings, under Actions and under Dependabot."
-          else
-            echo "::error title=NVD_API_KEY is missing::Add the NVD_API_KEY secret in the repository settings (a free key from nvd.nist.gov) before this scan can run."
+          jar=$(find build/libs -name '*.jar' ! -name '*-plain.jar' | head -n 1)
+          if [ -z "$jar" ]; then
+            echo "::error::No application jar in build/libs"
+            exit 1
+          fi
+          libs=$(unzip -Z1 "$jar" | grep -c '^BOOT-INF/lib/.*[.]jar$' || true)
+          echo "$jar holds $libs libraries"
+          if [ "$libs" -lt 50 ]; then
+            echo "::error::The jar holds only $libs libraries, so the scan would miss the dependencies"
             exit 1
           fi
 
-      - name: Setup Gradle environment
-        if: steps.nvd-key.outputs.has_key == 'true'
-        uses: ./.github/actions/setup-gradle
-
-      - name: Restore the vulnerability database
-        if: steps.nvd-key.outputs.has_key == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # OSV-Scanner needs no key. It reads the libraries inside the jar and the npm lock file, and fails the
+      # run when one of them has a known vulnerability. Without --no-ignore it skips build/, which .gitignore lists.
+      - name: Scan the dependencies with OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
-          path: ~/.gradle/dependency-check-data
-          key: dependency-check-data-${{ github.run_id }}
-          restore-keys: dependency-check-data-
-
-      - name: Run OWASP Dependency Check
-        if: steps.nvd-key.outputs.has_key == 'true'
-        env:
-          GRADLE_OPTS: ${{ env.GRADLE_OPTS }}
-          # The build reads the key from the environment
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./gradlew dependencyCheckAnalyze
-
-      - name: Upload dependency check report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.nvd-key.outputs.has_key == 'true'
-        with:
-          name: dependency-check-report
-          path: |
-            build/reports/dependency-check/
-          retention-days: 90  # Long retention (audit trail)
-
-  vulnerability-summary:
-    name: Generate Vulnerability Summary
-    runs-on: ubuntu-latest
-    needs: [dependency-check]
-    # Also after a failed check, but not when the check was skipped and left no report
-    if: always() && needs.dependency-check.result != 'skipped'
-
-    steps:
-      - name: Download dependency check report
-        # There is no report when the check was skipped or stopped early; the summary says so
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dependency-check-report
-          path: dependency-reports/
-
-      - name: Generate summary
-        env:
-          HAS_KEY: ${{ needs.dependency-check.outputs.has_key }}
-        run: |
-          echo "# Security Audit Summary" > security-summary.md
-          echo "Generated on: $(date)" >> security-summary.md
-          echo "" >> security-summary.md
-
-          echo "## Dependency Vulnerabilities (OWASP)" >> security-summary.md
-          if [ -f "dependency-reports/dependency-check-report.html" ]; then
-            echo "✅ Dependency check completed. Check the HTML report for details." >> security-summary.md
-          elif [ "$HAS_KEY" = "false" ]; then
-            echo "⚠️ Dependency check skipped: the NVD_API_KEY secret is not available to this run." >> security-summary.md
-          else
-            echo "❌ Dependency check report not found." >> security-summary.md
-          fi
-
-          echo "" >> security-summary.md
-          echo "## Static Analysis (SpotBugs)" >> security-summary.md
-          echo "ℹ️  SpotBugs runs in PR validation and main workflow." >> security-summary.md
-          echo "   Check those workflows for security findings." >> security-summary.md
-
-          echo "" >> security-summary.md
-          echo "## Next Steps" >> security-summary.md
-          echo "1. Review the OWASP dependency report" >> security-summary.md
-          echo "2. Address any HIGH or CRITICAL vulnerabilities" >> security-summary.md
-          echo "3. Update dependencies via Dependabot PR" >> security-summary.md
-
-      - name: Upload security summary
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: security-audit-summary
-          path: security-summary.md
-          retention-days: 90  # Long retention (audit trail)
+          scan-args: |-
+            --x-plugins=java/archive
+            --no-ignore
+            --lockfile=package-lock.json
+            build/libs
 
   trivy-scan:
     name: Trivy Container Scan

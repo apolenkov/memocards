@@ -21,7 +21,6 @@ plugins {
     id("com.vaadin")
 
     id("io.spring.dependency-management")
-    id("org.owasp.dependencycheck")
 
     id("com.diffplug.spotless")
     id("name.remal.sonarlint")
@@ -221,12 +220,6 @@ tasks.named<Pmd>("pmdTest") {
 
 extensions.configure<SonarLintExtension> {
     languages { include("java") }
-}
-
-// The vulnerability database comes from the NVD, which needs a key. The key is read from the environment;
-// an empty value is rejected by the NVD client, so the variable must be unset or hold a key.
-dependencyCheck {
-    nvd.apiKey.set(providers.environmentVariable("NVD_API_KEY"))
 }
 
 jacoco {
