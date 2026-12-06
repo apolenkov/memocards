@@ -78,8 +78,9 @@
     # Application Logs
     # =============================================================================
     - name: Get application logs (last 100 lines)
-      ansible.builtin.command:
+      ansible.builtin.shell:
         cmd: docker logs --tail 100 memocards-app-prod 2>&1 || echo "Could not retrieve logs"
+        executable: /bin/bash
       register: app_logs
       changed_when: false
       failed_when: false
@@ -157,8 +158,11 @@
     # Network Connectivity
     # =============================================================================
     - name: Check if port is listening
-      ansible.builtin.command:
-        cmd: "netstat -tlnp | grep :{{ app_port }} || ss -tlnp | grep :{{ app_port }} || echo 'Port {{ app_port }} not listening'"
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          netstat -tlnp | grep :{{ app_port }} || ss -tlnp | grep :{{ app_port }} || echo 'Port {{ app_port }} not listening'
+        executable: /bin/bash
       register: port_check
       changed_when: false
       failed_when: false
@@ -235,8 +239,11 @@
     # Environment Configuration
     # =============================================================================
     - name: Check application environment variables
-      ansible.builtin.command:
-        cmd: docker exec memocards-app-prod env | grep -E "(DB_|APP_|SERVER_|MANAGEMENT_)" | sort || echo "Could not retrieve environment"
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          docker exec memocards-app-prod env | grep -E "(DB_|APP_|SERVER_|MANAGEMENT_)" | sort || echo "Could not retrieve environment"
+        executable: /bin/bash
       register: app_env
       changed_when: false
       failed_when: false
