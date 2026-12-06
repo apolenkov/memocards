@@ -52,6 +52,20 @@ public class PracticeUIStateManager {
     }
 
     /**
+     * Registers several practice components; a null entry is skipped.
+     *
+     * @param components the components to register
+     * @throws IllegalArgumentException if a component type is not supported
+     */
+    public void registerComponents(final Component... components) {
+        for (final Component component : components) {
+            if (component != null) {
+                registerComponent(component);
+            }
+        }
+    }
+
+    /**
      * Resets UI components to their default visible state.
      * This ensures proper state when returning to practice after adding cards.
      */

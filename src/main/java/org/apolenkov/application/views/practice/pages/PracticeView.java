@@ -3,24 +3,23 @@ package org.apolenkov.application.views.practice.pages;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.shared.Registration;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.RolesAllowed;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.security.SecurityConstants;
-import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
+import org.apolenkov.application.service.practice.DueSessionService;
 import org.apolenkov.application.service.practice.PracticeSession;
 import org.apolenkov.application.service.practice.PracticeSessionManager;
 import org.apolenkov.application.service.practice.PracticeSessionService;
@@ -36,7 +35,6 @@ import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationListener;
 
 /**
  * Interactive card practice session view.
@@ -55,12 +53,14 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     private final transient PracticeSessionService sessionService;
     private final transient PracticeSessionManager sessionManager;
     private final transient PracticeUIStateManager uiStateManager;
+    private final transient DueSessionService dueSessionService;
     private final transient ApplicationContext applicationContext;
 
     // Data
     private transient Deck currentDeck;
     private transient PracticeSession session;
     private transient PracticeDirection sessionDirection;
+    private PracticeMode practiceMode = PracticeMode.DEFAULT;
 
     // UI Components
     private PracticeDisplay practiceDisplay;
@@ -68,8 +68,8 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     private PracticeActions practiceActions;
     private PracticeCongratulations practiceCongratulations;
 
-    // Event Registration
-    private transient Registration progressEventRegistration;
+    // Reactive updates
+    private final transient ProgressChangeWatcher progressWatcher = new ProgressChangeWatcher();
 
     // ==================== Constructor ====================
 
@@ -79,16 +79,19 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * @param sessionServiceParam service for session preparation and configuration
      * @param sessionManagerParam manager for active session operations
      * @param uiStateManagerParam manager for UI state management
+     * @param dueSessionServiceParam builder of the due session
      * @param applicationContextParam Spring context for event subscription
      */
     public PracticeView(
             final PracticeSessionService sessionServiceParam,
             final PracticeSessionManager sessionManagerParam,
             final PracticeUIStateManager uiStateManagerParam,
+            final DueSessionService dueSessionServiceParam,
             final ApplicationContext applicationContextParam) {
         this.sessionService = sessionServiceParam;
         this.sessionManager = sessionManagerParam;
         this.uiStateManager = uiStateManagerParam;
+        this.dueSessionService = dueSessionServiceParam;
         this.applicationContext = applicationContextParam;
     }
 
@@ -186,10 +189,16 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             final long deckId = Long.parseLong(parameter);
             LOGGER.debug("Initializing practice session for deck ID: {}", deckId);
 
+            practiceMode = PracticeMode.fromQuery(event.getLocation().getQueryParameters());
+
             loadDeck(deckId);
             if (currentDeck != null) {
-                LOGGER.debug("Starting practice session for deck {}", currentDeck.getId());
-                startDefaultPractice();
+                LOGGER.debug("Starting {} practice session for deck {}", practiceMode, currentDeck.getId());
+                if (practiceMode == PracticeMode.DUE) {
+                    startDuePractice();
+                } else {
+                    startDefaultPractice();
+                }
             }
         } catch (NumberFormatException e) {
             LOGGER.error("Invalid deck ID format in practice route");
@@ -208,20 +217,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * This ensures proper lifecycle management and state control.
      */
     private void registerComponentsWithStateManager() {
-        if (practiceActions != null) {
-            uiStateManager.registerComponent(practiceActions);
-        }
-        if (practiceCard != null) {
-            uiStateManager.registerComponent(practiceCard);
-        }
-        if (practiceDisplay != null) {
-            uiStateManager.registerComponent(practiceDisplay);
-        }
-        if (practiceCongratulations != null) {
-            uiStateManager.registerComponent(practiceCongratulations);
-        }
-
-        LOGGER.debug("Components registered with UI state manager");
+        uiStateManager.registerComponents(practiceActions, practiceCard, practiceDisplay, practiceCongratulations);
     }
 
     /**
@@ -230,10 +226,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * Uses @UIScope state manager for proper lifecycle management.
      */
     private void resetUIState() {
-        // Register components with state manager if not already done
         registerComponentsWithStateManager();
-
-        // Use state manager for proper UI state management
         uiStateManager.resetToPracticeState();
 
         LOGGER.debug("UI state reset for practice view");
@@ -262,20 +255,38 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     }
 
     /**
+     * Starts the due session: the cards that are due, then the new cards allowed for today.
+     * The known flag does not matter here; with nothing to practice a message replaces the practice panels.
+     */
+    private void startDuePractice() {
+        resetUIState();
+
+        final List<Card> dueCards = dueSessionService.prepareDueCards(currentDeck.getId());
+        if (dueCards.isEmpty()) {
+            session = null;
+            registerComponentsWithStateManager();
+            practiceCongratulations.showNothingDue(
+                    currentDeck.getTitle(), () -> NavigationHelper.navigateToDeck(currentDeck.getId()));
+            uiStateManager.setToCongratulationsState();
+            return;
+        }
+
+        session = PracticeSession.create(currentDeck.getId(), dueCards, Instant.now());
+        showCurrentCard();
+    }
+
+    /**
      * Shows congratulations component when all cards are already studied.
      * Uses @UIScope state manager for proper UI state management.
      */
     private void showAllKnownDialogAndRedirect() {
-        // Register components with state manager if not already done
         registerComponentsWithStateManager();
 
-        // Update congratulations content
         if (practiceCongratulations != null) {
             practiceCongratulations.updateContent(
                     currentDeck.getTitle(), () -> NavigationHelper.navigateToDeck(currentDeck.getId()));
         }
 
-        // Use state manager for proper UI state management
         uiStateManager.setToCongratulationsState();
 
         LOGGER.debug("All cards known for deck {}, showing congratulations component", currentDeck.getId());
@@ -454,25 +465,11 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     protected void onAttach(final AttachEvent attachEvent) {
         super.onAttach(attachEvent);
 
-        // Subscribe to progress change events for reactive updates
-        final UI ui = attachEvent.getUI();
-        final ApplicationListener<ProgressChangedEvent> listener = event -> {
-            // Only react if event is for current deck (getDeckId() returns primitive long)
-            if (currentDeck != null && event.getDeckId() == currentDeck.getId()) {
-                // Use UI.access() for thread-safe UI updates with server push
-                ui.access(this::checkIfAllKnownAndShowCongratulations);
-            }
-        };
-
-        // Register listener with Spring application event multicaster
-        final var eventMulticaster =
-                applicationContext.getBean(org.springframework.context.event.ApplicationEventMulticaster.class);
-        eventMulticaster.addApplicationListener(listener);
-
-        // Store registration for cleanup (wrap in custom Registration)
-        progressEventRegistration = () -> eventMulticaster.removeApplicationListener(listener);
-
-        LOGGER.debug("Subscribed to ProgressChangedEvent for reactive UI updates");
+        progressWatcher.attach(
+                applicationContext,
+                attachEvent.getUI(),
+                () -> currentDeck == null ? -1L : currentDeck.getId(),
+                this::checkIfAllKnownAndShowCongratulations);
     }
 
     /**
@@ -485,11 +482,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     protected void onDetach(final DetachEvent detachEvent) {
         super.onDetach(detachEvent);
 
-        if (progressEventRegistration != null) {
-            progressEventRegistration.remove();
-            progressEventRegistration = null;
-            LOGGER.debug("Unsubscribed from ProgressChangedEvent");
-        }
+        progressWatcher.detach();
     }
 
     /**
@@ -498,7 +491,8 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * Uses session service to check current deck state.
      */
     private void checkIfAllKnownAndShowCongratulations() {
-        if (currentDeck == null) {
+        // A due session takes its cards from the schedule, not from the known flag
+        if (currentDeck == null || practiceMode == PracticeMode.DUE) {
             return;
         }
 

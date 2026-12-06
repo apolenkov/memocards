@@ -90,8 +90,32 @@ public final class PracticeCongratulations extends Composite<VerticalLayout> {
     public void updateContent(final String newDeckTitle, final Runnable newOnBackToDeck) {
         this.deckTitle = newDeckTitle;
         this.onBackToDeck = newOnBackToDeck;
+        rebuildContent(
+                getTranslation(PracticeConstants.PRACTICE_ALL_KNOWN_TITLE_KEY),
+                getTranslation(PracticeConstants.PRACTICE_ALL_KNOWN_MESSAGE_KEY, deckTitle));
+    }
 
-        // Rebuild the content with new data
+    /**
+     * Shows the texts of a due session with nothing to practice, in the same panel with the same way back.
+     *
+     * @param newDeckTitle the deck title
+     * @param newOnBackToDeck the new callback
+     */
+    public void showNothingDue(final String newDeckTitle, final Runnable newOnBackToDeck) {
+        this.deckTitle = newDeckTitle;
+        this.onBackToDeck = newOnBackToDeck;
+        rebuildContent(
+                getTranslation(PracticeConstants.PRACTICE_DUE_EMPTY_TITLE_KEY),
+                getTranslation(PracticeConstants.PRACTICE_DUE_EMPTY_MESSAGE_KEY, deckTitle));
+    }
+
+    /**
+     * Rebuilds the content with the given texts.
+     *
+     * @param titleText the title text
+     * @param messageText the message text
+     */
+    private void rebuildContent(final String titleText, final String messageText) {
         final VerticalLayout layout = getContent();
         layout.removeAll();
 
@@ -99,12 +123,11 @@ public final class PracticeCongratulations extends Composite<VerticalLayout> {
         final Div iconContainer = createCelebrationIcon();
 
         // Create title
-        final H2 title = new H2(getTranslation(PracticeConstants.PRACTICE_ALL_KNOWN_TITLE_KEY));
+        final H2 title = new H2(titleText);
         title.addClassName("congratulations-title");
 
         // Create message
-        final Paragraph message =
-                new Paragraph(getTranslation(PracticeConstants.PRACTICE_ALL_KNOWN_MESSAGE_KEY, deckTitle));
+        final Paragraph message = new Paragraph(messageText);
         message.addClassName("congratulations-message");
 
         // Create action button

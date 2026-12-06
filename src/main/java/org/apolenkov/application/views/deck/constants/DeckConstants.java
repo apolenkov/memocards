@@ -72,12 +72,14 @@ public final class DeckConstants {
 
     // Translation keys for deck operations
     public static final String DECK_START_SESSION = "deck.startSession";
+    public static final String DECK_START_DUE_SESSION = "deck.startDueSession";
     public static final String DECK_EDIT_TOOLTIP = "deck.edit.tooltip";
     public static final String DECK_LOADING = "deck.loading";
     public static final String DECK_NOT_FOUND = "deck.notFound";
     public static final String DECK_COUNT = "deck.count";
     public static final String DECK_COUNT_SHORT = "deck.count.short";
     public static final String DECK_MENU_PRACTICE = "deck.menu.practice";
+    public static final String DECK_MENU_PRACTICE_DUE = "deck.menu.practiceDue";
     public static final String DECK_ADD_CARD = "deck.addCard";
     public static final String DECK_SEARCH_CARDS = "deck.searchCards";
     public static final String DECK_FILTER_LABEL = "deck.filter.label";

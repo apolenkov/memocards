@@ -6,6 +6,7 @@ import com.vaadin.flow.router.QueryParameters;
 import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.views.landing.pages.LandingView;
+import org.apolenkov.application.views.practice.pages.PracticeMode;
 
 /**
  * Utility class for centralized navigation operations.
@@ -67,6 +68,25 @@ public final class NavigationHelper {
             throw new IllegalArgumentException("Deck ID must be positive");
         }
         navigateTo(RouteConstants.PRACTICE_ROUTE, String.valueOf(deckId));
+    }
+
+    /**
+     * Navigate to the due practice session of a deck.
+     *
+     * <p>Opens the practice route of the deck with the query parameter {@code mode=due}, so that the
+     * practice view starts the due session and not the ordinary one.</p>
+     *
+     * @param deckId the unique identifier of the deck to practice with
+     * @throws IllegalArgumentException if deckId is not positive
+     */
+    public static void navigateToDuePractice(final long deckId) {
+        if (deckId <= 0) {
+            throw new IllegalArgumentException("Deck ID must be positive");
+        }
+        getCurrentUI()
+                .ifPresent(ui -> ui.navigate(
+                        RouteConstants.PRACTICE_ROUTE + RouteConstants.ROOT_PATH + deckId,
+                        QueryParameters.of(PracticeMode.QUERY_PARAMETER, PracticeMode.DUE_VALUE)));
     }
 
     /**

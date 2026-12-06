@@ -207,15 +207,21 @@ public class DeckView extends Composite<VerticalLayout>
     }
 
     /**
-     * Sets up the practice button click listener.
+     * Sets up the click listeners of the practice button and the due practice button.
      */
     private void setupPracticeButtonListener() {
         if (practiceClickListenerRegistration == null) {
-            practiceClickListenerRegistration = detailHeader.addPracticeClickListener(e -> {
-                if (currentDeck != null) {
-                    NavigationHelper.navigateToPractice(currentDeck.getId());
-                }
-            });
+            practiceClickListenerRegistration = Registration.combine(
+                    detailHeader.addPracticeClickListener(e -> {
+                        if (currentDeck != null) {
+                            NavigationHelper.navigateToPractice(currentDeck.getId());
+                        }
+                    }),
+                    detailHeader.addDuePracticeClickListener(e -> {
+                        if (currentDeck != null) {
+                            NavigationHelper.navigateToDuePractice(currentDeck.getId());
+                        }
+                    }));
         }
     }
 
