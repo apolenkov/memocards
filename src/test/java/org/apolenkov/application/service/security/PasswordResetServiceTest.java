@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.port.PasswordResetNotifier;
 import org.apolenkov.application.domain.port.PasswordResetTokenRepository;
 import org.apolenkov.application.domain.port.UserRepository;
@@ -95,6 +96,26 @@ class PasswordResetServiceTest {
         service.requestPasswordReset(EMAIL);
 
         verify(tokenRepository).markAsUsed(3L);
+    }
+
+    @Test
+    @DisplayName("Should not send a second link within the cooldown")
+    void shouldThrottleRepeatedRequest() {
+        final PasswordResetToken recent = new PasswordResetToken(
+                "recent",
+                7L,
+                LocalDateTime.now()
+                        .plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS)
+                        .minusMinutes(1));
+        recent.setId(4L);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(7L, EMAIL, "User")));
+        when(tokenRepository.findByUserIdAndNotUsed(7L)).thenReturn(Optional.of(recent));
+
+        service.requestPasswordReset(EMAIL);
+
+        verify(tokenRepository, never()).markAsUsed(4L);
+        verify(tokenRepository, never()).save(any());
+        verify(notifier, never()).sendResetLink(anyString(), anyString());
     }
 
     @Test

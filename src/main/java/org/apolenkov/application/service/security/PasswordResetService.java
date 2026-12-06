@@ -87,7 +87,9 @@ public class PasswordResetService implements PasswordResetUseCase {
 
     /**
      * Starts a password reset for the account with the given email address.
-     * Unknown addresses are ignored silently to prevent account enumeration.
+     * Unknown addresses are ignored silently to prevent account enumeration. A second request
+     * within {@link BusinessConstants#PASSWORD_RESET_COOLDOWN_MINUTES} minutes is ignored too,
+     * so the form cannot flood a mailbox; the caller sees the same answer in every case.
      *
      * @param email email address entered in the request form
      * @throws IllegalArgumentException if email is null or empty
@@ -106,17 +108,22 @@ public class PasswordResetService implements PasswordResetUseCase {
         }
 
         final User user = userOpt.get();
+        final LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        final Optional<PasswordResetToken> previous = tokenRepository.findByUserIdAndNotUsed(user.getId());
+        if (previous.isPresent() && wasIssuedRecently(previous.get(), now)) {
+            AUDIT_LOGGER.warn("Password reset throttled: userId={}", user.getId());
+            return;
+        }
 
         // Invalidate any existing unused tokens for this user
-        tokenRepository.findByUserIdAndNotUsed(user.getId()).ifPresent(token -> {
+        previous.ifPresent(token -> {
             tokenRepository.markAsUsed(token.getId());
             LOGGER.debug("Invalidated existing password reset token for userId={}", user.getId());
         });
 
         // UUID.randomUUID() draws 122 random bits from SecureRandom
         final String token = UUID.randomUUID().toString();
-        final LocalDateTime expiresAt =
-                LocalDateTime.now(ZoneId.systemDefault()).plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
+        final LocalDateTime expiresAt = now.plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
 
         tokenRepository.save(new PasswordResetToken(hashToken(token), user.getId(), expiresAt));
         notifier.sendResetLink(user.getEmail(), token);
@@ -216,6 +223,19 @@ public class PasswordResetService implements PasswordResetUseCase {
         }
 
         return isValid;
+    }
+
+    /**
+     * Tells whether a token was issued less than the cooldown ago. The issue time is derived
+     * from the expiry, since every token lives exactly {@link BusinessConstants#TOKEN_EXPIRATION_HOURS}.
+     *
+     * @param token the latest unused token of the user
+     * @param now the current time
+     * @return true if the token is younger than the cooldown
+     */
+    private static boolean wasIssuedRecently(final PasswordResetToken token, final LocalDateTime now) {
+        final LocalDateTime issuedAt = token.getExpiresAt().minusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
+        return issuedAt.isAfter(now.minusMinutes(BusinessConstants.PASSWORD_RESET_COOLDOWN_MINUTES));
     }
 
     /**

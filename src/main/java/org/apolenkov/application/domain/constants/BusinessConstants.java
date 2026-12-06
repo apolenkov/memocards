@@ -72,6 +72,12 @@ public final class BusinessConstants {
      */
     public static final int TOKEN_EXPIRATION_HOURS = 24;
 
+    /**
+     * Minimum time between two password reset links for one account, in minutes.
+     * Stops the form from being used to flood a mailbox.
+     */
+    public static final int PASSWORD_RESET_COOLDOWN_MINUTES = 5;
+
     // Logging Constants
     /**
      * Maximum text length for log truncation (50 characters).
