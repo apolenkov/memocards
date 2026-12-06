@@ -2126,7 +2126,7 @@
       ],
       "title": "Cache Size",
       "type": "timeseries",
-      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the last session cache that dropped entries."
+      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the last session cache that dropped all entries of a deck."
     },
     {
       "datasource": {

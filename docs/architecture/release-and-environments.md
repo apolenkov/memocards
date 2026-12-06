@@ -19,7 +19,8 @@ There is no separate staging environment.
   commit tags identify one build.
 - `deploy.yml` pulls the image named by `app_image` and recreates the containers. Without an override that is
   `ghcr.io/apolenkov/memocards:latest`.
-- No playbook reads `app_version`: the variable in `group_vars/all.yml` has no effect on the image that runs.
+- `app_version` in `group_vars/all.yml` has no effect on the image that runs. `env.prod.j2` copies it to `APP_VERSION`
+  only when `app_image` has no tag, and the compose image line ignores `APP_VERSION` whenever `APP_IMAGE` is set.
 
 ### Known gap: a tagged deploy still starts `latest`
 
@@ -39,9 +40,8 @@ the playbooks cannot pin a version. The usage comment at the top of `deploy.yml`
 There is no one-command rollback today. A tag passed to `deploy.yml` does not stick (see above), so running it
 again with an older tag deploys `latest`.
 
-A manual way: in the deploy directory on the server, run the compose command of `deploy.yml` with the full image name
-in the shell. A shell variable takes precedence over the value in the environment file. This was checked only by
-resolving the `image:` line with `docker compose config`; it was not run on a server.
+A manual way, as root in `/opt/memocards` on the server: run the compose command of `deploy.yml` with the full image
+name set in the shell.
 
 ```bash
 APP_IMAGE=ghcr.io/apolenkov/memocards:<tag> docker compose -p memocards-prod \
@@ -49,11 +49,29 @@ APP_IMAGE=ghcr.io/apolenkov/memocards:<tag> docker compose -p memocards-prod \
   --profile prod up -d --pull always --remove-orphans
 ```
 
-The next `deploy.yml` run writes the environment file again and returns the app to `latest`.
+- A shell variable takes precedence over the value in the environment file. `deploy.yml` writes that file with
+  mode 0600, hence root.
+- A plain `sudo` drops the variables of your shell. Use a root shell or `sudo env APP_IMAGE=... docker compose ...`.
+- This was checked only by resolving the `image:` line with `docker compose config`; it was not run on a server.
+- The next `deploy.yml` run writes the environment file again and returns the app to `latest`.
 
-The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there. Each `deploy.yml` run
-also removes local images from the server: every entry of `docker images` beyond three, in the order Docker lists them,
-without sorting by date. A rollback target therefore has to be pulled from `ghcr.io`.
+### The "automatic rollback" in `deploy.yml`
+
+When a deploy fails, a `rescue` block prints "Initiating Automatic Rollback". It does not restore the previous image.
+It saves the name of the running image but only prints it. It runs the same `docker compose up -d --force-recreate`
+against the environment file that the failed run has just written, so the same image starts again. After a passed
+health check the final message still names the saved image as "Restored image".
+
+Do not rely on that message. Check the image ID of the running container:
+`docker inspect --format '{{.Image}}' memocards-app-prod`.
+
+### Images on the server and in `ghcr.io`
+
+- The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
+- Each `deploy.yml` run removes local images of `ghcr.io/apolenkov/memocards`. It deletes all but the last three entries
+  of the `docker images` list. Docker prints that list newest first and the playbook does not sort it, so the oldest
+  entries stay and the previous release goes first.
+- A rollback target therefore has to be pulled from `ghcr.io`.
 
 A rollback does not undo Flyway migrations: a release that changes the schema needs its own down script.
 
