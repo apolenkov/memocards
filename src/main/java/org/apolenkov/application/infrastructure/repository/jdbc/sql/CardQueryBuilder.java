@@ -29,17 +29,29 @@ public final class CardQueryBuilder {
 
     /**
      * Adds search query condition (case-insensitive search in front_text, back_text, example).
+     * The text is matched literally: {@code %}, {@code _} and {@code \} in it are escaped.
      *
      * @param searchQuery search query (can be null or empty)
      */
     public void withSearchQuery(final String searchQuery) {
         if (searchQuery != null && !searchQuery.isBlank()) {
-            final String searchPattern = "%" + searchQuery.trim() + "%";
+            final String searchPattern = "%" + escapeLikePattern(searchQuery.trim()) + "%";
             conditions.add("(f.front_text ILIKE ? OR f.back_text ILIKE ? OR f.example ILIKE ?)");
             parameters.add(searchPattern);
             parameters.add(searchPattern);
             parameters.add(searchPattern);
         }
+    }
+
+    /**
+     * Escapes the characters that ILIKE treats as wildcards. PostgreSQL uses the backslash as the
+     * default escape character.
+     *
+     * @param text text typed by the user
+     * @return text that matches itself only
+     */
+    private static String escapeLikePattern(final String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**
