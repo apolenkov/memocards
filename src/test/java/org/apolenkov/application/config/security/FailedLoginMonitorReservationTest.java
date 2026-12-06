@@ -143,8 +143,27 @@ class FailedLoginMonitorReservationTest {
         assertThat(FailedLoginMonitor.clientKey(LINK_LOCAL + "%eth0"))
                 .isEqualTo(FailedLoginMonitor.clientKey(LINK_LOCAL));
         assertThat(FailedLoginMonitor.clientKey("not:an:address")).isEqualTo("not:an:address");
-        // Text that is not an address is kept as it is and is never looked up in DNS
+        // Text that is not an address is kept as it is
         assertThat(FailedLoginMonitor.clientKey("cafe:babe:host.example")).isEqualTo("cafe:babe:host.example");
+        assertThat(FailedLoginMonitor.clientKey("cafe.babe%eth:0")).isEqualTo("cafe.babe%eth:0");
+        assertThat(FailedLoginMonitor.clientKey(".:1")).isEqualTo(".:1");
+        assertThat(FailedLoginMonitor.clientKey("%eth0:1")).isEqualTo("%eth0:1");
+    }
+
+    @Test
+    @DisplayName("Only text written as an IPv6 address is parsed, so a client address never reaches DNS")
+    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
+    void onlyIpv6LiteralsAreParsed() {
+        assertThat(FailedLoginMonitor.isIpv6Literal("2001:db8::1")).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal("::1")).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal("::ffff:192.0.2.1")).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal("192.0.2.1")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal("not:an:address")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal("cafe:babe:host.example")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal(".:1")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal("cafe.babe")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal("x:1")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal("")).isFalse();
     }
 
     private void recordFailures(final String address, final int count) {

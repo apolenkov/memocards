@@ -186,9 +186,9 @@ public class FailedLoginMonitor {
         }
         final int zone = address.indexOf('%');
         final String literal = zone < 0 ? address : address.substring(0, zone);
-        // InetAddress.getByName resolves any text it does not take for an IPv6 literal through DNS, and the
-        // address may come from a proxy header, so only text made of address characters is parsed
-        if (!isIpLiteral(literal)) {
+        // InetAddress.getByName looks up any text it does not take for an IPv6 literal in DNS, and the
+        // address may come from a proxy header, so only text that it takes for such a literal is parsed
+        if (!isIpv6Literal(literal)) {
             return address;
         }
         try {
@@ -202,16 +202,29 @@ public class FailedLoginMonitor {
         }
     }
 
-    private static boolean isIpLiteral(final String text) {
-        return text.chars().allMatch(FailedLoginMonitor::isAddressCharacter);
+    /**
+     * Tells whether a text is written as an IPv6 address, the only form that {@code InetAddress.getByName} parses
+     * without a name lookup: it has a colon, starts with a hexadecimal digit or a colon, and holds nothing but
+     * hexadecimal digits, colons and dots.
+     *
+     * @param text client address without a zone suffix
+     * @return true if parsing the text cannot reach DNS
+     */
+    static boolean isIpv6Literal(final String text) {
+        return !text.isEmpty()
+                && text.indexOf(':') >= 0
+                && (text.charAt(0) == ':' || isHexDigit(text.charAt(0)))
+                && text.chars().allMatch(FailedLoginMonitor::isAddressCharacter);
+    }
+
+    private static boolean isHexDigit(final int character) {
+        return character >= '0' && character <= '9'
+                || character >= 'a' && character <= 'f'
+                || character >= 'A' && character <= 'F';
     }
 
     private static boolean isAddressCharacter(final int character) {
-        return character == ':'
-                || character == '.'
-                || character >= '0' && character <= '9'
-                || character >= 'a' && character <= 'f'
-                || character >= 'A' && character <= 'F';
+        return character == ':' || character == '.' || isHexDigit(character);
     }
 
     private FailedAttemptTracker newTracker(final Instant now) {
