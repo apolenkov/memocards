@@ -102,7 +102,8 @@ lint-yaml-fix: ## Run YAML linter with auto-fix (prettier + yamllint)
 	$(GRADLE) lintYamlFix
 
 DOC ?= docs/CONTRIBUTING.md
-lint-docs: ## Check Markdown prose with slop-lint (DOC=path/to/file.md)
+lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=path/to/file.md)
+	@command -v slop-lint >/dev/null 2>&1 || { echo "slop-lint is not installed; skipping (optional check)"; exit 0; }
 	slop-lint --profile doc --counts "$(DOC)"
 
 code-quality-full: ## Run all code quality checks including CSS and YAML linting
@@ -239,33 +240,38 @@ docker-status: ## Show Docker Compose services status
 # =============================================================================
 # INFRASTRUCTURE COMMANDS - Monitoring (Prometheus, Loki, Promtail, Grafana)
 # =============================================================================
-infra-up: ## Start infrastructure monitoring services
-	@echo "Starting infrastructure services..."
-	docker compose -f docker-compose.infrastructure.yml up -d
-	@echo "Infrastructure services started!"
-	@echo "Grafana: http://localhost:3000"
+# Monitoring on a developer machine: everything in docker-compose.infrastructure.yml except Traefik
+# (the server's front door on 127.0.0.1:8080, where the dev application listens) and the host exporters.
+INFRA_COMPOSE = docker compose -f docker-compose.infrastructure.yml --profile prod
+INFRA_SERVICES = docker-socket-proxy prometheus alertmanager loki promtail grafana
+
+infra-up: ## Start monitoring (Prometheus, Alertmanager, Loki, Promtail, Grafana); needs .env
+	@echo "Starting monitoring services..."
+	GRAFANA_ROOT_URL=http://localhost:3000/grafana/ $(INFRA_COMPOSE) up -d $(INFRA_SERVICES)
+	@echo "Monitoring services started!"
+	@echo "Grafana: http://localhost:3000/grafana/ (user admin, password from GRAFANA_ADMIN_PASSWORD, default admin)"
 	@echo "Prometheus: http://localhost:9090"
 
-infra-down: ## Stop infrastructure monitoring services
-	@echo "Stopping infrastructure services..."
-	docker compose -f docker-compose.infrastructure.yml down
-	@echo "Infrastructure services stopped!"
+infra-down: ## Stop monitoring services
+	@echo "Stopping monitoring services..."
+	$(INFRA_COMPOSE) down
+	@echo "Monitoring services stopped!"
 
-infra-logs: ## Show infrastructure services logs
-	docker compose -f docker-compose.infrastructure.yml logs -f
+infra-logs: ## Show monitoring services logs
+	$(INFRA_COMPOSE) logs -f
 
-infra-status: ## Show infrastructure services status
-	@echo "=== Infrastructure Services Status ==="
-	@docker compose -f docker-compose.infrastructure.yml ps
+infra-status: ## Show monitoring services status
+	@echo "=== Monitoring Services Status ==="
+	@$(INFRA_COMPOSE) ps
 
 # =============================================================================
 # FULL STACK COMMANDS - Application + Infrastructure
 # =============================================================================
-stack-up: ## Start full stack (app creates network, then infrastructure)
+stack-up: ## Start the application and the monitoring services
 	@echo "Starting full stack..."
 	@echo "Step 1: Starting application (creates network)..."
 	@make docker
-	@echo "Step 2: Starting infrastructure (uses network)..."
+	@echo "Step 2: Starting monitoring (uses the network)..."
 	@make infra-up
 	@echo "✅ Full stack started!"
 
