@@ -45,7 +45,7 @@ public final class PasswordResetTokenSqlQueries {
             SELECT id, token, user_id, expires_at, created_at, used
             FROM password_reset_tokens
             WHERE user_id = ? AND used = false
-            ORDER BY expires_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT 1
             """;
 

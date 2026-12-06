@@ -134,6 +134,30 @@ class PasswordResetIntegrationTest extends BaseIntegrationTest {
                         LocalDateTime.now(ZoneId.systemDefault()).plusMinutes(1));
     }
 
+    @Test
+    @DisplayName("Of two unused tokens the one issued last is found, whatever the token expiry")
+    void lastIssuedUnusedTokenIsFound() {
+        final String email = newEmail();
+        final String older = createUserWithToken(email);
+        final Long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+        jdbcTemplate.update(
+                "UPDATE password_reset_tokens SET created_at = ?, expires_at = ? WHERE user_id = ?",
+                LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(30),
+                LocalDateTime.now(ZoneId.systemDefault()).plusHours(48),
+                userId);
+        final String newer = UUID.randomUUID().toString();
+        tokenRepository.save(new PasswordResetToken(
+                PasswordResetService.hashToken(newer),
+                userId,
+                LocalDateTime.now(ZoneId.systemDefault()).plusHours(24)));
+
+        final PasswordResetToken found =
+                tokenRepository.findByUserIdAndNotUsed(userId).orElseThrow();
+
+        assertThat(found.getToken()).isEqualTo(PasswordResetService.hashToken(newer));
+        assertThat(found.getToken()).isNotEqualTo(PasswordResetService.hashToken(older));
+    }
+
     private int tokenCount(final String email) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM password_reset_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?)",
