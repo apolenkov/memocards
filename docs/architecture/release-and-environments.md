@@ -34,8 +34,8 @@ There is no separate staging environment.
   and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
-- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh` and `scripts/check-command-shell-syntax.sh` run in the
-  same job. They are described under the automatic rollback.
+- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh` and
+  `scripts/check-command-shell-syntax.sh` run in the same job. They are described under the automatic rollback.
 
 ## Rollback
 
@@ -93,6 +93,9 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 - `scripts/check-rollback.sh` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
   files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
   each summary, a first deploy, and a failing `docker compose`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
+- `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
+  the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
+  that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.
 - `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&` and `2>` in a command task of `deploy.yml`, the
   shared tasks and the role `app`. The command module starts no shell, so such text reaches the program as arguments.
   Use the shell module when a task needs a shell. The other playbooks and the role `monitoring` are not checked yet.

@@ -102,6 +102,11 @@ jobs:
       - name: Check the rollback of deploy
         run: scripts/check-rollback.sh
 
+      # Runs the whole deploy.yml on a copy of the playbooks against a fake docker: a healthy deploy, a PostgreSQL that
+      # never gets healthy (with and without an image that ran before), and a restarting container.
+      - name: Check deploy.yml end to end against a fake docker
+        run: scripts/check-deploy-flow.sh
+
       # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments.
       - name: Check that command tasks carry no shell syntax
         run: scripts/check-command-shell-syntax.sh

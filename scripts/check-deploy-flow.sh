@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Runs the whole playbooks/deploy.yml with ansible-core on localhost against a fake docker, and checks how its parts fit.
+#
+# The other check scripts run one tasks file each (the wait, the rollback, the image trim). This one runs the playbook
+# itself, so it also covers what the files do not: the imports of the shared tasks, the variables they read, the
+# summaries, the backups that the copy tasks make and the rescue block restores. A copy of the ansible directory is
+# used, with the secrets example as secrets.yml and a local inventory, so nothing in the repository changes. docker and
+# df are fakes (see lib-fake-docker.sh), community.docker.docker_image_pull is a stub, an HTTP server answers the
+# health URL, become is off and app_deploy_path is a temporary folder. No host, no real docker, no ghcr.io.
+#
+# Usage: scripts/check-deploy-flow.sh
+# Needs: ansible-core (found on PATH, or run through uvx or pipx), jq and python3.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+for tool in jq python3; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "check-deploy-flow: $tool is required" >&2; exit 2; }
+done
+# shellcheck source=scripts/lib-ansible.sh
+. "$ROOT/scripts/lib-ansible.sh"
+# shellcheck source=scripts/lib-fake-docker.sh
+. "$ROOT/scripts/lib-fake-docker.sh"
+find_ansible check-deploy-flow
+
+WORK="$(mktemp -d)"
+SERVER_PID=""
+cleanup() {
+  if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+  if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
+}
+trap cleanup EXIT
+
+# A copy of the playbooks, with the files that a real run has and the repository does not: secrets.yml and an inventory.
+REPO="$WORK/repo"
+mkdir -p "$REPO/infrastructure"
+cp -R "$ROOT/infrastructure/ansible" "$REPO/infrastructure/ansible"
+cp "$ROOT/docker-compose.yml" "$REPO/docker-compose.yml"
+ANS="$REPO/infrastructure/ansible"
+cp "$ANS/secrets.yml.example" "$ANS/secrets.yml"
+printf '[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n' >"$ANS/inventory/flow-hosts.ini"
+
+# The stub of the one collection module the playbook uses.
+COLL="$WORK/colls/ansible_collections/community/docker"
+mkdir -p "$COLL/plugins/modules"
+cat >"$COLL/plugins/modules/docker_image_pull.py" <<'PY'
+#!/usr/bin/python
+from __future__ import annotations
+
+DOCUMENTATION = r"""
+module: docker_image_pull
+short_description: stub of the pull, for tests
+description: Does nothing.
+options:
+  name:
+    type: str
+    required: true
+author: test
+"""
+
+from ansible.module_utils.basic import AnsibleModule
+
+
+def main():
+    module = AnsibleModule(argument_spec={"name": {"type": "str", "required": True}}, supports_check_mode=True)
+    module.exit_json(changed=False, msg="stub pull of " + module.params["name"])
+
+
+if __name__ == "__main__":
+    main()
+PY
+
+make_fake_docker "$WORK"
+export FAKE_DIR="$WORK/state"
+export ANSIBLE_HOME="$WORK/.ansible" ANSIBLE_NOCOLOR=1 ANSIBLE_LOCALHOST_WARNING=False ANSIBLE_INVENTORY_UNPARSED_WARNING=False
+export ANSIBLE_RETRY_FILES_ENABLED=False ANSIBLE_CONFIG="$WORK/ansible.cfg" ANSIBLE_COLLECTIONS_PATH="$WORK/colls"
+printf '[defaults]\n' >"$WORK/ansible.cfg"
+
+# The health URL: a local server answers 200 on one port.
+PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+mkdir -p "$WORK/www/actuator"
+echo '{"status":"UP"}' >"$WORK/www/actuator/health"
+echo '{"app":{"version":"test"}}' >"$WORK/www/actuator/info"
+python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WORK/www" >"$WORK/http.log" 2>&1 &
+SERVER_PID=$!
+
+PREV_ID="sha256:dddddddddddd0000000000000000000000000000000000000000000000000000"
+DEPLOY="$WORK/opt/memocards"
+failures=0
+OUT=""
+RC=0
+
+# Variables of the case, set before run_case: PG (answers of the postgres healthcheck), APP_STATUS (answers of the app
+# container status), PREV (id of the image that ran before, empty for a first deploy).
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID"
+
+run_case() {
+  rm -rf -- "$DEPLOY" "$FAKE_DIR"
+  mkdir -p "$DEPLOY" "$FAKE_DIR"
+  printf 'OLD-ENV\n' >"$DEPLOY/.env"
+  printf 'OLD-COMPOSE\n' >"$DEPLOY/docker-compose.yml"
+  printf '%s\n' "${PG// /$'\n'}" >"$FAKE_DIR/seq.health.memocards-postgres-prod"
+  printf '%s\n' "${APP_STATUS// /$'\n'}" >"$FAKE_DIR/seq.status.memocards-app-prod"
+  printf 'healthy\n' >"$FAKE_DIR/seq.health.memocards-app-prod"
+  printf 'running\n' >"$FAKE_DIR/seq.status.memocards-traefik"
+  printf 'Status: running, Health: healthy, ExitCode: 0, RestartCount: 0\n' >"$FAKE_DIR/seq.full.memocards-app-prod"
+  printf 'ghcr.io/apolenkov/memocards:0.4\n' >"$FAKE_DIR/seq.config.memocards-app-prod"
+  if [ -n "$PREV" ]; then printf '%s\n' "$PREV" >"$FAKE_DIR/seq.image.memocards-app-prod"; fi
+  printf '%s\n' "2026-12-05 10:00:00 +0000 UTC|aaaaaaaaaaaa|0.5" "2026-12-04 10:00:00 +0000 UTC|bbbbbbbbbbbb|0.4" \
+    "2026-12-03 10:00:00 +0000 UTC|cccccccccccc|0.3" "2026-12-02 10:00:00 +0000 UTC|dddddddddddd|0.2" \
+    "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1" >"$FAKE_DIR/images"
+  OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini deploy.yml \
+    -e ansible_become=false -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" -e wait_retries=1 -e wait_delay=0 \
+    -e rollback_http_retries=1 -e rollback_http_delay=0 2>&1)" && RC=0 || RC=$?
+  printf '%s\n' "$OUT" >"$WORK/last-run.log"
+  OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
+}
+
+ok() { printf 'ok    %s\n' "$1"; }
+bad() { printf 'FAIL  %s\n' "$1"; failures=$((failures + 1)); }
+expect_rc() { if { [ "$2" = 0 ] && [ "$RC" -eq 0 ]; } || { [ "$2" != 0 ] && [ "$RC" -ne 0 ]; }; then ok "$1"; else bad "$1 (play rc $RC, wanted $2)"; tail -25 "$WORK/last-run.log" >&2; fi; }
+expect_text() { if grep -qF -- "$2" <<<"$OUT"; then ok "$1"; else bad "$1 (no \"$2\" in the output)"; fi; }
+expect_no_text() { if grep -qF -- "$2" <<<"$OUT"; then bad "$1 (found \"$2\")"; else ok "$1"; fi; }
+expect_log() { if grep -qF -- "$2" "$FAKE_DIR/$3" 2>/dev/null; then ok "$1"; else bad "$1 (no \"$2\" in $3)"; fi; }
+expect_no_log() { if grep -qF -- "$2" "$FAKE_DIR/$3" 2>/dev/null; then bad "$1 (found \"$2\" in $3)"; else ok "$1"; fi; }
+expect_count() { # $1 name, $2 pattern, $3 file in FAKE_DIR, $4 expected number of matching lines
+  local n
+  n="$(grep -c -- "$2" "$FAKE_DIR/$3" 2>/dev/null || true)"
+  if [ "$n" = "$4" ]; then ok "$1"; else bad "$1 ($n lines match \"$2\" in $3, expected $4)"; fi
+}
+expect_file() { if [ "$(cat "$2")" = "$3" ]; then ok "$1"; else bad "$1 (got: $(cat "$2"))"; fi; }
+
+echo "--- case 1: a healthy deploy"
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" run_case
+expect_rc "the play succeeds" 0
+expect_text "the success summary is printed" "Application Deployed Successfully"
+expect_text "the summary shows the PostgreSQL state" "PostgreSQL: healthy"
+expect_count "docker compose runs once" '^compose ' calls.log 1
+expect_log "compose reads the new docker-compose.yml" "services:" compose-files.log
+if [ "$(find "$DEPLOY" -maxdepth 1 -name 'docker-compose.yml.*~' | wc -l | tr -d ' ')" = 1 ]; then ok "one backup of docker-compose.yml is kept"; else bad "one backup of docker-compose.yml is kept"; fi
+if [ "$(find "$DEPLOY" -maxdepth 1 -name '.env.*~' | wc -l | tr -d ' ')" = 1 ]; then ok "one backup of .env is kept"; else bad "one backup of .env is kept"; fi
+expect_log "the image that ran before is read" "inspect image memocards-app-prod" calls.log
+expect_count "only the oldest image is removed (the previous one stays)" '^rmi ' calls.log 1
+expect_log "the oldest image is removed" "rmi eeeeeeeeeeee" calls.log
+if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "healthy" ]; then ok "the deployment history records the PostgreSQL state"; else bad "the deployment history records the PostgreSQL state"; fi
+
+echo "--- case 2: PostgreSQL never gets healthy, an image ran before"
+PG="starting" APP_STATUS="running" PREV="$PREV_ID" run_case
+expect_rc "the play fails" fail
+expect_text "the gate names the container and the state" "memocards-postgres-prod is starting after 1 retries"
+expect_text "the rollback completes" "Deployment failed and rollback completed."
+expect_text "the summary names the restored image" "Restored image: ghcr.io/apolenkov/memocards:0.4 ($PREV_ID)"
+expect_count "docker compose runs twice: deploy and rollback" '^compose ' calls.log 2
+expect_log "the rollback starts the old image by ID" "compose APP_IMAGE=$PREV_ID" calls.log
+expect_file ".env is the old one afterwards" "$DEPLOY/.env" "OLD-ENV"
+expect_file "docker-compose.yml is the old one afterwards" "$DEPLOY/docker-compose.yml" "OLD-COMPOSE"
+# The files that the second compose call (the rollback) found in the deploy directory.
+awk -v dir="$WORK" '/^== compose call/ { n++ } n > 0 { print > (dir "/call-" n ".txt") }' "$FAKE_DIR/compose-files.log"
+last_compose="$(cat "$WORK/call-2.txt" 2>/dev/null || true)"
+if grep -q 'OLD-ENV' <<<"$last_compose" && grep -q 'OLD-COMPOSE' <<<"$last_compose" && ! grep -q 'services:' <<<"$last_compose"; then
+  ok "the rollback compose call sees the old .env and the old docker-compose.yml"
+else
+  bad "the rollback compose call sees the old .env and the old docker-compose.yml"
+fi
+expect_no_text "the success summary is not printed" "Application Deployed Successfully"
+
+echo "--- case 3: PostgreSQL never gets healthy on a first deploy"
+PG="starting" APP_STATUS="running" PREV="" run_case
+expect_rc "the play fails" fail
+expect_text "the rollback is not attempted" "was NOT ATTEMPTED"
+expect_text "the summary asks for manual work" "MANUAL INTERVENTION REQUIRED!"
+expect_count "docker compose runs once: no rollback" '^compose ' calls.log 1
+
+echo "--- case 4: the application container keeps restarting"
+PG="healthy" APP_STATUS="restarting" PREV="$PREV_ID" run_case
+expect_rc "the play fails" fail
+expect_text "the wait names the state" "memocards-app-prod is restarting after 1 retries"
+expect_text "the wait gives the likely causes" "This usually indicates an application startup error"
+expect_text "the rollback completes" "Deployment failed and rollback completed."
+
+if [ "$failures" -ne 0 ]; then
+  echo "check-deploy-flow: $failures check(s) failed" >&2
+  exit 1
+fi
+echo "check-deploy-flow: all checks passed"
