@@ -13,8 +13,9 @@ import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Session-scoped cache for known card IDs.
@@ -177,12 +178,13 @@ public class KnownCardsCache {
      * Handles progress changed events for automatic cache invalidation.
      * Event-driven approach decouples service layer from infrastructure (cache).
      *
-     * <p>This method is automatically invoked by Spring when ProgressChangedEvent is published.
+     * <p>This method is automatically invoked by Spring when ProgressChangedEvent is published. It runs after
+     * the transaction commits, or at once when no transaction is active; a rollback invalidates nothing.
      * Supports both single card status changes and full deck resets.
      *
      * @param event progress changed event
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onProgressChanged(final ProgressChangedEvent event) {
         if (event == null) {
             return;

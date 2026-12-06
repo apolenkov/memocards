@@ -337,19 +337,21 @@ sequenceDiagram
 ```
 
 **How it works:**
-1. **Immediate invalidation.** Every event drops the cached entries of its deck at once; nothing is skipped
-   or delayed. The listener runs before the transaction commits, so a page that loads the count between the
-   invalidation and the commit can cache the old number until the next event or the TTL.
+1. **Invalidation after the commit.** Every event drops the cached entries of its deck; nothing is skipped
+   or delayed. The listeners are `@TransactionalEventListener` methods with the phase `AFTER_COMMIT`, so a page
+   that loads the count after the invalidation reads the committed number. Without a running transaction
+   they run at once. A read that began before the commit and stores its result after the invalidation can
+   still cache the old number until the next event or the TTL.
 2. **Smart invalidation.** A progress change leaves the `ALL` filter count alone and drops only the
    `KNOWN_ONLY` and `UNKNOWN_ONLY` counts. Deleting a deck drops all of its counts.
 3. **Server push.** The deck page refreshes through `UI.access()`; a pending flag merges repeated refreshes into one.
 4. **TTL as a fallback.** Entries also expire (`app.cache.*.ttl-ms`).
 
 **Known limits.** Both caches are scoped to a user session, and listeners run in the publishing thread
-before the transaction commits. An event reaches the caches of the session that caused it, not those of
-other open sessions of the same user, and a rollback after the event leaves the cache emptier than needed,
-never staler. Moving to an `AFTER_COMMIT` listener on a shared cache is the next step if the app grows past
-one instance.
+after the transaction commits. An event reaches the caches of the session that caused it, not those of
+other open sessions of the same user. A transaction that rolls back drops nothing, because the cached
+data is still true. Events stay inside one JVM, so several instances would need a shared invalidation
+channel; there is none.
 
 ---
 

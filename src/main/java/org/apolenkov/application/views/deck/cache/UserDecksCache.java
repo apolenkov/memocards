@@ -13,8 +13,9 @@ import org.apolenkov.application.model.Deck;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Session-scoped cache for user decks.
@@ -137,11 +138,12 @@ public class UserDecksCache {
 
     /**
      * Handles deck modification events to invalidate cache.
-     * Ensures UI displays current data after deck changes.
+     * Ensures UI displays current data after deck changes. Runs after the transaction commits, or at once
+     * when no transaction is active.
      *
      * @param event the deck modified event
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDeckModified(final DeckModifiedEvent event) {
         LOGGER.debug(
                 "Deck modified event received: userId={}, deckId={}, type={}",

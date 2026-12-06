@@ -18,8 +18,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Scope;
 import org.springframework.context.annotation.ScopedProxyMode;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -186,11 +187,12 @@ public class PaginationCountCache {
 
     /**
      * Handles deck modified events for automatic cache invalidation.
-     * Event-driven approach ensures data consistency after deck deletion.
+     * Event-driven approach ensures data consistency after deck deletion. Runs after the transaction commits, or at
+     * once when no transaction is active.
      *
      * @param event deck modified event
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onDeckModified(final DeckModifiedEvent event) {
         if (event == null) {
             return;
@@ -216,13 +218,13 @@ public class PaginationCountCache {
      *   <li>Selective: Only KNOWN_ONLY and UNKNOWN_ONLY filters are invalidated</li>
      * </ul>
      *
-     * <p>Every event invalidates immediately; an invalidation is never skipped or delayed. The listener runs
-     * before the transaction commits, so a count loaded between the invalidation and the commit can stay cached
-     * until the next event or the TTL.
+     * <p>Every event invalidates; an invalidation is never skipped or delayed. The listener runs after the
+     * transaction commits, or at once when no transaction is active. A count that a request began to load before
+     * the commit and stores after the invalidation can stay cached until the next event or the TTL.
      *
      * @param event progress changed event
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onProgressChanged(final ProgressChangedEvent event) {
         if (event == null) {
             return;
