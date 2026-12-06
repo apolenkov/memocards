@@ -29,5 +29,4 @@
 
 ## Links
 - Cache metrics collector: [CacheMetricsCollector.java](../../src/main/java/org/apolenkov/application/service/stats/metrics/CacheMetricsCollector.java)
-- Cache metrics logger: [CacheMetricsLogger.java](../../src/main/java/org/apolenkov/application/config/monitoring/CacheMetricsLogger.java)
 - Actuator/Prometheus: [build.gradle.kts](../../build.gradle.kts)

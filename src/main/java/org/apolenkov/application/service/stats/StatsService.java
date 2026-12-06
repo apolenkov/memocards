@@ -181,7 +181,7 @@ public class StatsService implements StatsUseCase {
 
         // Use cache with batch loader for missing entries
         final Map<Long, Set<Long>> result = knownCardsCache.getKnownCardsBatch(
-                Set.copyOf(deckIds), () -> statsRepository.getKnownCardIdsBatch(deckIds));
+                Set.copyOf(deckIds), missingDeckIds -> statsRepository.getKnownCardIdsBatch(missingDeckIds));
 
         LOGGER.debug("Batch retrieval completed: {} decks have known cards", result.size());
 

@@ -2,10 +2,16 @@ package org.apolenkov.application.service.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.apolenkov.application.domain.port.StatsRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -299,6 +305,48 @@ class KnownCardsCacheTest {
         final KnownCardsCache.CacheStats stats = cache.getStats();
         assertThat(stats.hits()).isEqualTo(3); // Decks 1, 2, 3 from cache
         assertThat(stats.misses()).isEqualTo(5); // 3 initial + 2 batch
+    }
+
+    @Test
+    @DisplayName("Batch loader receives only the deck IDs that are not cached")
+    void shouldLoadOnlyMissingDeckIdsInBatch() {
+        // Given: Decks 1 and 2 cached, repository mock knows decks 3 and 4
+        final StatsRepository repository = mock(StatsRepository.class);
+        when(repository.getKnownCardIdsBatch(Set.of(3L, 4L))).thenReturn(Map.of(3L, Set.of(30L), 4L, Set.of(40L)));
+        cache.getKnownCards(1L, () -> Set.of(10L));
+        cache.getKnownCards(2L, () -> Set.of(20L));
+
+        // When: Batch for decks 1-4
+        final Map<Long, Set<Long>> result =
+                cache.getKnownCardsBatch(Set.of(1L, 2L, 3L, 4L), repository::getKnownCardIdsBatch);
+
+        // Then: The repository saw only 3 and 4, and the result merges cache and load
+        verify(repository).getKnownCardIdsBatch(Set.of(3L, 4L));
+        verifyNoMoreInteractions(repository);
+        assertThat(result)
+                .containsOnlyKeys(1L, 2L, 3L, 4L)
+                .containsEntry(1L, Set.of(10L))
+                .containsEntry(4L, Set.of(40L));
+
+        // And: A second batch is served from the cache without touching the repository
+        cache.getKnownCardsBatch(Set.of(1L, 2L, 3L, 4L), repository::getKnownCardIdsBatch);
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("Batch loader is not called when every deck is cached")
+    void shouldNotCallBatchLoaderWhenAllCached() {
+        // Given: Both decks cached
+        final StatsRepository repository = mock(StatsRepository.class);
+        cache.getKnownCards(1L, () -> Set.of(10L));
+        cache.getKnownCards(2L, () -> Set.of(20L));
+
+        // When
+        final Map<Long, Set<Long>> result = cache.getKnownCardsBatch(Set.of(1L, 2L), repository::getKnownCardIdsBatch);
+
+        // Then
+        assertThat(result).hasSize(2);
+        verifyNoInteractions(repository);
     }
 
     @Test

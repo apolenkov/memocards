@@ -85,20 +85,6 @@ public final class BusinessConstants {
      */
     public static final int MAX_LOG_TEXT_LENGTH = 50;
 
-    // Cache Constants
-    /**
-     * Cache invalidation cooldown in milliseconds (300ms).
-     * Used for debouncing cache invalidations during rapid user interactions.
-     * Balances UX responsiveness with performance.
-     */
-    public static final long CACHE_INVALIDATION_COOLDOWN_MS = 300L;
-
-    /**
-     * Low cache hit rate threshold (50%).
-     * Used for monitoring cache effectiveness and warning when hit rate is below threshold.
-     */
-    public static final double CACHE_LOW_HIT_RATE_THRESHOLD = 0.5;
-
     // Batch Operations Constants
     /**
      * Default batch size for database operations (1000 items).

@@ -117,9 +117,6 @@ app:
     hikari:
       enabled: ${HIKARI_MONITORING_ENABLED:true}
       log-interval-ms: ${HIKARI_LOG_INTERVAL:60000}
-    cache:
-      enabled: ${CACHE_MONITORING_ENABLED:true}  # Enabled for performance monitoring
-      log-interval-ms: ${CACHE_LOG_INTERVAL:300000}  # 5 minutes
   security:
     max-failed-attempts: ${MAX_FAILED_ATTEMPTS:5}
     failed-attempts-window-minutes: ${FAILED_ATTEMPTS_WINDOW:15}
