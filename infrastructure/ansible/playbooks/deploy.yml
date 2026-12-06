@@ -5,14 +5,18 @@
 # =============================================================================
 #
 # This playbook performs quick application-only deployment:
-# - Pull latest Docker image
+# - Pull the Docker image (app_image_ref, see inventory/group_vars/all.yml)
 # - Recreate containers
 # - Health check
 #
-# Usage:
+# Usage (app_image_ref resolves to ghcr.io/apolenkov/memocards:latest):
 #   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass
 #
-# With specific version:
+# With specific version, or to roll back to an earlier one (app_image stays the repository):
+#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
+#     --extra-vars "app_version=0.1"
+#
+# The same with the tag in app_image (a tag in app_image wins over app_version):
 #   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:0.1"
 #
@@ -30,25 +34,8 @@
     - ../secrets.yml
 
   tasks:
-    # Normalize app_image: add :latest if no tag specified
-    - name: Normalize app_image format
-      ansible.builtin.set_fact:
-        app_image_normalized: "{{ app_image | default('ghcr.io/apolenkov/memocards') }}"
-
-    - name: Check if app_image has tag
-      ansible.builtin.set_fact:
-        app_image_has_tag: "{{ app_image_normalized | regex_search(':') is not none }}"
-
-    - name: Add :latest tag if missing
-      ansible.builtin.set_fact:
-        app_image: "{{ app_image_normalized + ':latest' }}"
-      when: not app_image_has_tag | default(false)
-
-    - name: Use app_image as-is if tag present
-      ansible.builtin.set_fact:
-        app_image: "{{ app_image_normalized }}"
-      when: app_image_has_tag | default(false)
-
+    # The image comes from app_image_ref (inventory/group_vars/all.yml): the tag or digest in app_image,
+    # otherwise app_version, otherwise latest. Do not rewrite app_image with set_fact here: --extra-vars outrank it.
     - name: Display deployment information
       ansible.builtin.debug:
         msg: |
@@ -57,7 +44,7 @@
           ╚════════════════════════════════════════════════════════════╝
 
           🎯 Target: {{ inventory_hostname }}
-          🐳 Image: {{ app_image }}
+          🐳 Image: {{ app_image_ref }}
           🌐 Domain: {{ domain }}
       tags: [always]
 
@@ -67,24 +54,26 @@
           - app_image is defined
           - app_image != ""
           - app_image is string
-          - "'ghcr.io' in app_image"
-          - "':' in app_image"
+          - "'ghcr.io' in app_image_ref"
+          - "app_image_ref is regex('[:@][^/]*$')"
         fail_msg: |
           ❌ INVALID DEPLOYMENT CONFIGURATION!
 
           app_image: {{ app_image | default('UNDEFINED') }}
+          app_version: {{ app_version | default('UNDEFINED') }}
+          app_image_ref: {{ app_image_ref | default('UNDEFINED') }}
 
           Requirements:
-          - Must be defined and non-empty
-          - Must contain 'ghcr.io' registry
-          - Must have tag (format: image:tag)
+          - app_image must be defined and non-empty
+          - The image must come from the 'ghcr.io' registry
+          - app_image_ref must carry a tag or a digest (it is built from app_image and app_version)
 
-          Expected formats:
+          Expected formats of app_image_ref:
           - ghcr.io/apolenkov/memocards:latest (default)
           - ghcr.io/apolenkov/memocards:1.0.0 (version)
           - ghcr.io/apolenkov/memocards:abc1234 (commit SHA)
 
-        success_msg: "✅ Deployment configuration validated: {{ app_image }}"
+        success_msg: "✅ Deployment configuration validated: {{ app_image_ref }}"
       tags: [always, deploy]
 
     # =============================================================================
@@ -133,7 +122,7 @@
               ✅ Disk space: {{ available_space_gb }} GB available
               ✅ Docker daemon: Running
 
-              Ready to deploy: {{ app_image }}
+              Ready to deploy: {{ app_image_ref }}
 
     - name: Update Docker Compose configuration
       ansible.builtin.copy:
@@ -166,9 +155,9 @@
           failed_when: false
           changed_when: false
 
-        - name: Pull latest application image
+        - name: Pull application image
           community.docker.docker_image_pull:
-            name: "{{ app_image }}"
+            name: "{{ app_image_ref }}"
           register: pull_result
 
         - name: Clean up stopped containers (fixes cAdvisor duplicates)
@@ -476,7 +465,7 @@
               Docker Health: {{ rollback_docker_health.stdout | default('Unknown') }}
               HTTP Health: {{ rollback_http_health.status | default('N/A') }}
 
-              Failed image: {{ app_image }}
+              Failed image: {{ app_image_ref }}
               {% if rollback_docker_health.stdout == 'healthy' or rollback_http_health.status == 200 %}
               Restored image: {{ current_image_backup.stdout }}
               {% else %}
@@ -538,7 +527,7 @@
           ╚════════════════════════════════════════════════════════════╝
 
           ✅ Status:
-          - Image pulled: {{ app_image }}
+          - Image pulled: {{ app_image_ref }}
           - Containers recreated: ✅
           - Old images cleaned: ✅
           - Docker Health:
@@ -584,7 +573,7 @@
         deployment_metadata:
           timestamp: "{{ lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
           epoch: "{{ lookup('pipe', 'date +%s') }}"
-          image: "{{ app_image }}"
+          image: "{{ app_image_ref }}"
           deployed_by: "{{ remote_user_info.stdout }}@{{ inventory_hostname }}"
           deployment_method: "ansible"
           status: "success"

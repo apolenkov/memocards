@@ -16,14 +16,20 @@ vps_locale: "en_US.UTF-8"
 # APPLICATION CONFIGURATION
 # =============================================================================
 domain: "example.com"
-# Default image and version (can be overridden with --extra-vars "app_image=...")
-# Examples:
-#   app_image: "ghcr.io/apolenkov/memocards:latest"        # Latest version
-#   app_image: "ghcr.io/apolenkov/memocards:0.1"           # Specific version
-#   app_image: "ghcr.io/apolenkov/memocards:abc1234"       # Specific commit
-# Version pinning: Set APP_VERSION to pin specific version (recommended for production)
+# Default image and version (can be overridden with --extra-vars "app_image=..." or "app_version=...")
+# app_image is the repository, or the repository with a tag or a digest:
+#   app_image: "ghcr.io/apolenkov/memocards"                # repository only: the tag is app_version
+#   app_image: "ghcr.io/apolenkov/memocards:0.1"            # specific version
+#   app_image: "ghcr.io/apolenkov/memocards:abc1234"        # specific commit
+#   app_image: "ghcr.io/apolenkov/memocards@sha256:<hex>"   # specific digest
+# Version pinning: set app_version (recommended for production) or put the tag into app_image.
 app_image: "ghcr.io/apolenkov/memocards"
-app_version: "latest" # Default to latest, but should be pinned in production
+app_version: "latest" # Tag used when app_image has none. Default latest, should be pinned in production
+# The image that the playbooks pull and docker compose runs (APP_IMAGE in the env file). Use this variable in
+# tasks and templates, not app_image: a tag or digest in app_image wins over app_version, and an empty app_version
+# means latest. Do not rebuild it with set_fact on app_image: --extra-vars outrank set_fact, so such a rewrite is
+# ignored whenever app_image comes from the command line.
+app_image_ref: "{{ app_image if (app_image is regex('[:@][^/]*$')) else app_image ~ ':' ~ (app_version | default('latest', true)) }}"
 app_port: 8080
 app_deploy_path: "/opt/memocards"
 
