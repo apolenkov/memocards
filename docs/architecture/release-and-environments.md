@@ -95,7 +95,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   container, and the status field, are covered, with the number of `docker inspect` calls for each.
 - `scripts/check-rollback.sh` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
   files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
-  each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer). The variable `ROLLBACK_TASKS` runs the same cases against another file.
+  each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer while docker cannot tell the health). The cases start with the record that the failed deploy left in `wait_results`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
 - `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
   the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
   that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.

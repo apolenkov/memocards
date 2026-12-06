@@ -63,6 +63,13 @@ cat >"$WORK/test.yml" <<YML
       changed_when: false
       failed_when: gate.stdout != "FAKE-DOCKER"
 
+    # The failed deploy has run its waits before the rescue starts: the app container looked fine then. The rollback must
+    # not read this old record as its own result.
+    - name: Seed wait_results as the failed deploy left it
+      ansible.builtin.set_fact:
+        wait_results:
+          memocards-app-prod: {state: healthy, ok: true}
+
     - name: The rollback under test
       ansible.builtin.import_tasks: $TASKS
 YML
