@@ -82,6 +82,10 @@ check_trim "two tags of one id count once" '[
 
 # image_keep_count given on the command line is a string: the slice must still work.
 check_trim "image_keep_count=2 from --extra-vars (a string)"  "$NEWEST_FIRST" ""  '["cccccccccccc","dddddddddddd","eeeeeeeeeeee"]' "image_keep_count=2"
+# A value that is not a number counts as 3. Zero and negative numbers keep one image: the newest.
+check_trim "image_keep_count=abc counts as 3"                 "$NEWEST_FIRST" ""  '["dddddddddddd","eeeeeeeeeeee"]' "image_keep_count=abc"
+check_trim "image_keep_count=0 still keeps the newest"        "$NEWEST_FIRST" ""  '["bbbbbbbbbbbb","cccccccccccc","dddddddddddd","eeeeeeeeeeee"]' "image_keep_count=0"
+check_trim "image_keep_count=-5 still keeps the newest"       "$NEWEST_FIRST" ""  '["bbbbbbbbbbbb","cccccccccccc","dddddddddddd","eeeeeeeeeeee"]' "image_keep_count=-5"
 
 # The variable is only half of the choice: the task that lists the images must print the fields the expression reads
 # (created|id|tag, in UTC) and the removal loop must use the variable. These are text checks on deploy.yml.

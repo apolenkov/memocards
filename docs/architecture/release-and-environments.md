@@ -31,7 +31,9 @@ There is no separate staging environment.
   `app_image` and `app_version` are covered, among them a digest and a registry with a port. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
 - `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
-  removes, for sample outputs of `docker images`, and checks that `deploy.yml` lists the fields the choice reads.
+  removes, for sample outputs of `docker images`. It also checks that `deploy.yml` lists the fields the choice reads,
+  in UTC, and removes the images of that variable. An `image_keep_count` below 1 or not a number never selects the newest
+  image.
 
 ## Rollback
 

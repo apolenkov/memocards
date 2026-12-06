@@ -32,7 +32,8 @@ app_version: "latest" # Tag used when app_image has none. Default latest, should
 # ignored whenever app_image comes from the command line.
 app_image_ref: "{{ app_image if (app_image is regex('[:@][^/]*$')) else app_image ~ ':' ~ (app_version | default('latest', true)) }}"
 # How many local images of the application a deploy keeps: the newest ones by creation time. A value passed as
-# --extra-vars "image_keep_count=2" is a string, so the expression below converts it with int.
+# --extra-vars "image_keep_count=2" is a string, so the expression below converts it with int. Text that is not a
+# number counts as 3, and the newest image always stays (the minimum is 1), so a typo cannot select the new image.
 image_keep_count: 3
 # IDs of the local images that deploy.yml tries to remove after a deploy. docker_images_list holds one line per tag
 # as docker images prints it with TZ=UTC (created|id|tag). The lines are sorted by creation time, newest first, and
@@ -40,7 +41,7 @@ image_keep_count: 3
 # the deploy (current_image_id): the rescue block starts it again. scripts/check-image-trim.sh evaluates this.
 images_to_remove: >-
   {{ (docker_images_list.stdout_lines
-      | sort(reverse=true) | map('split', '|') | map(attribute=1) | unique | list)[(image_keep_count | int):]
+      | sort(reverse=true) | map('split', '|') | map(attribute=1) | unique | list)[([(image_keep_count | int(3)), 1] | max):]
      | reject('equalto', (current_image_id.stdout | default('') | replace('sha256:', ''))[:12])
      | list }}
 app_port: 8080
