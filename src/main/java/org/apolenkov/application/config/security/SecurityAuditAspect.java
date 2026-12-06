@@ -3,10 +3,11 @@ package org.apolenkov.application.config.security;
 import com.vaadin.flow.server.VaadinService;
 import com.vaadin.flow.server.VaadinServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterThrowing;
 import org.aspectj.lang.annotation.Aspect;
@@ -73,9 +74,10 @@ public class SecurityAuditAspect {
         final String userAgent = getUserAgent();
 
         // Track failed attempt
-        final FailedAttemptTracker tracker =
-                failedLoginAttempts.computeIfAbsent(ipAddress, k -> new FailedAttemptTracker());
-        final int attemptCount = tracker.incrementAndGet();
+        final Instant now = Instant.now();
+        final FailedAttemptTracker tracker = failedLoginAttempts.computeIfAbsent(
+                ipAddress, k -> new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes)));
+        final int attemptCount = tracker.recordFailure(now);
 
         // Log with IP address for security audit
         AUDIT_LOGGER.warn(
@@ -85,12 +87,7 @@ public class SecurityAuditAspect {
                 attemptCount,
                 exception.getClass().getSimpleName());
 
-        LOGGER.warn(
-                "Authentication failure: username={}, ip={}, attempts={}, userAgent={}",
-                username,
-                ipAddress,
-                attemptCount,
-                userAgent);
+        LOGGER.warn("Authentication failure: ip={}, attempts={}, userAgent={}", ipAddress, attemptCount, userAgent);
 
         // Alert on suspicious activity
         if (attemptCount >= maxFailedAttempts) {
@@ -191,30 +188,48 @@ public class SecurityAuditAspect {
     }
 
     /**
-     * Tracks failed authentication attempts for a single IP address.
+     * Counts failed sign-ins from one address in a fixed window that starts at the first failure.
+     * A failure after the window has passed starts a new window with a count of one.
      */
-    private static final class FailedAttemptTracker {
-        private final AtomicInteger count = new AtomicInteger(0);
-        private volatile Instant lastAttempt = Instant.now();
+    static final class FailedAttemptTracker {
+        private final Duration window;
+        private final AtomicReference<State> state;
 
         /**
-         * Increments failed attempt count and updates last attempt time.
+         * Creates a tracker with an empty window.
          *
-         * @return new attempt count
+         * @param now time of the first failure
+         * @param windowLength length of the counting window
          */
-        int incrementAndGet() {
-            lastAttempt = Instant.now();
-            return count.incrementAndGet();
+        FailedAttemptTracker(final Instant now, final Duration windowLength) {
+            this.window = windowLength;
+            this.state = new AtomicReference<>(new State(now, now, 0));
         }
 
         /**
-         * Checks if tracker is older than cutoff time.
+         * Records a failure and returns the count in the current window.
+         *
+         * @param now time of the failure
+         * @return failures in the current window, including this one
+         */
+        int recordFailure(final Instant now) {
+            return state.updateAndGet(
+                            current -> now.isAfter(current.windowStart().plus(window))
+                                    ? new State(now, now, 1)
+                                    : new State(current.windowStart(), now, current.count() + 1))
+                    .count();
+        }
+
+        /**
+         * Checks if the last failure happened before the cutoff.
          *
          * @param cutoff cutoff time
-         * @return true if last attempt was before cutoff
+         * @return true if the last failure was before cutoff
          */
         boolean isOlderThan(final Instant cutoff) {
-            return lastAttempt.isBefore(cutoff);
+            return state.get().lastAttempt().isBefore(cutoff);
         }
+
+        private record State(Instant windowStart, Instant lastAttempt, int count) {}
     }
 }
