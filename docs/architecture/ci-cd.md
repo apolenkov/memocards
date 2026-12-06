@@ -4,7 +4,7 @@
 
 | Workflow | File | Runs on | What it does |
 |----------|------|---------|--------------|
-| Pull Request Validation | `pr.yml` | pull request to `master` | Dependency Review (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses), the Test Suite, and `docker compose config` for the base, dev, prod and infrastructure compose files with `env.sample` |
+| Pull Request Validation | `pr.yml` | pull request to `master` | Dependency Review (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses), the Test Suite, `docker compose config` for the base, dev, prod and infrastructure compose files with `env.sample`, and `scripts/check-image-tag.sh` (the image tag from `app_image` or `app_version` reaches the app service) |
 | Breaking Changes Check | `breaking-changes.yml` | pull request to `master` | Looks for `BREAKING CHANGE` or `!:` in the commit subjects of the pull request and comments on it when it finds one |
 | CI | `ci.yml` | push to `master`, manual | The Test Suite |
 | Main Branch Tests | `main.yml` | tag `v*.*.*`, manual | The Test Suite |

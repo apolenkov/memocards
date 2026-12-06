@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Checks that the image tag reaches docker compose.
+#
+# The production image is chosen in three places: the Ansible variables (app_image, app_version),
+# the template roles/app/templates/env.prod.j2 that writes APP_IMAGE, and the image line of docker-compose.yml.
+# A tag lost in any one of them makes a pinned deploy and a rollback by tag start latest without any error.
+# This script renders the real template with Ansible on localhost (no host is contacted, no secret is read),
+# lets docker compose resolve the real compose files with the rendered file as the server does, and compares
+# the image of the app service with the expected one.
+#
+# Usage: scripts/check-image-tag.sh
+# Needs: docker compose, jq, and ansible (found on PATH, or run through uvx or pipx).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ANSIBLE_DIR="$ROOT/infrastructure/ansible"
+REPO="ghcr.io/apolenkov/memocards"
+DIGEST="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+for tool in docker jq; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "check-image-tag: $tool is required" >&2; exit 2; }
+done
+if command -v ansible >/dev/null 2>&1; then
+  ANSIBLE=(ansible)
+elif command -v uvx >/dev/null 2>&1; then
+  ANSIBLE=(uvx --from "ansible-core>=2.15" ansible)
+elif command -v pipx >/dev/null 2>&1; then
+  ANSIBLE=(pipx run --spec "ansible-core>=2.15" ansible)
+else
+  echo "check-image-tag: ansible, uvx or pipx is required" >&2
+  exit 2
+fi
+
+WORK="$(mktemp -d)"
+trap '[ -n "$WORK" ] && rm -rf -- "$WORK"' EXIT
+export ANSIBLE_HOME="$WORK/.ansible" ANSIBLE_NOCOLOR=1 ANSIBLE_LOCALHOST_WARNING=False ANSIBLE_INVENTORY_UNPARSED_WARNING=False
+
+# The compose files are copied next to the rendered environment file, the layout of /opt/memocards on the server.
+mkdir "$WORK/app"
+cp "$ROOT"/docker-compose.yml "$ROOT"/docker-compose.infrastructure.yml "$ROOT"/docker-compose.prod.yml "$WORK/app/"
+
+failures=0
+report() { # $1 name, $2 expected, $3 actual
+  if [ "$2" = "$3" ]; then
+    printf 'ok    %-52s %s\n' "$1" "$3"
+  else
+    printf 'FAIL  %-52s expected %s, got %s\n' "$1" "$2" "$3"
+    failures=$((failures + 1))
+  fi
+}
+
+# Renders env.prod.j2 with the real group_vars; $1 is a JSON object of extra variables (--extra-vars outrank group_vars).
+render_env() {
+  local dummies='{"vault_demo_admin_password":"x","vault_demo_user_password":"x","vault_test_user_password":"x"}'
+  (cd "$WORK" && "${ANSIBLE[@]}" localhost -i localhost, -c local -m ansible.builtin.template \
+    -a "src=$ANSIBLE_DIR/roles/app/templates/env.prod.j2 dest=$WORK/app/.env mode=0600" \
+    -e "@$ANSIBLE_DIR/inventory/group_vars/all.yml" -e "$dummies" -e "$1" \
+    -e ansible_python_interpreter=auto_silent >"$WORK/ansible.log" 2>&1) || {
+    echo "check-image-tag: ansible could not render the template:" >&2
+    cat "$WORK/ansible.log" >&2
+    exit 1
+  }
+}
+
+# Image of the app service as docker compose resolves it for production, the way deploy.yml starts it.
+prod_image() {
+  (cd "$WORK/app" && docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml \
+    -f docker-compose.prod.yml --profile prod config --format json | jq -r '.services.app.image')
+}
+
+# Ansible variables to the image that docker compose runs.
+check_deploy() { # $1 name, $2 extra vars as JSON, $3 expected image
+  render_env "$2"
+  report "deploy: $1" "$3" "$(prod_image)"
+}
+
+check_deploy "defaults"                               '{}'                                                            "$REPO:latest"
+check_deploy "app_version=0.1"                        '{"app_version":"0.1"}'                                         "$REPO:0.1"
+check_deploy "app_version is empty"                   '{"app_version":""}'                                            "$REPO:latest"
+check_deploy "app_image with a tag"                   "{\"app_image\":\"$REPO:0.2\"}"                                 "$REPO:0.2"
+check_deploy "tag in app_image wins over app_version" "{\"app_image\":\"$REPO:0.2\",\"app_version\":\"0.1\"}"         "$REPO:0.2"
+check_deploy "app_image with a digest"                "{\"app_image\":\"$REPO@$DIGEST\"}"                             "$REPO@$DIGEST"
+check_deploy "registry with a port, app_version=0.3"  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}'  "localhost:5000/memocards:0.3"
+
+# The image line of docker-compose.yml alone, without the playbooks (local runs read env.sample copied to .env).
+dev_image() { # $1 env file
+  (cd "$WORK/app" && docker compose --env-file "$1" -f docker-compose.yml --profile dev config --format json | jq -r '.services.app.image')
+}
+grep -v '^APP_IMAGE=' "$ROOT/env.sample" >"$WORK/app/unset.env"
+{ cat "$WORK/app/unset.env"; echo "APP_VERSION=0.5"; } >"$WORK/app/version.env"
+{ cat "$WORK/app/unset.env"; echo "APP_IMAGE=$REPO:0.7"; echo "APP_VERSION=0.5"; } >"$WORK/app/full.env"
+report "compose: env.sample as shipped"               "$REPO:latest" "$(dev_image "$ROOT/env.sample")"
+report "compose: APP_IMAGE unset, APP_VERSION=0.5"    "$REPO:0.5"    "$(dev_image "$WORK/app/version.env")"
+report "compose: APP_IMAGE is a full reference, wins" "$REPO:0.7"    "$(dev_image "$WORK/app/full.env")"
+
+# The playbooks and roles take the image from app_image_ref. A bare app_image there pulls an image without the tag.
+if grep -rnE '\{\{ *app_image *\}\}' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles"; then
+  echo "FAIL  playbooks and roles must use app_image_ref, not app_image (see the lines above)"
+  failures=$((failures + 1))
+else
+  printf 'ok    %-52s %s\n' "playbooks and roles use app_image_ref" "no bare app_image"
+fi
+
+if [ "$failures" -ne 0 ]; then
+  echo "check-image-tag: $failures check(s) failed" >&2
+  exit 1
+fi
+echo "check-image-tag: all checks passed"

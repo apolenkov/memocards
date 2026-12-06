@@ -80,3 +80,8 @@ jobs:
             echo "::error::docker-compose.dev.yml is invalid"
             exit 1
           }
+
+      # Renders env.prod.j2 with Ansible on the runner (installed through pipx) and resolves the image of the app
+      # service with docker compose. A pinned version or a rollback tag that is lost on the way fails the job.
+      - name: Check that the image tag reaches docker compose
+        run: scripts/check-image-tag.sh
