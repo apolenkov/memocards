@@ -16,6 +16,7 @@ import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,7 +45,7 @@ public final class PracticeSessionService {
             final DeckUseCase useCase,
             final CardUseCase cardUseCaseValue,
             final StatsUseCase stats,
-            final PracticeSettingsService practiceSettings) {
+            @Lazy final PracticeSettingsService practiceSettings) {
 
         if (useCase == null) {
             throw new IllegalArgumentException("DeckUseCase cannot be null");
