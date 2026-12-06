@@ -35,7 +35,7 @@ cp "$ROOT/infrastructure/ansible/secrets.yml.example" "$ANS/secrets.yml"
 printf '[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n' >"$ANS/inventory/flow-hosts.ini"
 cat >"$ANS/playbooks/monitoring-flow.yml" <<'YML'
 ---
-- name: The monitoring role, as deploy.yml runs it
+- name: The monitoring role, as setup.yml runs it
   hosts: vps
   become: false
   gather_facts: false
@@ -157,15 +157,19 @@ expect_text "the summary says nothing was checked" "Traefik: not checked"
 echo "--- diagnostics 1: the application runs and listens"
 fresh
 printf 'FAKE-APP-LOG-1\nFAKE-APP-LOG-2\n' >"$FAKE_DIR/logs.memocards-app-prod"
-printf 'SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\n' >"$FAKE_DIR/env.memocards-app-prod"
+printf 'SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\nDB_PASSWORD=probe-secret-123\nAPP_API_KEY=probe-key-456\nMANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n' >"$FAKE_DIR/env.memocards-app-prod"
 printf 'LISTEN 0 4096 *:%s users:(("java",pid=1,fd=9))\n' "$PORT" >"$FAKE_DIR/listen"
 play diagnostics.yml
 expect_rc "the play succeeds" 0
 expect_log "the logs are asked with docker's own arguments" "logs --tail 100 memocards-app-prod" calls.log
 expect_text "the first log line is shown" "FAKE-APP-LOG-1"
 expect_text "the second log line is shown" "FAKE-APP-LOG-2"
-expect_text "the environment is filtered and sorted" "APP_MODE=prod DB_HOST=db.test SERVER_PORT=8080"
+expect_text "the environment is filtered and sorted, secrets are masked" "APP_API_KEY=******** APP_MODE=prod DB_HOST=db.test DB_PASSWORD=******** MANAGEMENT_TOKEN=******** SERVER_PORT=8080"
+expect_no_text "the database password is not shown" "probe-secret-123"
+expect_no_text "an API key is not shown" "probe-key-456"
+expect_no_text "a token is not shown" "probe-token-789"
 expect_no_text "other variables are not shown" "HOME=/root"
+expect_no_text "a variable whose value holds a prefix is not shown" "JAVA_OPTS"
 expect_text "the listening port is shown" "LISTEN 0 4096 *:$PORT"
 expect_text "the summary says the port is listening" "Port Listening: Yes"
 expect_log "sh -c gets its script as one argument" "exec memocards-app-prod sh -c nc -zv postgres 5432 2>&1 || echo 'Database connection failed' [argc=5]" calls.log

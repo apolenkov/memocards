@@ -242,7 +242,9 @@
       ansible.builtin.shell:
         cmd: >-
           set -o pipefail;
-          docker exec memocards-app-prod env | grep -E "(DB_|APP_|SERVER_|MANAGEMENT_)" | sort || echo "Could not retrieve environment"
+          docker exec memocards-app-prod env | grep -E "^(DB_|APP_|SERVER_|MANAGEMENT_)"
+          | sed -E "s/^([^=]*(PASSWORD|SECRET|TOKEN|KEY)[^=]*)=.*/\1=********/" | sort
+          || echo "Could not retrieve environment"
         executable: /bin/bash
       register: app_env
       changed_when: false
