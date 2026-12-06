@@ -49,4 +49,18 @@ class FailedAttemptTrackerTest {
         assertThat(tracker.isOlderThan(START.plus(WINDOW))).isTrue();
         assertThat(tracker.isOlderThan(START.minusSeconds(1))).isFalse();
     }
+
+    @Test
+    @DisplayName("Is at the limit only when the count reached it and the window is still open")
+    void shouldBeAtLimitOnlyInsideOpenWindow() {
+        final FailedAttemptTracker tracker = new FailedAttemptTracker(START, WINDOW);
+        tracker.recordFailure(START);
+        tracker.recordFailure(START.plusSeconds(1));
+        tracker.recordFailure(START.plusSeconds(2));
+
+        assertThat(tracker.isAtLimit(START.plusSeconds(3), 3)).isTrue();
+        assertThat(tracker.isAtLimit(START.plusSeconds(3), 4)).isFalse();
+        assertThat(tracker.isAtLimit(START.plus(WINDOW), 3)).isTrue();
+        assertThat(tracker.isAtLimit(START.plus(WINDOW).plusSeconds(1), 3)).isFalse();
+    }
 }
