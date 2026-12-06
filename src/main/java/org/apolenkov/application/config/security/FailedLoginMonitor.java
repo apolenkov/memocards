@@ -21,7 +21,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Counts failed sign-ins per client address and raises the brute-force alert.
+ * Counts failed sign-ins per client address, raises the brute-force alert and tells when an address is blocked.
  *
  * <p>It listens to Spring Security's authentication failure events, so it sees both ways to sign in:
  * the login page, which calls {@code AuthService}, and a direct {@code POST /login} handled by form login.
@@ -61,6 +61,12 @@ public class FailedLoginMonitor {
         final String userAgent =
                 request.map(current -> current.getHeader("User-Agent")).orElse(UNKNOWN_VALUE);
 
+        // A refused sign-in is not a new failure: it must not extend the count of a blocked address
+        if (event.getException() instanceof TooManyLoginAttemptsException) {
+            AUDIT_LOGGER.warn("Sign-in refused, address is blocked: username={}, ip={}", username, ipAddress);
+            return;
+        }
+
         final Instant now = Instant.now();
         // Get-or-create and record under the map's lock for this key, so the cleanup
         // cannot remove the tracker between the two steps and lose this failure
@@ -87,6 +93,30 @@ public class FailedLoginMonitor {
         if (attemptCount == maxFailedAttempts) {
             alertSuspiciousActivity(username, ipAddress, attemptCount, userAgent);
         }
+    }
+
+    /**
+     * Tells whether the client of the current request has used up its failed sign-ins in the current window.
+     *
+     * @return true if the sign-in must be refused
+     */
+    public boolean isCurrentClientBlocked() {
+        return currentRequest()
+                .map(HttpServletRequest::getRemoteAddr)
+                .map(this::isBlocked)
+                .orElse(false);
+    }
+
+    /**
+     * Tells whether an address has used up its failed sign-ins in the current window.
+     * The address is blocked until the window that began with its first failure ends.
+     *
+     * @param address client address
+     * @return true if the address reached the limit and its window has not ended
+     */
+    public boolean isBlocked(final String address) {
+        final FailedAttemptTracker tracker = failedLoginAttempts.get(address);
+        return tracker != null && tracker.isAtLimit(Instant.now(), maxFailedAttempts);
     }
 
     /**
@@ -127,7 +157,6 @@ public class FailedLoginMonitor {
 
         // Future enhancements for consideration:
         // - Email/Slack notifications to security team
-        // - Temporary IP blocking (requires rate limiter integration)
         // - SIEM alert triggering
     }
 
@@ -212,6 +241,19 @@ public class FailedLoginMonitor {
          */
         boolean isOlderThan(final Instant cutoff) {
             return state.get().lastAttempt().isBefore(cutoff);
+        }
+
+        /**
+         * Tells whether the limit is reached in a window that has not ended.
+         *
+         * @param now current time
+         * @param limit failures that block the address
+         * @return true if the count reached the limit and the window is still open
+         */
+        boolean isAtLimit(final Instant now, final int limit) {
+            final State current = state.get();
+            return current.count() >= limit
+                    && !now.isAfter(current.windowStart().plus(window));
         }
 
         /**
