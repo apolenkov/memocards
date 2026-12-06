@@ -331,7 +331,8 @@ sequenceDiagram
     Service->>Service: check the deck belongs to the user<br/>and every known card is in that deck
     Service->>DB: INSERT/UPDATE deck_daily_stats, INSERT known_cards
     Service->>Events: publish ProgressChangedEvent(deckId)
-    Events->>Cache: onProgressChanged(event)
+    Service->>DB: commit
+    Events->>Cache: onProgressChanged(event), after the commit
     Cache->>Cache: drop the entries of this deck
     UI->>UI: refresh the visible page (UI.access, server push)
 ```
@@ -341,7 +342,9 @@ sequenceDiagram
    or delayed. The listeners are `@TransactionalEventListener` methods with the phase `AFTER_COMMIT`, so a page
    that loads the count after the invalidation reads the committed number. Without a running transaction
    they run at once. A read that began before the commit and stores its result after the invalidation can
-   still cache the old number until the next event or the TTL.
+   still cache the old number until the next event or the TTL. The card save and delete paths are the
+   exception: `CardUseCaseService` calls `PaginationCountCache.invalidate` itself, inside its transaction and
+   before the commit.
 2. **Smart invalidation.** A progress change leaves the `ALL` filter count alone and drops only the
    `KNOWN_ONLY` and `UNKNOWN_ONLY` counts. Deleting a deck drops all of its counts.
 3. **Server push.** The deck page refreshes through `UI.access()`; a pending flag merges repeated refreshes into one.
@@ -349,8 +352,9 @@ sequenceDiagram
 
 **Known limits.** Both caches are scoped to a user session, and listeners run in the publishing thread
 after the transaction commits. An event reaches the caches of the session that caused it, not those of
-other open sessions of the same user. A transaction that rolls back drops nothing, because the cached
-data is still true. Events stay inside one JVM, so several instances would need a shared invalidation
+other open sessions of the same user. A rolled-back transaction that published an event drops nothing, because the cached
+data is still true; the card save and delete paths, which invalidate directly, drop the count of the deck even
+when the transaction rolls back, and the next page load counts again. Events stay inside one JVM, so several instances would need a shared invalidation
 channel; there is none.
 
 ---
