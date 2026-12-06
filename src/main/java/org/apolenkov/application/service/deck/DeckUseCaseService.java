@@ -11,7 +11,6 @@ import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.service.security.DeckAccessGuard;
-import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -150,7 +149,7 @@ public class DeckUseCaseService implements DeckUseCase {
         final var violations = validator.validate(deck);
         if (!violations.isEmpty()) {
             final String message = violations.stream()
-                    .map(v -> v.getPropertyPath() + CoreConstants.SEPARATOR_SPACE + v.getMessage())
+                    .map(v -> v.getPropertyPath() + " " + v.getMessage())
                     .collect(Collectors.joining(", "));
             LOGGER.warn("Deck validation failed: {}", message);
             throw new IllegalArgumentException("Validation failed: " + message);

@@ -3,8 +3,12 @@ package org.apolenkov.application.config.security;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +29,8 @@ import org.springframework.stereotype.Component;
  *   <li>User session duration tracking</li>
  * </ul>
  *
- * <p>Part of comprehensive security monitoring (OWASP compliance).
+ * <p>Session ids are never written to the logs: each line carries a short SHA-256
+ * fingerprint of the id instead, enough to match the creation and end of one session.
  */
 @Component
 public class SessionEventListener implements HttpSessionListener {
@@ -34,12 +39,12 @@ public class SessionEventListener implements HttpSessionListener {
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
     private static final String SESSION_CREATED_TIME_ATTR = "sessionCreatedTime";
+    private static final int SESSION_REF_BYTES = 6;
 
     /**
      * Handles the HTTP session creation event.
      * Stores the session creation time as an attribute for duration tracking purposes.
-     * Logs the session creation event with session ID and maximum inactive interval at DEBUG level.
-     * Logs the session creation event with session ID and maximum inactive interval at INFO level for audit purposes.
+     * Logs the session fingerprint and maximum inactive interval to the application and audit logs.
      *
      * @param se the HttpSessionEvent containing the created session
      */
@@ -50,15 +55,14 @@ public class SessionEventListener implements HttpSessionListener {
         // Store creation time for duration tracking
         session.setAttribute(SESSION_CREATED_TIME_ATTR, Instant.now());
 
+        final String sessionRef = sessionRef(session.getId());
         LOGGER.debug(
-                "HTTP session created: id={}, maxInactiveInterval={}s",
-                session.getId(),
+                "HTTP session created: session={}, maxInactiveInterval={}s",
+                sessionRef,
                 session.getMaxInactiveInterval());
 
         AUDIT_LOGGER.info(
-                "Session created: sessionId={}, maxInactiveInterval={}s",
-                session.getId(),
-                session.getMaxInactiveInterval());
+                "Session created: session={}, maxInactiveInterval={}s", sessionRef, session.getMaxInactiveInterval());
     }
 
     /**
@@ -67,7 +71,7 @@ public class SessionEventListener implements HttpSessionListener {
      *
      * <p>When a session is destroyed, this method:
      * <ul>
-     *   <li>Extracts the session ID and authenticated user (if available)</li>
+     *   <li>Takes the session fingerprint and authenticated user (if available)</li>
      *   <li>Calculates the total duration of the session</li>
      *   <li>Determines whether the session ended due to a timeout or explicit logout</li>
      *   <li>Logs the event to both audit and application logs with appropriate severity</li>
@@ -78,7 +82,7 @@ public class SessionEventListener implements HttpSessionListener {
     @Override
     public void sessionDestroyed(final HttpSessionEvent se) {
         final HttpSession session = se.getSession();
-        final String sessionId = session.getId();
+        final String sessionRef = sessionRef(session.getId());
 
         // Try to get authenticated user from session
         final String username = extractUsername(session);
@@ -91,18 +95,33 @@ public class SessionEventListener implements HttpSessionListener {
 
         if (wasTimeout) {
             AUDIT_LOGGER.warn(
-                    "Session timeout: sessionId={}, user={}, duration={}",
-                    sessionId,
+                    "Session timeout: session={}, user={}, duration={}",
+                    sessionRef,
                     username != null ? username : "anonymous",
                     duration);
-            LOGGER.info("Session timed out: id={}, user={}, duration={}", sessionId, username, duration);
+            LOGGER.info("Session timed out: session={}, user={}, duration={}", sessionRef, username, duration);
         } else {
             AUDIT_LOGGER.info(
-                    "Session destroyed (logout): sessionId={}, user={}, duration={}",
-                    sessionId,
+                    "Session destroyed (logout): session={}, user={}, duration={}",
+                    sessionRef,
                     username != null ? username : "anonymous",
                     duration);
-            LOGGER.debug("Session destroyed: id={}, user={}, duration={}", sessionId, username, duration);
+            LOGGER.debug("Session destroyed: session={}, user={}, duration={}", sessionRef, username, duration);
+        }
+    }
+
+    /**
+     * Returns a short SHA-256 fingerprint of a session id for log correlation.
+     *
+     * @param sessionId the servlet session id
+     * @return the first 12 hex characters of the SHA-256 hash of the id
+     */
+    static String sessionRef(final String sessionId) {
+        try {
+            final byte[] hash = MessageDigest.getInstance("SHA-256").digest(sessionId.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, SESSION_REF_BYTES);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 

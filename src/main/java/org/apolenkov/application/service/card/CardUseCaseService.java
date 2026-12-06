@@ -12,7 +12,6 @@ import org.apolenkov.application.model.Card;
 import org.apolenkov.application.service.security.DeckAccessGuard;
 import org.apolenkov.application.service.stats.PaginationCountCache;
 import org.apolenkov.application.service.stats.event.CacheInvalidationEvent;
-import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -120,7 +119,7 @@ public class CardUseCaseService implements CardUseCase {
         final var violations = validator.validate(card);
         if (!violations.isEmpty()) {
             final String message = violations.stream()
-                    .map(v -> v.getPropertyPath() + CoreConstants.SEPARATOR_SPACE + v.getMessage())
+                    .map(v -> v.getPropertyPath() + " " + v.getMessage())
                     .collect(Collectors.joining(", "));
             LOGGER.warn("Card validation failed: {}", message);
             throw new IllegalArgumentException("Validation failed: " + message);

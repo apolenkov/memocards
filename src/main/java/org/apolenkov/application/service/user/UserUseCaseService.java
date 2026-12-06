@@ -137,7 +137,7 @@ public class UserUseCaseService implements UserUseCase {
 
         final User saved = userRepository.save(user);
 
-        AUDIT_LOGGER.info("User updated: userId={}, email={}", saved.getId(), saved.getEmail());
+        AUDIT_LOGGER.info("User updated: userId={}", saved.getId());
         return saved;
     }
 }

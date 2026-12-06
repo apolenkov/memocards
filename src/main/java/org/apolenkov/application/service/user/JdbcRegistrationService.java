@@ -47,10 +47,10 @@ public class JdbcRegistrationService implements RegistrationService {
     @Override
     @Transactional
     public void register(final String email, final String name, final String rawPassword) {
-        LOGGER.debug("Processing registration request for email: {}", email);
+        LOGGER.debug("Processing registration request");
 
         userRepository.findByEmail(email).ifPresent(u -> {
-            AUDIT_LOGGER.warn("Registration attempt with existing email: {}", email);
+            AUDIT_LOGGER.warn("Registration attempt with an email that is already registered");
             throw new IllegalArgumentException("User already exists");
         });
 
@@ -62,6 +62,6 @@ public class JdbcRegistrationService implements RegistrationService {
 
         final User savedUser = userRepository.save(user);
 
-        AUDIT_LOGGER.info("New user registered: email={}, name={}, userId={}", email, name, savedUser.getId());
+        AUDIT_LOGGER.info("New user registered: userId={}", savedUser.getId());
     }
 }

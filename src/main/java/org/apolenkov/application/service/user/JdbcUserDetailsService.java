@@ -64,7 +64,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
                 if (user == null) {
                     AUDIT_LOGGER.warn("Authentication failed: username={}", username);
                 } else {
-                    AUDIT_LOGGER.error("User has no password hash: userId={}, email={}", user.getId(), username);
+                    AUDIT_LOGGER.error("User has no password hash: userId={}", user.getId());
                 }
                 // Generic error message to prevent user enumeration
                 throw new UsernameNotFoundException("Bad credentials");
