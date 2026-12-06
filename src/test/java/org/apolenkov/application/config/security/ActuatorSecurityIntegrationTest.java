@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.io.UnsupportedEncodingException;
 import org.apolenkov.application.BaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +65,20 @@ class ActuatorSecurityIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("Health details are hidden from a regular user")
+    void healthDetailsHiddenFromUser() {
+        assertThat(bodyOf("/actuator/health")).contains("\"status\"").doesNotContain("components");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("Health details are shown to an admin")
+    void healthDetailsShownToAdmin() {
+        assertThat(bodyOf("/actuator/health")).contains("components", "db");
+    }
+
+    @Test
     @DisplayName("Responses carry the content security policy")
     void responsesCarryContentSecurityPolicy() {
         final MockHttpServletResponse response = responseOf("/actuator/health");
@@ -72,6 +87,14 @@ class ActuatorSecurityIntegrationTest extends BaseIntegrationTest {
                 .isEqualTo(SecurityConfig.CONTENT_SECURITY_POLICY)
                 .contains("frame-ancestors 'none'", "object-src 'none'");
         assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+    }
+
+    private String bodyOf(final String path) {
+        try {
+            return responseOf(path).getContentAsString();
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException("Cannot read body: " + path, e);
+        }
     }
 
     private int statusOf(final String path) {
