@@ -31,6 +31,17 @@ app_version: "latest" # Tag used when app_image has none. Default latest, should
 # means latest. Do not rebuild it with set_fact on app_image: --extra-vars outrank set_fact, so such a rewrite is
 # ignored whenever app_image comes from the command line.
 app_image_ref: "{{ app_image if (app_image is regex('[:@][^/]*$')) else app_image ~ ':' ~ (app_version | default('latest', true)) }}"
+# How many local images of the application a deploy keeps: the newest ones by creation time.
+image_keep_count: 3
+# IDs of the local images that deploy.yml tries to remove after a deploy. docker_images_list holds one line per tag
+# as docker images prints it with TZ=UTC (created|id|tag). The lines are sorted by creation time, newest first, and
+# an image with several tags counts once. The newest image_keep_count stay, and so does the image that ran before
+# the deploy (current_image_id): the rescue block starts it again. scripts/check-image-trim.sh evaluates this.
+images_to_remove: >-
+  {{ (docker_images_list.stdout_lines
+      | sort(reverse=true) | map('split', '|') | map(attribute=1) | unique | list)[image_keep_count:]
+     | reject('equalto', (current_image_id.stdout | default('') | replace('sha256:', ''))[:12])
+     | list }}
 app_port: 8080
 app_deploy_path: "/opt/memocards"
 

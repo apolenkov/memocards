@@ -23,17 +23,9 @@ DIGEST="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 for tool in docker jq; do
   command -v "$tool" >/dev/null 2>&1 || { echo "check-image-tag: $tool is required" >&2; exit 2; }
 done
-if command -v ansible >/dev/null 2>&1; then
-  ANSIBLE=(ansible)
-elif command -v uvx >/dev/null 2>&1; then
-  ANSIBLE=(uvx --from "ansible-core>=2.15" ansible)
-elif command -v pipx >/dev/null 2>&1; then
-  ANSIBLE=(pipx run --spec "ansible-core>=2.15" ansible)
-else
-  echo "check-image-tag: ansible, uvx or pipx is required" >&2
-  exit 2
-fi
-echo "check-image-tag: ansible command: ${ANSIBLE[*]}"
+# shellcheck source=scripts/lib-ansible.sh
+. "$ROOT/scripts/lib-ansible.sh"
+find_ansible check-image-tag
 
 WORK="$(mktemp -d)"
 trap '[ -n "$WORK" ] && rm -rf -- "$WORK"' EXIT
@@ -85,6 +77,13 @@ check_deploy "app_image with a tag"                   "{\"app_image\":\"$REPO:0.
 check_deploy "tag in app_image wins over app_version" "{\"app_image\":\"$REPO:0.2\",\"app_version\":\"0.1\"}"         "$REPO:0.2"
 check_deploy "app_image with a digest"                "{\"app_image\":\"$REPO@$DIGEST\"}"                             "$REPO@$DIGEST"
 check_deploy "registry with a port, app_version=0.3"  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}'  "localhost:5000/memocards:0.3"
+
+# The rescue block of deploy.yml starts the previous image with APP_IMAGE set to its ID in the process environment, after
+# it put the old .env back. docker compose lets the process environment outrank the .env file, so the old image starts
+# even when the .env names only a repository or still names the failed release.
+render_env '{"app_version":"0.9"}'
+report "rescue: .env names the failed release"       "$REPO:0.9" "$(prod_image)"
+report "rescue: APP_IMAGE=<image id> outranks .env"  "$DIGEST"   "$(APP_IMAGE=$DIGEST prod_image)"
 
 # The image line of docker-compose.yml alone, without the playbooks (local runs read env.sample copied to .env).
 dev_image() { # $1 env file

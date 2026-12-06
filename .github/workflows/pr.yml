@@ -86,3 +86,8 @@ jobs:
       # A pinned version or a rollback tag that is lost on the way fails the job.
       - name: Check that the image tag reaches docker compose
         run: scripts/check-image-tag.sh
+
+      # Evaluates the choice of the local images that deploy.yml removes, for sample outputs of docker images.
+      # The newest images by creation time and the image that ran before the deploy must stay.
+      - name: Check which local images deploy removes
+        run: scripts/check-image-trim.sh
