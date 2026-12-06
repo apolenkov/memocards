@@ -58,11 +58,11 @@ cp env.sample .env
 # At minimum, set:
 # DB_PASSWORD=your_password
 
-# 3. Start PostgreSQL
-docker-compose up -d postgres
+# 3. Start PostgreSQL (Docker, 127.0.0.1:5432)
+make start
 
-# 4. Run application
-./gradlew bootRun
+# 4. Run the application with the dev profile
+make dev
 ```
 
 ### Verify Setup
@@ -142,7 +142,7 @@ This project follows strict coding standards enforced by:
 ### Project-Specific Rules
 
 1. **Clean Architecture**: Respect layer boundaries
-    - `domain/`: Pure business logic, no external dependencies
+    - `domain/`: ports, use case interfaces and domain events; it depends on Spring only for `Pageable` and `ApplicationEvent` (see ADR-0003)
     - `service/`: Use cases implementation
     - `infrastructure/`: Technical implementations (JDBC, etc.)
     - `views/`: UI layer (Vaadin components)

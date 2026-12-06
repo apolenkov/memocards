@@ -17,7 +17,7 @@ a news admin page, and a UI in three languages (en, ru, es).
 - Java 21, Spring Boot 4.2, Spring Security, `JdbcTemplate` with explicit SQL
 - Vaadin 25.3 (server-side UI)
 - PostgreSQL 16, Flyway migrations
-- Caffeine cache, invalidated through Spring application events
+- Caffeine for the user cache; small session-scoped caches for decks, known cards and counts, invalidated through Spring application events
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
 - On the server nginx terminates TLS in front of Traefik v3.8. Traefik v3.0 does not work with Docker Engine 29
@@ -129,6 +129,8 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
   are `admin` and `user`; the production template takes them from Ansible Vault.
 - Resetting a password does not end the user's other sessions.
+- The practice defaults (cards per session, order, direction) are kept in the browser session and return to
+  the defaults after sign-out.
 - One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
   sessions, which are not configured.
 
@@ -138,6 +140,11 @@ Graduation project of the OTUS course "Java Developer. Professional", 2025. The
 [graduation release v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) used Spring Boot 3.5.5 and
 Vaadin 24.9.2; `master` has since moved to the stack above. There are 34 release tags, from `v0.1.0` to
 `v0.9.1`. The build version comes from `git describe`.
+
+The graduation release has two security flaws. A review found them in December 2026; they are fixed in
+[#15](https://github.com/apolenkov/memocards/pull/15). The password reset page showed the reset token to
+whoever entered an email address, so any account could be taken over. A deck could be opened by its id
+without a check that it belongs to the user. Do not deploy `v0.9.1`.
 
 ## License
 

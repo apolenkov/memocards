@@ -17,6 +17,9 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Session cookie: `HttpOnly`, `SameSite=Lax`. `Secure` is set by `SESSION_COOKIE_SECURE=true`,
   which the production env template sets because production runs behind HTTPS.
 - Logout invalidates the session and deletes the session cookie.
+- Signing in changes the HTTP session id (`changeSessionId`), so an id known before sign-in is useless after it
+  (session fixation). The Vaadin UI state stays in the session. `AuthServiceSessionIntegrationTest` checks it.
+- The login page shows one message for every failure; the reason goes to the audit log.
 - Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
   default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
@@ -30,13 +33,21 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   that takes a deck or card id, including statistics and cache reads. A foreign deck looks missing to reads;
   writes fail with `AccessDeniedException` and an audit log entry. The UI cannot bypass it: the check sits
   under the views, not in them.
-- `DeckOwnershipIntegrationTest` proves these rules on PostgreSQL.
+- A practice session can mark only cards of its own deck as known: `StatsService.recordSession` checks every card id
+  in the session against the deck (`sessionCannotMarkForeignCardKnown`).
+- News: `NewsService` itself requires `ROLE_ADMIN` to create, change or delete (`AdminAccessGuard`), so the
+  check does not depend on the view.
+- `DeckOwnershipIntegrationTest` proves the deck rules on PostgreSQL.
 
 ## Password reset
 
 - The reset token is sent only through the `PasswordResetNotifier` port. The requester never sees it.
 - The database stores a SHA-256 hash of the token, so a leaked row is not a working link.
-- Tokens expire after 24 hours and work once. A second request within 5 minutes is ignored.
+- Tokens expire after 24 hours and work once. The service consumes the token with one `UPDATE ... WHERE used = false
+  AND expires_at > now` before it changes the password, so of two requests with the same token only one succeeds
+  (`PasswordResetIntegrationTest` runs them in parallel). A second request within 5 minutes is ignored.
+- The new password is hashed as typed, the same as at registration and sign-in.
+- The reset page never puts the token into an error: the error handler logs a fixed label instead.
 - The page shows the same message for any email.
 - Delivery: in the `dev` profile and in `make demo` the link is written to the log. Other profiles have no
   email channel yet (see gaps).
@@ -49,7 +60,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
   `form-action` limited to the app. Vaadin Flow needs `'unsafe-inline'` and `'unsafe-eval'` for scripts,
   so the policy does not stop inline script injection on its own; Vaadin escapes text in components.
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and HSTS for one year when the request is HTTPS.
-- In production a request goes nginx (TLS) → Traefik → app. Traefik keeps the `X-Forwarded-*` headers that
+- In production a request goes through nginx (TLS), then Traefik, then the app. Traefik keeps the `X-Forwarded-*` headers that
   nginx sets (`forwardedHeaders.trustedIPs`), so the app sees the client address and https. nginx sends HSTS
   (two years, preload), `X-Frame-Options`, `nosniff` and `Referrer-Policy`, and hides the copies set by the app
   and by Traefik's `secure-headers` middleware, so each header goes out once. The CSP and
@@ -71,6 +82,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 ## Logging
 
 - The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests and deck changes.
+  It goes to `audit.log` only. Promtail reads container output, so audit lines are not in Loki or Grafana.
 - Sign-in, failed sign-in, logout and session events in the audit log keep the login name, and so does the
   brute-force alert: it is needed to investigate password guessing.
 - Other lines the application writes, at every level, carry numeric ids instead of emails, deck titles, card text
@@ -93,6 +105,8 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Dependencies
 
+- The graduation release `v0.9.1` has two known flaws that are fixed on `master`: the reset token was shown to the
+  requester, and a deck could be read or changed by id without an ownership check.
 - Dependabot opens monthly update pull requests for Gradle, npm, GitHub Actions and Docker Compose images.
 - OWASP Dependency-Check and the Trivy image scan run from the Security Audit workflow on demand.
 
