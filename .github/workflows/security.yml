@@ -10,6 +10,7 @@ on:
       - "settings.gradle.kts"
       - "gradle.properties"
       - "gradle/**"
+      - ".github/gradle/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/security.yml"
@@ -43,35 +44,33 @@ jobs:
       - name: Setup Gradle environment
         uses: ./.github/actions/setup-gradle
 
-      # The jar holds the libraries the application ships, in the versions Gradle resolved.
-      - name: Build the application jar
-        run: ./gradlew bootJar -Pvaadin.productionMode=true
+      # Gradle writes the exact Maven coordinates of the libraries the application ships (the production runtime
+      # classpath, the same libraries as in the application jar). The jar itself cannot be scanned: it holds no
+      # Maven metadata, so the scanner guesses names such as spring-core:spring-core and finds nothing for them.
+      - name: Lock the libraries the application ships
+        run: >
+          ./gradlew --init-script .github/gradle/lock-production-classpath.init.gradle.kts
+          dependencies --configuration productionRuntimeClasspath --write-locks
+          -Pvaadin.productionMode=true
 
-      # The scanner action turns "nothing to scan" into a pass, so a missing or empty jar has to stop the job here.
-      - name: Check that the jar holds the libraries
+      # The scanner action turns "nothing to scan" into a pass, so an empty lock file has to stop the job here.
+      - name: Check that the lock file holds the libraries
         run: |
-          jar=$(find build/libs -name '*.jar' ! -name '*-plain.jar' | head -n 1)
-          if [ -z "$jar" ]; then
-            echo "::error::No application jar in build/libs"
-            exit 1
-          fi
-          libs=$(unzip -Z1 "$jar" | grep -c '^BOOT-INF/lib/.*[.]jar$' || true)
-          echo "$jar holds $libs libraries"
-          if [ "$libs" -lt 50 ]; then
-            echo "::error::The jar holds only $libs libraries, so the scan would miss the dependencies"
+          libs=$(grep -c '=productionRuntimeClasspath' gradle.lockfile || true)
+          echo "gradle.lockfile holds $libs libraries"
+          if [ "$libs" -lt 50 ] || ! grep -q '^org[.]springframework[.]boot:spring-boot:' gradle.lockfile; then
+            echo "::error::The lock file is empty or lacks the Spring Boot libraries, so the scan would miss the dependencies"
             exit 1
           fi
 
-      # OSV-Scanner needs no key. It reads the libraries inside the jar and the npm lock file, and fails the
-      # run when one of them has a known vulnerability. Without --no-ignore it skips build/, which .gitignore lists.
+      # OSV-Scanner needs no key. It fails the run when a library of the lock file or an npm package has a known
+      # vulnerability.
       - name: Scan the dependencies with OSV-Scanner
         uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
-            --x-plugins=java/archive
-            --no-ignore
+            --lockfile=gradle.lockfile
             --lockfile=package-lock.json
-            build/libs
 
   trivy-scan:
     name: Trivy Container Scan
