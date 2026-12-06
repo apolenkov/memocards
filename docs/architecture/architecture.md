@@ -113,7 +113,7 @@ graph TB
 
 **Technologies:**
 - **Edge Proxy**: Nginx (SSL termination, security headers)
-- **Internal Router**: Traefik v3.0 (dynamic service discovery)
+- **Internal Router**: Traefik v3.8 (dynamic service discovery)
 - **UI**: Vaadin 25.3 with server push
 - **Business Logic**: Spring Boot services with @Transactional
 - **Data Access**: JdbcTemplate with explicit SQL ([ADR-0003](./adr/ADR-0003-vaadin-25-and-jdbctemplate.md))
@@ -367,7 +367,7 @@ graph TB
     end
     
     subgraph "Docker Network: memocards-network"
-        Traefik[Traefik v3.0<br/>Internal Router<br/>Port 8080<br/>Docker Labels Auto-Discovery]
+        Traefik[Traefik v3.8<br/>Internal Router<br/>Port 8080<br/>Docker Labels Auto-Discovery]
         
         subgraph "Application Services"
             App[Memocards App<br/>:8080<br/>Traefik Labels]
@@ -405,7 +405,7 @@ graph TB
 
 **Deployment Stack (Hybrid Architecture):**
 - **Edge Proxy**: Nginx (SSL termination, security headers, closes /actuator except health)
-- **Internal Router**: Traefik v3.0 (dynamic routing via Docker labels)
+- **Internal Router**: Traefik v3.8 (dynamic routing via Docker labels)
 - **Application**: Docker container (Jib multi-arch image)
 - **Database**: PostgreSQL 16 with SCRAM-SHA-256
 - **Monitoring**: Prometheus + Grafana + Loki + Promtail

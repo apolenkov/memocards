@@ -26,6 +26,8 @@
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Docker-образ собирается через Jib; Prometheus, Loki и Grafana для мониторинга;
   деплой через Ansible
+- На сервере nginx принимает TLS и передает запросы в Traefik v3.8. Traefik v3.0 не работает с Docker Engine 29:
+  его клиент Docker слишком старый, поэтому в compose закреплен v3.8.0
 
 ## Архитектура
 

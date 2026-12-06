@@ -26,6 +26,8 @@ Vaadin 24.9.2. The `master` branch runs on the stack below.
 - Caffeine cache, invalidated through Spring application events
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
+- On the server nginx terminates TLS in front of Traefik v3.8. Traefik v3.0 does not work with Docker Engine 29
+  (its Docker client is too old), so the compose file pins v3.8.0
 
 ## Architecture
 

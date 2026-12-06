@@ -19,7 +19,7 @@ api:
   dashboard: true
   insecure: false  # Secure mode - use Docker labels for routing with basic auth
   debug: false  # Enable debug mode via environment variable TRAEFIK_DEBUG=true if needed
-  # Note: basePath is NOT supported in Traefik v3.0
+  # The API and dashboard stay on the default base path
   # Dashboard JavaScript client must request API with full path (/traefik/api/*)
   # Routing is handled via Docker labels with PathPrefix rules
 
