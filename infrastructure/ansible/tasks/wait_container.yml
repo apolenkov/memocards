@@ -17,7 +17,7 @@
 #
 # The command runs without a shell. Shell syntax in a command task (`$(...)`, `||`, `2>/dev/null`) is passed to docker
 # as arguments: the old waits got rc 2 or rc 1 and an empty or accidental output, and failed_when: false hid it.
-- name: "Wait for {{ wait_container }} until it is {{ wait_ok_states | default(['healthy']) | join(' or ') }}"
+- name: "Wait until the container is in the expected state: {{ wait_container }}"
   ansible.builtin.command:
     argv:
       - docker
@@ -40,7 +40,7 @@
         'ok': (wait_container_result.rc == 0 and wait_container_result.stdout in (wait_ok_states | default(['healthy'])))
       }}) }}
 
-- name: "Fail when {{ wait_container }} is not in the expected state"
+- name: "Fail when the container is not in the expected state: {{ wait_container }}"
   ansible.builtin.fail:
     msg: >-
       {{ wait_container }} is {{ wait_results[wait_container].state }} after {{ wait_retries | default(30) }} retries
