@@ -10,13 +10,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Checks which actuator endpoints are open without login and which need the ADMIN role.
+ * Checks which actuator endpoints are open without login, which need the ADMIN role,
+ * and that responses carry the security headers.
  */
 @DisplayName("Actuator access integration tests")
 class ActuatorSecurityIntegrationTest extends BaseIntegrationTest {
@@ -61,9 +63,24 @@ class ActuatorSecurityIntegrationTest extends BaseIntegrationTest {
         assertThat(statusOf(METRICS)).isEqualTo(HttpStatus.OK.value());
     }
 
+    @Test
+    @DisplayName("Responses carry the content security policy")
+    void responsesCarryContentSecurityPolicy() {
+        final MockHttpServletResponse response = responseOf("/actuator/health");
+
+        assertThat(response.getHeader("Content-Security-Policy"))
+                .isEqualTo(SecurityConfig.CONTENT_SECURITY_POLICY)
+                .contains("frame-ancestors 'none'", "object-src 'none'");
+        assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+    }
+
     private int statusOf(final String path) {
+        return responseOf(path).getStatus();
+    }
+
+    private MockHttpServletResponse responseOf(final String path) {
         try {
-            return mvc.perform(get(path)).andReturn().getResponse().getStatus();
+            return mvc.perform(get(path)).andReturn().getResponse();
         } catch (Exception e) {
             throw new IllegalStateException("Request failed: " + path, e);
         }

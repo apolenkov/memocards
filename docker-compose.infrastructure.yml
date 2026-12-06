@@ -386,7 +386,8 @@ services:
       - "traefik.http.routers.cadvisor.rule=Host(`${DOMAIN:-example.com}`) && PathPrefix(`/cadvisor`)"
       - "traefik.http.routers.cadvisor.entrypoints=web"
       - "traefik.http.routers.cadvisor.priority=10"
-      - "traefik.http.routers.cadvisor.middlewares=cadvisor-stripprefix"
+      - "traefik.http.routers.cadvisor.middlewares=cadvisor-stripprefix,cadvisor-basicauth"
+      - "traefik.http.middlewares.cadvisor-basicauth.basicauth.usersfile=/etc/traefik/.htpasswd"
       - "traefik.http.middlewares.cadvisor-stripprefix.stripprefix.prefixes=/cadvisor"
       - "traefik.http.services.cadvisor.loadbalancer.server.port=8080"
 

@@ -5,6 +5,7 @@ import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.logging.MdcFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
@@ -13,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.HeaderWriterFilter;
 
 /**
  * Spring Security configuration for the application.
@@ -21,6 +23,22 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class SecurityConfig {
+
+    /**
+     * Content Security Policy for the Vaadin UI. Vaadin Flow needs 'unsafe-inline' and 'unsafe-eval'
+     * for its bootstrap script and for the JavaScript the server sends to the client engine
+     * (see the Vaadin security docs), so the policy mainly blocks foreign origins, plugins and framing.
+     */
+    static final String CONTENT_SECURITY_POLICY = "default-src 'self'; "
+            + "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            + "style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data:; "
+            + "font-src 'self' data:; "
+            + "connect-src 'self'; "
+            + "object-src 'none'; "
+            + "base-uri 'self'; "
+            + "form-action 'self'; "
+            + "frame-ancestors 'none'";
 
     private final MdcFilter mdcFilter;
 
@@ -77,12 +95,31 @@ public class SecurityConfig {
         http.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
                 .contentTypeOptions(contentTypeOptions -> {}) // MIME sniffing protection
                 .httpStrictTransportSecurity(
-                        hstsConfig -> hstsConfig.maxAgeInSeconds(31536000))); // Enforce HTTPS for 1 year
+                        hstsConfig -> hstsConfig.maxAgeInSeconds(31536000)) // Enforce HTTPS for 1 year
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                // Vaadin forwards page requests to its own servlet; headers written lazily on
+                // commit were lost on that path, so write them before the request is handled.
+                .withObjectPostProcessor(writeHeadersEagerly()));
 
         // Add filters for request processing
         http.addFilterBefore(mdcFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * Makes the header filter write security headers before the request is handled.
+     *
+     * @return post-processor for {@link HeaderWriterFilter}
+     */
+    private static ObjectPostProcessor<HeaderWriterFilter> writeHeadersEagerly() {
+        return new ObjectPostProcessor<>() {
+            @Override
+            public <O extends HeaderWriterFilter> O postProcess(final O filter) {
+                filter.setShouldWriteHeadersEagerly(true);
+                return filter;
+            }
+        };
     }
 
     /**
