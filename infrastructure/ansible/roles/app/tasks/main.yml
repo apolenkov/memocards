@@ -101,7 +101,7 @@
 
 - name: Pull application image from GHCR
   community.docker.docker_image_pull:
-    name: "{{ app_image }}"
+    name: "{{ app_image_ref }}"
   register: app_image_pull_result
   tags: [app, deploy]
 
@@ -220,7 +220,7 @@
       ✅ Application role completed:
 
       📦 Deployment:
-      - Application image: {{ app_image }}
+      - Application image: {{ app_image_ref }}
       - Health check: {%
         if app_health_check is defined and app_health_check.rc | default(1) == 0
         %}PASSED ✅{% elif app_health_check is defined %}FAILED ❌{% else %}SKIPPED ⏭️{% endif %}

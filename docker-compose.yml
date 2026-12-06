@@ -37,6 +37,10 @@ services:
       - internal
 
   app:
+    # APP_IMAGE is a full reference (repository:tag or repository@digest) and wins when it is set.
+    # APP_VERSION is the tag of the default repository and is read only when APP_IMAGE is unset.
+    # Do not split the reference into a repository in APP_IMAGE and a tag in APP_VERSION: the tag would be dropped.
+    # scripts/check-image-tag.sh keeps the Ansible template and this line in agreement.
     image: ${APP_IMAGE:-ghcr.io/apolenkov/memocards:${APP_VERSION:-latest}}
     # Container name: use APP_CONTAINER_NAME for production, omit for development
     # Omitting allows Docker Compose to auto-generate names (project_app_1)
