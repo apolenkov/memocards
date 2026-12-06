@@ -52,7 +52,8 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - In production a request goes nginx (TLS) → Traefik → app. Traefik keeps the `X-Forwarded-*` headers that
   nginx sets (`forwardedHeaders.trustedIPs`), so the app sees the client address and https. nginx sends HSTS
   (two years, preload), `X-Frame-Options`, `nosniff` and `Referrer-Policy`, and hides the copies set by the app
-  and by Traefik's `secure-headers` middleware, so each header goes out once. The CSP comes from the app.
+  and by Traefik's `secure-headers` middleware, so each header goes out once. The CSP and
+  `X-XSS-Protection: 0` come from the app.
 
 ## Actuator
 
@@ -74,11 +75,13 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
   brute-force alert: it is needed to investigate password guessing.
 - Other log lines, at every level, carry numeric ids instead of emails, deck titles, card text or search text.
   The one exception is the reset link line in `dev` and `make demo`, which names the account it is for.
+- `requestId` links the lines of one request. A client-supplied `X-Request-ID` is used only when it is a short
+  token of letters, digits and dashes; otherwise the app generates one.
 - The MDC field `userRef` is a 12-character SHA-256 fingerprint of the login, and session ids are logged the
   same way. It is a pseudonym, not anonymisation: whoever has the list of logins can compute it. It keeps
   emails out of log storage and lets you follow one user's requests.
-- Five failed sign-ins from one client address within 15 minutes (the window starts at the first failure)
-  raise a `SECURITY ALERT` line. The address comes from the servlet container, which reads `X-Forwarded-For`
+- Five failed sign-ins from one client address within 15 minutes (a fixed window that starts at the first
+  failure) raise one `SECURITY ALERT` line per window. The address comes from the servlet container, which reads `X-Forwarded-For`
   only from trusted internal proxies; Traefik passes on the address that nginx saw.
 
 ## Secrets
