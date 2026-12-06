@@ -2,317 +2,339 @@ package org.apolenkov.application.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Deck Domain Model Tests")
 class DeckTest {
 
-    private Deck testDeck;
-    private Card testCard;
+    private static final LocalDateTime PAST = LocalDateTime.of(2000, 1, 1, 12, 0);
 
-    @BeforeEach
-    void setUp() {
-        testDeck = new Deck(1L, 1L, "Test Deck", "Test Description");
-        testCard = new Card(1L, 1L, "Front", "Back", "Example");
+    private static Stream<Arguments> modifyingOperations() {
+        return Stream.of(
+                arguments(named("setTitle", (Consumer<Deck>) d -> d.setTitle("New title"))),
+                arguments(named("setDescription", (Consumer<Deck>) d -> d.setDescription("New description"))),
+                arguments(named("addCard", (Consumer<Deck>) d -> d.addCard(new Card(5L, 1L, "Q", "A")))),
+                arguments(named("removeCard", (Consumer<Deck>)
+                        d -> d.removeCard(d.getCards().getFirst()))));
+    }
+
+    private static Stream<Arguments> sizeLimits() {
+        return Stream.of(
+                arguments("title", 120, (BiConsumer<Deck, String>) Deck::setTitle),
+                arguments("description", 500, (BiConsumer<Deck, String>) Deck::setDescription));
+    }
+
+    private static Deck deckWithOneCard() {
+        final Deck deck = new Deck(1L, 2L, "Title", "Description");
+        deck.addCard(new Card(10L, 1L, "Front", "Back"));
+        return deck;
     }
 
     @Test
-    @DisplayName("Should create deck with valid parameters")
-    void shouldCreateDeckWithValidParameters() {
-        final Deck deck = Deck.create(1L, "Valid Title", "Valid Description");
+    @DisplayName("Should start empty with creation and modification time set to now")
+    void shouldStartEmptyWithTimestampsSetToNow() {
+        final LocalDateTime before = LocalDateTime.now();
+        final Deck deck = new Deck();
+        final LocalDateTime after = LocalDateTime.now();
 
-        assertThat(deck).isNotNull();
-        assertThat(deck.getUserId()).isEqualTo(1L);
-        assertThat(deck.getTitle()).isEqualTo("Valid Title");
-        assertThat(deck.getDescription()).isEqualTo("Valid Description");
-        assertThat(deck.getCreatedAt()).isNotNull();
-        assertThat(deck.getUpdatedAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("Should throw exception for invalid userId")
-    void shouldThrowExceptionForInvalidUserId() {
-        assertThatThrownBy(() -> Deck.create(0L, "Valid Title", "Valid Description"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("userId must be positive");
-
-        assertThatThrownBy(() -> Deck.create(-1L, "Valid Title", "Valid Description"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("userId must be positive");
-    }
-
-    @Test
-    @DisplayName("Should throw exception for null title")
-    void shouldThrowExceptionForNullTitle() {
-        assertThatThrownBy(() -> Deck.create(1L, null, "Valid Description"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("title is required");
-    }
-
-    @Test
-    @DisplayName("Should throw exception for empty title")
-    void shouldThrowExceptionForEmptyTitle() {
-        assertThatThrownBy(() -> Deck.create(1L, "", "Valid Description"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("title is required");
-
-        assertThatThrownBy(() -> Deck.create(1L, "   ", "Valid Description"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("title is required");
-    }
-
-    @Test
-    @DisplayName("Should handle null description")
-    void shouldHandleNullDescription() {
-        final Deck deck = Deck.create(1L, "Valid Title", null);
-
+        assertThat(deck.getId()).isNull();
+        assertThat(deck.getUserId()).isZero();
+        assertThat(deck.getTitle()).isNull();
         assertThat(deck.getDescription()).isNull();
+        assertThat(deck.getCards()).isEmpty();
+        assertThat(deck.getCardCount()).isZero();
+        assertThat(deck.getCreatedAt()).isBetween(before, after);
+        assertThat(deck.getUpdatedAt()).isBetween(before, after);
     }
 
     @Test
-    @DisplayName("Should trim title and description")
-    void shouldTrimTitleAndDescription() {
-        final Deck deck = Deck.create(1L, "  Title  ", "  Description  ");
+    @DisplayName("Should create unsaved deck with trimmed title and description")
+    void shouldCreateDeckWithTrimmedFields() {
+        final Deck deck = Deck.create(4L, "  Title  ", "  Description  ");
 
+        assertThat(deck.getId()).isNull();
+        assertThat(deck.getUserId()).isEqualTo(4L);
         assertThat(deck.getTitle()).isEqualTo("Title");
         assertThat(deck.getDescription()).isEqualTo("Description");
-    }
-
-    @Test
-    @DisplayName("Should add card to deck")
-    void shouldAddCardToDeck() {
-        testDeck.addCard(testCard);
-
-        assertThat(testDeck.getCards()).hasSize(1);
-        assertThat(testDeck.getCardCount()).isEqualTo(1);
-        assertThat(testDeck.getCards().getFirst()).isEqualTo(testCard);
-    }
-
-    @Test
-    @DisplayName("Should throw exception when adding null card")
-    void shouldThrowExceptionWhenAddingNullCard() {
-        assertThatThrownBy(() -> testDeck.addCard(null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("card is null");
-    }
-
-    @Test
-    @DisplayName("Should remove card from deck")
-    void shouldRemoveCardFromDeck() {
-        testDeck.addCard(testCard);
-        assertThat(testDeck.getCardCount()).isEqualTo(1);
-
-        testDeck.removeCard(testCard);
-        assertThat(testDeck.getCardCount()).isZero();
-        assertThat(testDeck.getCards()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should handle removing non-existent card")
-    void shouldHandleRemovingNonExistentCard() {
-        final Card nonExistentCard = new Card(999L, 1L, "Question", "Answer");
-        testDeck.addCard(testCard);
-        final int initialCount = testDeck.getCardCount();
-
-        testDeck.removeCard(nonExistentCard);
-
-        assertThat(testDeck.getCardCount()).isEqualTo(initialCount);
-    }
-
-    @Test
-    @DisplayName("Should get card count")
-    void shouldGetCardCount() {
-        assertThat(testDeck.getCardCount()).isZero();
-
-        testDeck.addCard(testCard);
-        assertThat(testDeck.getCardCount()).isEqualTo(1);
-
-        testDeck.addCard(new Card(2L, 1L, "Q2", "A2"));
-        assertThat(testDeck.getCardCount()).isEqualTo(2);
-    }
-
-    @Test
-    @DisplayName("Should update title")
-    void shouldUpdateTitle() {
-        final String newTitle = "Updated Title";
-        final LocalDateTime originalUpdatedAt = testDeck.getUpdatedAt();
-
-        testDeck.setTitle(newTitle);
-
-        assertThat(testDeck.getTitle()).isEqualTo(newTitle);
-        assertThat(testDeck.getUpdatedAt()).isAfter(originalUpdatedAt);
-    }
-
-    @Test
-    @DisplayName("Should update description")
-    void shouldUpdateDescription() {
-        final String newDescription = "Updated Description";
-        final LocalDateTime originalUpdatedAt = testDeck.getUpdatedAt();
-
-        testDeck.setDescription(newDescription);
-
-        assertThat(testDeck.getDescription()).isEqualTo(newDescription);
-        assertThat(testDeck.getUpdatedAt()).isAfter(originalUpdatedAt);
-    }
-
-    @Test
-    @DisplayName("Should handle empty deck")
-    void shouldHandleEmptyDeck() {
-        assertThat(testDeck.getCardCount()).isZero();
-        assertThat(testDeck.getCards()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should maintain card order")
-    void shouldMaintainCardOrder() {
-        final Card card1 = new Card(1L, 1L, "Front 1", "Back 1");
-        final Card card2 = new Card(2L, 1L, "Front 2", "Back 2");
-
-        testDeck.addCard(card1);
-        testDeck.addCard(card2);
-
-        final List<Card> cards = testDeck.getCards();
-        assertThat(cards).hasSize(2);
-        assertThat(cards.getFirst()).isEqualTo(card1);
-        assertThat(cards.get(1)).isEqualTo(card2);
-    }
-
-    @Test
-    @DisplayName("Should handle deck with multiple cards")
-    void shouldHandleDeckWithMultipleCards() {
-        final Card card1 = new Card(1L, 1L, "Front 1", "Back 1");
-        final Card card2 = new Card(2L, 1L, "Front 2", "Back 2");
-        final Card card3 = new Card(3L, 1L, "Front 3", "Back 3");
-
-        testDeck.addCard(card1);
-        testDeck.addCard(card2);
-        testDeck.addCard(card3);
-
-        assertThat(testDeck.getCardCount()).isEqualTo(3);
-        assertThat(testDeck.getCards()).hasSize(3);
-    }
-
-    @Test
-    @DisplayName("Should handle deck with null cards list")
-    void shouldHandleDeckWithNullCardsList() {
-        final Deck deck = new Deck();
-        deck.setCards(null);
-
-        assertThat(deck.getCardCount()).isZero();
         assertThat(deck.getCards()).isEmpty();
     }
 
     @Test
-    @DisplayName("Should validate deck constraints")
-    void shouldValidateDeckConstraints() {
-        // Test title length constraint - @Size(max = 120) is JPA validation, not runtime
-        final String longTitle = "A".repeat(121);
-        // This should not throw exception as @Size is JPA validation, not runtime validation
-        testDeck.setTitle(longTitle);
-        assertThat(testDeck.getTitle()).isEqualTo(longTitle);
+    @DisplayName("Should keep description null when null and empty when blank")
+    void shouldKeepDescriptionNullOrEmpty() {
+        assertThat(Deck.create(1L, "Title", null).getDescription()).isNull();
+        assertThat(Deck.create(1L, "Title", "   ").getDescription()).isEmpty();
+        assertThat(new Deck(1L, 1L, "Title", null).getDescription()).isNull();
+        assertThat(new Deck(1L, 1L, "Title", "  Text ").getDescription()).isEqualTo("Text");
+    }
 
-        // Test description length constraint - @Size(max = 500) is JPA validation, not runtime
-        final String longDescription = "A".repeat(501);
-        // This should not throw exception as @Size is JPA validation, not runtime validation
-        testDeck.setDescription(longDescription);
-        assertThat(testDeck.getDescription()).isEqualTo(longDescription);
+    @ParameterizedTest(name = "userId {0}")
+    @ValueSource(longs = {0L, -1L, Long.MIN_VALUE})
+    @DisplayName("Should reject non-positive user id")
+    void shouldRejectNonPositiveUserId(final long userId) {
+        final Deck deck = new Deck(1L, 2L, "Title", null);
+
+        assertThatThrownBy(() -> Deck.create(userId, "Title", null))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("userId must be positive");
+        assertThatThrownBy(() -> new Deck(1L, userId, "Title", null))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("userId must be positive");
+        assertThatThrownBy(() -> deck.setUserId(userId))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("userId must be positive");
+        assertThat(deck.getUserId()).isEqualTo(2L);
+    }
+
+    @ParameterizedTest(name = "title [{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "   ", "\t", "\n \t"})
+    @DisplayName("Should reject missing title and keep the previous one")
+    void shouldRejectMissingTitle(final String title) {
+        final Deck deck = new Deck(1L, 2L, "Title", null);
+        deck.setUpdatedAt(PAST);
+
+        assertThatThrownBy(() -> Deck.create(1L, title, null))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("title is required");
+        assertThatThrownBy(() -> new Deck(1L, 1L, title, null))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("title is required");
+        assertThatThrownBy(() -> deck.setTitle(title))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("title is required");
+        assertThat(deck.getTitle()).isEqualTo("Title");
+        assertThat(deck.getUpdatedAt()).isEqualTo(PAST);
     }
 
     @Test
-    @DisplayName("Should handle deck with special characters")
-    void shouldHandleDeckWithSpecialCharacters() {
-        final String specialTitle = "Deck with special chars: @#$%^&*()";
-        final Deck deck = Deck.create(1L, specialTitle, "Description");
-
-        assertThat(deck.getTitle()).isEqualTo(specialTitle);
+    @DisplayName("Should check user id before title when creating deck")
+    void shouldCheckUserIdBeforeTitle() {
+        assertThatThrownBy(() -> Deck.create(0L, null, null)).hasMessage("userId must be positive");
+        assertThatThrownBy(() -> Deck.create(1L, null, null)).hasMessage("title is required");
     }
 
     @Test
-    @DisplayName("Should handle deck with unicode characters")
-    void shouldHandleDeckWithUnicodeCharacters() {
-        final String unicodeTitle = "Deck with unicode characters: 你好世界";
-        final Deck deck = Deck.create(1L, unicodeTitle, "Test description");
+    @DisplayName("Should trim title and description on update but keep inner whitespace")
+    void shouldTrimOnUpdate() {
+        final Deck deck = deckWithOneCard();
 
-        assertThat(deck.getTitle()).isEqualTo(unicodeTitle);
-    }
+        deck.setTitle("  two  words ");
+        deck.setDescription("\t Text \n");
 
-    @Test
-    @DisplayName("Should handle deck equality and hash code")
-    void shouldHandleDeckEqualityAndHashCode() {
-        final Deck deck1 = new Deck(1L, 1L, "Title", "Description");
-        final Deck deck2 = new Deck(1L, 1L, "Title", "Description");
-        final Deck deck3 = new Deck(2L, 1L, "Title", "Description");
+        assertThat(deck.getTitle()).isEqualTo("two  words");
+        assertThat(deck.getDescription()).isEqualTo("Text");
 
-        assertThat(deck1).isEqualTo(deck2).isNotEqualTo(deck3).hasSameHashCodeAs(deck2);
-        assertThat(deck1.hashCode()).isNotEqualTo(deck3.hashCode());
-    }
-
-    @Test
-    @DisplayName("Should handle deck string representation")
-    void shouldHandleDeckStringRepresentation() {
-        final String deckString = testDeck.toString();
-
-        assertThat(deckString)
-                .contains("Test Deck")
-                .contains("Test Description")
-                .contains("cardCount=0");
-    }
-
-    @Test
-    @DisplayName("Should handle deck with maximum allowed values")
-    void shouldHandleDeckWithMaximumAllowedValues() {
-        final String maxTitle = "A".repeat(120); // Maximum allowed title length
-        final String maxDescription = "A".repeat(500); // Maximum allowed description length
-
-        testDeck.setTitle(maxTitle);
-        testDeck.setDescription(maxDescription);
-
-        assertThat(testDeck.getTitle()).isEqualTo(maxTitle);
-        assertThat(testDeck.getDescription()).isEqualTo(maxDescription);
-    }
-
-    @Test
-    @DisplayName("Should handle deck with minimum allowed values")
-    void shouldHandleDeckWithMinimumAllowedValues() {
-        final String minTitle = "A"; // Minimum valid title length
-        testDeck.setTitle(minTitle);
-
-        assertThat(testDeck.getTitle()).isEqualTo(minTitle);
-    }
-
-    @Test
-    @DisplayName("Should handle deck creation with null values")
-    void shouldHandleDeckCreationWithNullValues() {
-        final Deck deck = new Deck();
-        deck.setId(1L);
-        deck.setUserId(1L);
-        deck.setTitle("Valid Title");
         deck.setDescription(null);
+        assertThat(deck.getDescription()).isNull();
+    }
 
-        assertThat(deck).satisfies(d -> {
-            assertThat(d.getId()).isEqualTo(1L);
-            assertThat(d.getUserId()).isEqualTo(1L);
-            assertThat(d.getTitle()).isEqualTo("Valid Title");
-            assertThat(d.getDescription()).isNull();
-        });
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("modifyingOperations")
+    @DisplayName("Should refresh modification time but keep creation time on content change")
+    void shouldRefreshUpdatedAtOnContentChange(final Consumer<Deck> operation) {
+        final Deck deck = deckWithOneCard();
+        deck.setCreatedAt(PAST);
+        deck.setUpdatedAt(PAST);
+
+        operation.accept(deck);
+
+        assertThat(deck.getUpdatedAt()).isAfter(PAST);
+        assertThat(deck.getCreatedAt()).isEqualTo(PAST);
     }
 
     @Test
-    @DisplayName("Should handle deck with complex title formats")
-    void shouldHandleDeckWithComplexTitleFormats() {
-        // Valid title formats
-        testDeck.setTitle("Deck Title with Numbers 123");
-        assertThat(testDeck.getTitle()).isEqualTo("Deck Title with Numbers 123");
+    @DisplayName("Should not touch modification time when only identifiers or timestamps are set")
+    void shouldNotRefreshUpdatedAtOnIdentifierChange() {
+        final Deck deck = deckWithOneCard();
+        deck.setUpdatedAt(PAST);
 
-        testDeck.setTitle("Deck-Title_with_Underscores");
-        assertThat(testDeck.getTitle()).isEqualTo("Deck-Title_with_Underscores");
+        deck.setId(99L);
+        deck.setUserId(5L);
+        deck.setCreatedAt(PAST.minusDays(1));
 
-        testDeck.setTitle("Deck Title with Spaces");
-        assertThat(testDeck.getTitle()).isEqualTo("Deck Title with Spaces");
+        assertThat(deck.getUpdatedAt()).isEqualTo(PAST);
+        assertThat(deck.getCreatedAt()).isEqualTo(PAST.minusDays(1));
+    }
+
+    @Test
+    @DisplayName("Should keep cards in insertion order and move them to this deck")
+    void shouldAddCardsInOrderAndAssignDeckId() {
+        final Deck deck = new Deck(7L, 1L, "Title", null);
+        final Card first = new Card(1L, 99L, "Q1", "A1");
+        final Card second = new Card(2L, 98L, "Q2", "A2");
+
+        deck.addCard(first);
+        deck.addCard(second);
+
+        assertThat(deck.getCards()).containsExactly(first, second);
+        assertThat(deck.getCardCount()).isEqualTo(2);
+        assertThat(first.getDeckId()).isEqualTo(7L);
+        assertThat(second.getDeckId()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("Should reject null card and stay unchanged")
+    void shouldRejectNullCard() {
+        final Deck deck = deckWithOneCard();
+        deck.setUpdatedAt(PAST);
+
+        assertThatThrownBy(() -> deck.addCard(null))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("card is null");
+
+        assertThat(deck.getCardCount()).isEqualTo(1);
+        assertThat(deck.getUpdatedAt()).isEqualTo(PAST);
+    }
+
+    @Test
+    @DisplayName("Should remove card that has the same id even if it is another instance")
+    void shouldRemoveCardBySameId() {
+        final Deck deck = deckWithOneCard();
+
+        deck.removeCard(new Card(10L, 1L, "Other front", "Other back"));
+
+        assertThat(deck.getCards()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should ignore removal of a card that is not in the deck")
+    void shouldIgnoreRemovalOfUnknownCard() {
+        final Deck deck = deckWithOneCard();
+
+        deck.removeCard(new Card(999L, 1L, "Q", "A"));
+        deck.removeCard(null);
+
+        assertThat(deck.getCards()).extracting(Card::getId).containsExactly(10L);
+    }
+
+    @Test
+    @DisplayName("Should return read-only live view of cards")
+    void shouldReturnReadOnlyLiveViewOfCards() {
+        final Deck deck = deckWithOneCard();
+        final List<Card> view = deck.getCards();
+
+        final Card extra = new Card(2L, 1L, "Q", "A");
+
+        assertThatThrownBy(() -> view.add(extra)).isExactlyInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(view::clear).isExactlyInstanceOf(UnsupportedOperationException.class);
+        assertThat(deck.getCardCount()).isEqualTo(1);
+
+        deck.addCard(extra);
+        assertThat(view).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Should copy the list given to setCards and replace earlier cards")
+    void shouldCopyCardsOnSet() {
+        final Deck deck = deckWithOneCard();
+        final List<Card> source = new ArrayList<>(List.of(new Card(1L, 1L, "Q1", "A1"), new Card(2L, 1L, "Q2", "A2")));
+
+        deck.setCards(source);
+        source.clear();
+
+        assertThat(deck.getCards()).extracting(Card::getId).containsExactly(1L, 2L);
+
+        deck.addCard(new Card(3L, 1L, "Q3", "A3"));
+        assertThat(source).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should treat null cards list as empty")
+    void shouldTreatNullCardsAsEmpty() {
+        final Deck deck = deckWithOneCard();
+
+        deck.setCards(null);
+
+        assertThat(deck.getCards()).isEmpty();
+        assertThat(deck.getCardCount()).isZero();
+        deck.addCard(new Card(1L, 1L, "Q", "A"));
+        assertThat(deck.getCardCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Should compare decks by id only")
+    void shouldCompareById() {
+        final Deck deck = new Deck(1L, 1L, "Title", "Description");
+        final Deck sameId = new Deck(1L, 2L, "Other", null);
+        final Deck otherId = new Deck(2L, 1L, "Title", "Description");
+
+        final Deck sameInstance = deck;
+        final Object stranger = "1";
+        final Object nothing = null;
+
+        assertThat(deck).isEqualTo(sameInstance).isEqualTo(sameId).hasSameHashCodeAs(sameId);
+        assertThat(sameId).isEqualTo(deck);
+        assertThat(deck).isNotEqualTo(otherId).isNotEqualTo(stranger).isNotEqualTo(nothing);
+        assertThat(deck.hashCode()).isNotEqualTo(otherId.hashCode());
+
+        sameId.setId(3L);
+        assertThat(deck).isNotEqualTo(sameId);
+    }
+
+    @Test
+    @DisplayName("Should print card count instead of the cards in string form")
+    void shouldPrintCardCount() {
+        final Deck deck = deckWithOneCard();
+        deck.setCreatedAt(PAST);
+        deck.setUpdatedAt(PAST.plusHours(1));
+
+        assertThat(deck)
+                .hasToString("Deck{id=1, userId=2, title='Title', description='Description', cardCount=1,"
+                        + " createdAt=2000-01-01T12:00, updatedAt=2000-01-01T13:00}");
+    }
+
+    @Test
+    @DisplayName("Should pass bean validation when required fields are present")
+    void shouldPassBeanValidationForValidDeck() {
+        assertThat(validator().validate(deckWithOneCard())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should fail bean validation for deck without title")
+    void shouldFailBeanValidationForEmptyDeck() {
+        assertThat(validator().validate(new Deck()))
+                .singleElement()
+                .satisfies(v -> assertThat(v.getPropertyPath()).hasToString("title"));
+    }
+
+    @ParameterizedTest(name = "{0} up to {1} characters")
+    @MethodSource("sizeLimits")
+    @DisplayName("Should accept over-long text in setters and leave the length limit to bean validation")
+    void shouldLeaveLengthLimitToBeanValidation(
+            final String property, final int max, final BiConsumer<Deck, String> setter) {
+        final Deck atLimit = deckWithOneCard();
+        setter.accept(atLimit, "A".repeat(max));
+        assertThat(validator().validate(atLimit)).isEmpty();
+
+        final Deck overLimit = deckWithOneCard();
+        setter.accept(overLimit, "A".repeat(max + 1));
+        assertThat(validator().validate(overLimit))
+                .singleElement()
+                .satisfies(v -> assertThat(v.getPropertyPath()).hasToString(property));
+    }
+
+    private static Validator validator() {
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            return factory.getValidator();
+        }
     }
 }
