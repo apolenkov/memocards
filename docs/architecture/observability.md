@@ -3,30 +3,27 @@
 ## Metrics
 - Source: Spring Boot Actuator `/actuator/prometheus` (scrape 15s).
 - Key metrics: HTTP server latency, error rates, DB connection pool, cache hit/miss.
-- Dashboards: Grafana → Memocards Overview; links from SLO doc.
+- Dashboards: Grafana → Memocards (see below).
 
 ## Logging
 - Stack: Promtail → Loki → Grafana.
 - Format: structured, MDC includes requestId and userId.
-- Retention: 14 days (adjust in Loki config).
+- Retention: 30 days (`retention_period` in [loki.yml](../../infrastructure/loki/loki.yml)).
 
 ## Tracing (future)
 - OpenTelemetry SDK; propagation via HTTP headers.
 
 ## Alerting
-- Prometheus/Grafana rules:
-  - High error rate (>1% 5m)
-  - Latency p95 above SLO for 15m
-  - Instance down
+- Prometheus rules in [alerts.yml](../../infrastructure/prometheus/alerts.yml), for example:
+  - `HighErrorRate`: more than 1% of requests return 5xx over 5 minutes
+  - `HighResponseTime`: p95 latency above 500 ms for 10 minutes
+  - connection pool, JVM heap, CPU, memory and disk usage, and health of Loki, Promtail, Prometheus and Grafana
 - Runbooks: see [operations-runbooks.md](./operations-runbooks.md).
 
-## Grafana Dashboards (links)
-- [Overview](https://example.com/grafana/d/<overview-uid>/<overview-slug>)
-- [Application (HTTP/Cache)](https://example.com/grafana/d/<app-uid>/<app-slug>)
-- [Database (PostgreSQL)](https://example.com/grafana/d/<db-uid>/<db-slug>)
-- [Logs (Loki Explore)](https://example.com/grafana/explore?left=%5B%22now-1h%22,%22now%22,%22Loki%22,%7B%7D%5D)
-
-Replace <...-uid>/<...-slug> with real dashboard UID/slug.
+## Grafana dashboards
+- Dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json),
+  provisioned by the monitoring stack (`docker-compose.infrastructure.yml`), served under `/grafana`.
+- Panel guide: [grafana-dashboard-guide.md](./grafana-dashboard-guide.md).
 
 ## Links
 - Cache metrics collector: [CacheMetricsCollector.java](../../src/main/java/org/apolenkov/application/service/stats/metrics/CacheMetricsCollector.java)

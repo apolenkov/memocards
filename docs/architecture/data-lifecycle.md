@@ -5,9 +5,9 @@
 - Policy: One change per migration. Never modify applied migrations.
 
 ## Backups & Restore
-- Backups: daily full, 7-day retention (configure in infra).
-- Restore test: monthly verification of restore process.
-- Objectives: RTO 30 min; RPO 15 min.
+- Backups: daily full `pg_dump` at 02:00 (Ansible role `backup`), kept for `backup_retention_days` (30).
+- Restore check: `verify-backup.sh` from the same role checks that a dump can be read.
+- Recovery point: up to 24 hours, because backups are daily.
 
 ### Restore Steps (compose)
 1. Stop app access (maintenance)

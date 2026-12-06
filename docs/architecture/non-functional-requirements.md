@@ -1,25 +1,33 @@
-# Non-functional Requirements
+# Non-functional requirements
+
+These are design targets for a small deployment on one VM. They have not been load-tested;
+the numbers that come from configuration are marked with their source.
 
 ## Performance
-- p95 latencies: TTFB `/decks` ≤ 400 ms, save card ≤ 200 ms.
-- Concurrency: target 300 RPS sustained, 600 RPS burst.
-- Limits: max deck size 10k cards; request payload ≤ 1 MB.
 
-## Availability & Resilience
-- Targets: Availability 99.9%; RTO 30 min; RPO 15 min.
-- Backoff/retries for idempotent operations; circuit breaker (future).
+- Target p95 latency: `/decks` page under 400 ms, card save under 200 ms.
+- Measured by the `HighResponseTime` alert: p95 above 500 ms for 10 minutes
+  ([alerts.yml](../../infrastructure/prometheus/alerts.yml)).
+- The card list of a deck is paged: 50 cards per page (`PAGINATION_PAGE_SIZE`).
+- Slow SQL is logged above 100 ms (`SLOW_QUERY_THRESHOLD`).
+
+## Availability and recovery
+
+- One application instance and one PostgreSQL instance. No failover.
+- Database backup: daily at 02:00 by cron, kept for 30 days (`backup_retention_days`).
+- So the recovery point is up to 24 hours of data. Restore steps: [data-lifecycle.md](./data-lifecycle.md).
 
 ## Scalability
-- Vertical first (container limits); horizontal feasible behind Traefik.
-- Stateful DB scales vertically; read replicas considered later.
 
-## Capacity & Budgets
-- App container: memory limit 1500m, reservation 512m (compose)
-- DB container: memory limit 512m, reservation 256m (compose)
-- Expected users: N active/day; peak sessions: N; adjust per SLO review
+- Vertical first. Vaadin keeps UI state in the server session, so a second instance needs sticky
+  sessions at the proxy; this is not configured.
+- Caffeine caches are per instance.
+
+## Capacity
+
+- Monitoring containers have memory limits in `docker-compose.infrastructure.yml`.
+- The application and database containers have no limits set; size the VM instead.
 
 ## Security
-- See `security.md`.
 
-## Compliance
-- OWASP Top 10 coverage; PII minimal logging; data retention policy.
+- See [security.md](./security.md).

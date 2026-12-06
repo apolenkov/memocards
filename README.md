@@ -5,111 +5,139 @@
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 
-Веб-приложение для изучения слов по карточкам: колоды, карточки, режим тренировки, статистика,
-админка новостей, интерфейс на трех языках (ru, en, es).
+[Русская версия](README.ru.md)
 
-![Тренировка в Memocards: учебная колода, слово, перевод и итоги сессии](docs/media/demo.gif)
+A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
+a news admin page, and a UI in three languages (en, ru, es).
 
-Выпускной проект курса OTUS "Java Developer. Professional", 2025. В [выпускной версии v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) использованы Spring Boot 3.5.5 и Vaadin 24.9.2.
-Локальное демо (`make demo`) запускаем из ветки `master` со стеком, указанным ниже.
+![Practice in Memocards: a study deck, a word, its translation and the session summary](docs/media/demo.gif)
 
-> Демо-стенд выключен. Ниже описан локальный запуск.
+Graduation project of the OTUS course "Java Developer. Professional", 2025. The
+[graduation release v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) used Spring Boot 3.5.5 and
+Vaadin 24.9.2. The `master` branch runs on the stack below.
 
-## Стек
+> The public demo server is off. Run it locally with `make demo`.
 
-- Java 21, Spring Boot 4.2.0, Spring Security, Spring JDBC
-- Vaadin 25.3.6 (серверный UI)
-- PostgreSQL 16, миграции Flyway
-- Caffeine для кэша, инвалидация через Spring Events
+## Stack
+
+- Java 21, Spring Boot 4.2, Spring Security, `JdbcTemplate` with explicit SQL
+- Vaadin 25.3 (server-side UI)
+- PostgreSQL 16, Flyway migrations
+- Caffeine cache, invalidated through Spring application events
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, Spotless
-- Docker-образ собирается через Jib; Prometheus, Loki и Grafana для мониторинга;
-  деплой через Ansible
+- Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
 
-## Архитектура
+## Architecture
 
-Гексагональная архитектура (порты и адаптеры): домен не зависит от инфраструктуры.
+Ports and adapters. Services depend on repository interfaces in `domain/port`; JDBC adapters implement
+them. The domain is not fully framework-free: the card port uses Spring `Pageable` and domain events extend
+`ApplicationEvent` ([ADR-0003](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md)).
 
 ```text
 views/ (Vaadin UI)
    │
    ▼
-service/ (сценарии, @Transactional)
+service/ (use cases, @Transactional, access checks)
    │
    ▼
-domain/port/ (интерфейсы репозиториев)  ◄── domain/, model/ (сущности, события)
+domain/port/ (repository interfaces)  ◄── domain/, model/ (entities, events)
    ▲
-   │ реализует
-infrastructure/repository/jdbc/ (JDBC-адаптеры, SQL)
+   │ implements
+infrastructure/repository/jdbc/ (JDBC adapters, SQL)
    │
    ▼
-PostgreSQL (схема в db/migration, Flyway)
+PostgreSQL (schema in db/migration, Flyway)
 ```
 
-Документы:
+Where to start reading:
 
-- [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
-  компоненты), схема БД, потоки аутентификации и инвалидации кэша, деплой
-- [ADR](docs/architecture/adr/README.md): архитектурные решения
+- [DeckAccessGuard](src/main/java/org/apolenkov/application/service/security/DeckAccessGuard.java): who may see
+  and change a deck; [DeckOwnershipIntegrationTest](src/test/java/org/apolenkov/application/service/security/DeckOwnershipIntegrationTest.java) proves it on PostgreSQL.
+- [CardQueryBuilder](src/main/java/org/apolenkov/application/infrastructure/repository/jdbc/sql/CardQueryBuilder.java):
+  search and filters built from fixed SQL fragments with bound parameters.
+- [PasswordResetService](src/main/java/org/apolenkov/application/service/security/PasswordResetService.java):
+  hashed one-time tokens, a notifier port, a cooldown between requests.
+- [PracticeSessionService](src/main/java/org/apolenkov/application/service/practice/PracticeSessionService.java):
+  the practice flow, kept out of the Vaadin views.
+
+Documents:
+
+- [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
+  database schema, authentication and cache invalidation flows, deployment
+- [ADR](docs/architecture/adr/README.md): architecture decisions
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),
   [ci-cd.md](docs/architecture/ci-cd.md),
   [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
-- [CONTRIBUTING.md](docs/CONTRIBUTING.md): как устроена разработка
+- [CONTRIBUTING.md](docs/CONTRIBUTING.md): how development works
 
-## Локальный запуск
+## Run locally
 
-Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
+You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
 
-### Демо одной командой
+### Demo in one command
 
 ```bash
-make demo         # PostgreSQL в Docker и приложение с демо-данными на http://localhost:8080
-make demo-stop    # остановить контейнеры, том с данными остается
+make demo         # PostgreSQL in Docker and the app with demo data on http://localhost:8080
+make demo-stop    # stop the containers; the data volume stays
 ```
 
-Скрипт `scripts/demo.sh` создает `.env` из `env.sample`, если его нет, поднимает базу, собирает
-jar с production-сборкой интерфейса и печатает адрес и демо-логины, когда приложение готово.
-Первый запуск занимает несколько минут: Gradle скачивает зависимости и собирает фронтенд.
-Приложение останавливается по Ctrl+C.
+`scripts/demo.sh` creates `.env` from `env.sample` if it is missing, starts the database, builds the jar
+with the production frontend bundle and prints the URL and demo logins when the app is ready.
+The first run takes a few minutes while Gradle downloads dependencies and builds the frontend.
+Stop the app with Ctrl+C.
 
-### Запуск для разработки
+### Development
 
 ```bash
 git clone https://github.com/apolenkov/memocards.git
 cd memocards
-cp env.sample .env      # значения по умолчанию годятся для локальной машины
+cp env.sample .env      # the defaults work on a local machine
 
-make start              # PostgreSQL 16 в Docker, порт 127.0.0.1:5432
-make dev                # ./gradlew bootRun с профилем dev
+make start              # PostgreSQL 16 in Docker on 127.0.0.1:5432
+make dev                # ./gradlew bootRun with the dev profile
 ```
 
-Приложение откроется на http://localhost:8080. При `SEED_DEMO_DATA=true` (так в `env.sample`)
-создаются два пользователя: `user@example.com` / `user` и `admin@example.com` / `admin`.
+The app opens on http://localhost:8080. With `SEED_DEMO_DATA=true` (as in `env.sample`) it creates two
+users: `user@example.com` / `user` and `admin@example.com` / `admin`.
 
-Приложение и база в контейнерах (`docker-compose.yml` + `docker-compose.dev.yml`):
+App and database in containers (`docker-compose.yml` + `docker-compose.dev.yml`):
 
 ```bash
-make jib                # собрать образ локально через Jib
-make docker             # поднять app + postgres, приложение на 127.0.0.1:8080
+make jib                # build the image locally with Jib
+make docker             # start app + postgres, app on 127.0.0.1:8080
 make docker-stop
 ```
 
-Мониторинг (Prometheus, Loki, Promtail, Grafana из `docker-compose.infrastructure.yml`):
-`make stack-up`, остановка: `make stack-down`.
+Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastructure.yml`):
+`make stack-up`, stop with `make stack-down`.
 
-## Тесты и проверки
+## Tests and checks
 
 ```bash
-./gradlew test              # модульные тесты
-./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
-./gradlew check             # тесты и статический анализ
+./gradlew test              # unit tests and the coverage gate
+./gradlew integrationTest   # integration tests, needs Docker (Testcontainers)
+./gradlew check             # unit tests and static analysis
 ```
 
-## Релизы
+## Known limitations
 
-34 тега релизов, от `v0.1.0` до `v0.9.1`. Версия сборки берётся из вывода `git describe`.
+- Password reset links are written to the log only in the `dev` profile. Other profiles, including
+  `make demo`, have no email channel, so the link is not delivered.
+- Failed logins are logged and raise an alert after five attempts from one IP, but are not throttled or locked.
+- Test coverage is uneven: the gate covers `domain`, `model` and `service` (50% of lines);
+  Vaadin views have few tests, and there are no browser end-to-end tests.
+- The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
+- Demo users are created at startup when `SEED_DEMO_DATA=true`. Local defaults are `admin`/`user`;
+  the production template takes the passwords from Ansible Vault.
+- One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
+  sessions, which are not configured.
 
-## Лицензия
+## Releases
 
-MIT, см. [LICENSE](LICENSE).
+34 release tags, from `v0.1.0` to `v0.9.1`. The build version comes from `git describe`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

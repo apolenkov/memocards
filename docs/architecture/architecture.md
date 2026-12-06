@@ -116,7 +116,7 @@ graph TB
 - **Internal Router**: Traefik v3.0 (dynamic service discovery)
 - **UI**: Vaadin 25.3 with server push
 - **Business Logic**: Spring Boot services with @Transactional
-- **Data Access**: Spring Data JDBC with explicit SQL control
+- **Data Access**: JdbcTemplate with explicit SQL ([ADR-0003](./adr/ADR-0003-vaadin-25-and-jdbctemplate.md))
 - **Cache**: Caffeine + custom @UIScope/@SessionScope caches
 - **Events**: Spring Events for decoupled cache invalidation
 - **Monitoring**: Prometheus, Grafana, Loki, Promtail
@@ -133,14 +133,14 @@ graph TB
     end
     
     subgraph "Views Layer"
-        DeckPages[Deck Pages<br/>DeckListView<br/>DeckEditorView<br/>CardManagementView]
-        PracticePages[Practice Pages<br/>PracticeView<br/>PracticeSession]
-        StatsPages[Stats Pages<br/>DashboardView]
-        AdminPages[Admin Pages<br/>NewsManagementView]
+        DeckPages[Deck Pages<br/>DecksView<br/>DeckView<br/>DeckCreateView]
+        PracticePages[Practice Pages<br/>PracticeView<br/>PracticeSettingsView]
+        StatsPages[Stats Pages<br/>StatsView]
+        AdminPages[Admin Pages<br/>AdminNewsView]
     end
     
     subgraph "Domain Layer"
-        Ports[Repository Interfaces<br/>CardRepository<br/>DeckRepository<br/>StatsRepository<br/>NewsRepository]
+        Ports[Ports<br/>CardRepository<br/>DeckRepository<br/>StatsRepository<br/>NewsRepository<br/>PasswordResetNotifier]
         Events[Domain Events<br/>ProgressChangedEvent<br/>DeckModifiedEvent]
         Models[Domain Models<br/>Card, Deck, User<br/>News, PracticeDirection]
     end
@@ -150,7 +150,9 @@ graph TB
         DeckUseCase[DeckUseCaseService<br/>+ CRUD Operations]
         StatsUseCase[StatsService<br/>+ Caching Strategy]
         NewsUseCase[NewsService<br/>+ Content Management]
-        AuthUseCase[AuthService<br/>+ Password Reset]
+        AuthUseCase[AuthService<br/>PasswordResetService]
+        PracticeService[PracticeSessionService<br/>+ Practice flow]
+        Guard[DeckAccessGuard<br/>+ Ownership checks]
     end
     
     subgraph "Infrastructure (Internal)"
@@ -171,7 +173,8 @@ graph TB
     Traefik --> AdminPages
     
     DeckPages --> CardUseCase
-    PracticePages --> CardUseCase
+    PracticePages --> PracticeService
+    PracticeService --> CardUseCase
     StatsPages --> StatsUseCase
     AdminPages --> NewsUseCase
     
@@ -179,6 +182,9 @@ graph TB
     DeckUseCase --> Ports
     StatsUseCase --> Ports
     NewsUseCase --> Ports
+    CardUseCase --> Guard
+    DeckUseCase --> Guard
+    StatsUseCase --> Guard
     
     Ports --> Adapters
     Adapters --> PG
@@ -398,7 +404,7 @@ graph TB
 ```
 
 **Deployment Stack (Hybrid Architecture):**
-- **Edge Proxy**: Nginx (SSL termination, security headers, rate limiting)
+- **Edge Proxy**: Nginx (SSL termination, security headers, closes /actuator except health)
 - **Internal Router**: Traefik v3.0 (dynamic routing via Docker labels)
 - **Application**: Docker container (Jib multi-arch image)
 - **Database**: PostgreSQL 16 with SCRAM-SHA-256
@@ -449,7 +455,7 @@ labels:
 |-------|-----------|---------|
 | **UI** | Vaadin 25.3 | Server-side rendering, PWA |
 | **Business Logic** | Spring Boot 4.2 | Dependency injection, transactions |
-| **Data Access** | Spring Data JDBC | Explicit SQL control |
+| **Data Access** | JdbcTemplate | Explicit SQL control |
 | **Database** | PostgreSQL 16 | Relational database |
 | **Cache** | Caffeine + Custom | Multi-layer caching |
 | **Events** | Spring Events | Decoupled invalidation |
