@@ -140,8 +140,9 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
 
         runTogether(BURST, () -> postLogin(BURST_CLIENT, email, WRONG_PASSWORD));
 
-        // One more than the limit is allowed: a thread can start between the end of a check and the record of its
-        // failure
+        // The requests start together, so they are admitted or refused before the first failure is recorded and the
+        // count is the limit. The code does not rule out one more: a thread that starts in the moment between the end
+        // of a check and the record of its failure is admitted too.
         assertThat(monitor.failedAttemptsFrom(BURST_CLIENT)).isLessThanOrEqualTo(maxFailedAttempts + 1);
     }
 

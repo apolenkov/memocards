@@ -186,8 +186,12 @@ public class FailedLoginMonitor {
         }
         final int zone = address.indexOf('%');
         final String literal = zone < 0 ? address : address.substring(0, zone);
+        // InetAddress.getByName resolves any text it does not take for an IPv6 literal through DNS, and the
+        // address may come from a proxy header, so only text made of address characters is parsed
+        if (!isIpLiteral(literal)) {
+            return address;
+        }
         try {
-            // The text has a colon, so it is parsed as an IPv6 literal and never resolved through DNS
             final InetAddress parsed = InetAddress.getByName(literal);
             if (parsed instanceof Inet6Address) {
                 return HexFormat.of().formatHex(parsed.getAddress(), 0, IPV6_NETWORK_BYTES) + "/64";
@@ -196,6 +200,18 @@ public class FailedLoginMonitor {
         } catch (UnknownHostException e) {
             return address;
         }
+    }
+
+    private static boolean isIpLiteral(final String text) {
+        return text.chars().allMatch(FailedLoginMonitor::isAddressCharacter);
+    }
+
+    private static boolean isAddressCharacter(final int character) {
+        return character == ':'
+                || character == '.'
+                || character >= '0' && character <= '9'
+                || character >= 'a' && character <= 'f'
+                || character >= 'A' && character <= 'F';
     }
 
     private FailedAttemptTracker newTracker(final Instant now) {

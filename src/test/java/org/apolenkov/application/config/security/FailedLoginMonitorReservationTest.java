@@ -143,6 +143,8 @@ class FailedLoginMonitorReservationTest {
         assertThat(FailedLoginMonitor.clientKey(LINK_LOCAL + "%eth0"))
                 .isEqualTo(FailedLoginMonitor.clientKey(LINK_LOCAL));
         assertThat(FailedLoginMonitor.clientKey("not:an:address")).isEqualTo("not:an:address");
+        // Text that is not an address is kept as it is and is never looked up in DNS
+        assertThat(FailedLoginMonitor.clientKey("cafe:babe:host.example")).isEqualTo("cafe:babe:host.example");
     }
 
     private void recordFailures(final String address, final int count) {
