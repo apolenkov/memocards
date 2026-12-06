@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import org.apolenkov.application.domain.model.FilterOption;
 import org.apolenkov.application.domain.port.CardRepository;
-import org.apolenkov.application.infrastructure.repository.jdbc.batch.CardBatchOperations;
 import org.apolenkov.application.infrastructure.repository.jdbc.dto.CardDto;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.CardPersistenceException;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.CardRetrievalException;
@@ -67,19 +66,12 @@ public class CardJdbcAdapter implements CardRepository {
      * Creates adapter with JdbcTemplate dependency.
      *
      * @param jdbcTemplateValue the JdbcTemplate for database operations
-     * @param batchOperationsValue helper for batch operations
      * @param paginationCountCacheValue cache for pagination COUNT queries
-     * @throws IllegalArgumentException if jdbcTemplate is null
+     * @throws IllegalArgumentException if jdbcTemplate or the cache is null
      */
-    public CardJdbcAdapter(
-            final JdbcTemplate jdbcTemplateValue,
-            final CardBatchOperations batchOperationsValue,
-            final PaginationCountCache paginationCountCacheValue) {
+    public CardJdbcAdapter(final JdbcTemplate jdbcTemplateValue, final PaginationCountCache paginationCountCacheValue) {
         if (jdbcTemplateValue == null) {
             throw new IllegalArgumentException("JdbcTemplate cannot be null");
-        }
-        if (batchOperationsValue == null) {
-            throw new IllegalArgumentException("BatchOperations cannot be null");
         }
         if (paginationCountCacheValue == null) {
             throw new IllegalArgumentException("PaginationCountCache cannot be null");
