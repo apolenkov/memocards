@@ -1,25 +1,43 @@
-# How this project was built
+# How this project is built
 
-Who did what, so you can ask the right questions. Numbers come from `git log` on `master`.
+The numbers on this page come from `git log` on `master` at commit `ea2a88c` (2026-12-06).
 Русская версия: [how-it-was-built.ru.md](how-it-was-built.ru.md).
 
-## 2025: the course project
+## Who does what
 
-- I wrote Memocards from August to November 2025 as the graduation project of the OTUS course
-  "Java Developer. Professional": 527 commits, 34 release tags from `v0.1.0` (27 October) to `v0.9.1` (8 November).
-- I recorded the architecture decisions in ADR-0001 (Vaadin and JDBC) and ADR-0002 (Nginx and Traefik), October 2025.
-- I worked in the Cursor editor with project rules for its AI assistant (the `.cursor/rules` folder, added in August 2025).
+The repository starts on 2025-08-12. It was the graduation project of the OTUS course
+"Java Developer. Professional" (see [History and releases](../README.md#history-and-releases)). The 558 commits
+up to the graduation release `v0.9.1` (2025-11-08) carry no `Co-Authored-By` trailer. The public version starts on
+2026-11-18. Of the 21 commits on `master` since then, 11 carry a trailer that names a Claude model (Sonnet 5.5,
+Opus 5.5 or Haiku 5.5). The trailer shows participation, not a share of the code, so this page gives no share, and a
+commit without a trailer says nothing about the tools behind it. Dependabot opens dependency updates once a month
+([`.github/dependabot.yml`](../.github/dependabot.yml)).
 
-## November and December 2026: the public version
+Since 2026-11-22 each change reaches `master` through a pull request: 18 of 18 commits at `ea2a88c`. The first
+three commits of the public version, on 2026-11-18, went to `master` directly. The [review rules](../REVIEW.md) ask
+for a review in a fresh context, separate from the author, and for a model-authored change to be reviewed by a model
+from a different family, with at most three review passes per change.
 
-- 15 commits between 18 November and 4 December 2026: upgrade to Vaadin 25 and Spring Boot 4, CI hardening,
-  a one-command demo.
-- 6 of them were written with coding agents (Claude Code, Codex). Their commit messages name the agent in a
-  `Co-Authored-By` line.
-- Pull request #15 (December 2026) is a review pass done by coding agents: deck access checks, password reset,
-  a coverage gate, docs that match the code. I set the goals, and I accept or reject each change.
+## Decisions
 
-## How to tell the parts apart
+Architecture decisions are recorded in [docs/architecture/adr/](architecture/adr/README.md):
 
-- A commit written with an agent has a `Co-Authored-By` line that names it.
-- Commits from 2025 have no such lines.
+- [ADR-0001](architecture/adr/ADR-0001-adopt-vaadin-and-spring-data-jdbc.md), first committed on 2025-10-30,
+  chose Vaadin 24 and Spring Data JDBC with explicit SQL. ADR-0003 supersedes it.
+- [ADR-0002](architecture/adr/ADR-0002-nginx-plus-traefik-hybrid.md), also first committed on 2025-10-30, put Nginx
+  at the edge (SSL, headers) and Traefik behind it as the internal router.
+- [ADR-0003](architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md) was added on 2026-12-06 in
+  [#15](https://github.com/apolenkov/memocards/pull/15). The code runs Vaadin 25 and calls `JdbcTemplate` with
+  explicit SQL, and "the ADR has to describe what the code does".
+
+## Before 2026
+
+From 2025-08-27 the repository held `.cursor/rules`: ten `.mdc` files, which the commit `789d90c` describes as rules
+for "core AI behavior, code quality, UI/UX standards, documentation, and logging". Pull request
+[#15](https://github.com/apolenkov/memocards/pull/15) removed the folder (`b41ad4a`).
+
+## What did not go well
+
+The graduation release `v0.9.1` has two security flaws. A review found them in December 2026, and #15 fixed them:
+the password reset page showed the reset token to whoever entered an email address, and a deck could be opened by
+its id without a check that it belongs to the user. The README says not to deploy `v0.9.1`.
