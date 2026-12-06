@@ -12,6 +12,9 @@
 # Needs: docker compose, jq, and ansible (found on PATH, or run through uvx or pipx).
 set -euo pipefail
 
+# A variable exported in the shell outranks the environment file and would make the compose checks fail.
+unset APP_IMAGE APP_VERSION
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANSIBLE_DIR="$ROOT/infrastructure/ansible"
 REPO="ghcr.io/apolenkov/memocards"
@@ -30,6 +33,7 @@ else
   echo "check-image-tag: ansible, uvx or pipx is required" >&2
   exit 2
 fi
+echo "check-image-tag: ansible command: ${ANSIBLE[*]}"
 
 WORK="$(mktemp -d)"
 trap '[ -n "$WORK" ] && rm -rf -- "$WORK"' EXIT
@@ -93,12 +97,13 @@ report "compose: env.sample as shipped"               "$REPO:latest" "$(dev_imag
 report "compose: APP_IMAGE unset, APP_VERSION=0.5"    "$REPO:0.5"    "$(dev_image "$WORK/app/version.env")"
 report "compose: APP_IMAGE is a full reference, wins" "$REPO:0.7"    "$(dev_image "$WORK/app/full.env")"
 
-# The playbooks and roles take the image from app_image_ref. A bare app_image there pulls an image without the tag.
-if grep -rnE '\{\{ *app_image *\}\}' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles"; then
-  echo "FAIL  playbooks and roles must use app_image_ref, not app_image (see the lines above)"
+# The playbooks and roles take the image from app_image_ref. A bare app_image there pulls an image without the tag,
+# and a task that sets app_image or app_image_ref itself is ignored when --extra-vars give the same name.
+if grep -rnE '\{\{ *app_image *\}\}|^ +app_image(_ref)? *: *[^ {]' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles"; then
+  echo "FAIL  playbooks and roles must use app_image_ref and must not set app_image or app_image_ref (see the lines above)"
   failures=$((failures + 1))
 else
-  printf 'ok    %-52s %s\n' "playbooks and roles use app_image_ref" "no bare app_image"
+  printf 'ok    %-52s %s\n' "playbooks and roles use app_image_ref" "no bare app_image, no override"
 fi
 
 if [ "$failures" -ne 0 ]; then
