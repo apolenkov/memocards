@@ -103,8 +103,11 @@ lint-yaml-fix: ## Run YAML linter with auto-fix (prettier + yamllint)
 
 DOC ?= docs/CONTRIBUTING.md
 lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=path/to/file.md)
-	@command -v slop-lint >/dev/null 2>&1 || { echo "slop-lint is not installed; skipping (optional check)"; exit 0; }
-	slop-lint --profile doc --counts "$(DOC)"
+	@if command -v slop-lint >/dev/null 2>&1; then \
+		slop-lint --profile doc --counts "$(DOC)"; \
+	else \
+		echo "slop-lint is not installed; skipping (optional check)"; \
+	fi
 
 code-quality-full: ## Run all code quality checks including CSS and YAML linting
 	$(GRADLE) codeQualityFull
