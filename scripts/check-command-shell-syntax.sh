@@ -4,12 +4,14 @@
 # ansible.builtin.command does not start a shell. It hands such text to the program as arguments, so
 #   docker inspect --format=... name 2>/dev/null || echo "missing"
 # makes docker inspect the names "2>/dev/null", "||", "echo" and "missing" as well and exits with 1, and a task with
-# failed_when: false hides it. The health waits of deploy.yml were broken this way. Use ansible.builtin.shell when a
-# task needs a shell, or write the command without it.
+# failed_when: false hides it. The health waits of deploy.yml and of the monitoring role, and three diagnostics tasks, were
+# broken this way. Use ansible.builtin.shell when a task needs a shell, or write the command without it.
+# A command that starts a shell itself is fine: in `docker exec NAME sh -c "a || b"` the quoted text is one argument
+# of sh. A line with `sh -c` or `bash -c` is not reported.
 #
 # Usage: scripts/check-command-shell-syntax.sh [file ...]
-# Without arguments it checks deploy.yml, the shared tasks and the tasks of roles/app. It is a text check: it does not
-# see a command task that is built from a variable.
+# Without arguments it checks every yml file under infrastructure/ansible except templates, inventory and secrets. It
+# is a text check: it does not see a command task that is built from a variable.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,7 +34,7 @@ scan() {
       if (in_cmd) {
         text = line
         sub(/^[ ]*/, "", text)
-        if (text !~ /^#/ && text ~ /(\|\||&&|2>|>&|\$\()/) print FILENAME ":" FNR ": " line
+        if (text !~ /^#/ && text !~ /(^|[ ])(ba)?sh -c / && text ~ /(\|\||&&|2>|>&|\$\()/) print FILENAME ":" FNR ": " line
       }
     }' "$@"
 }
@@ -50,6 +52,9 @@ cat >"$SAMPLE" <<'YML'
   ansible.builtin.command: echo $(date)
 - name: fine, shell module
   ansible.builtin.shell: docker inspect name 2>/dev/null || echo "missing"
+- name: fine, the shell is started by the command itself
+  ansible.builtin.command:
+    cmd: docker exec name sh -c "nc -zv db 5432 2>&1 || echo 'failed'"
 - name: fine, a pipe inside a format argument
   ansible.builtin.command:
     cmd: docker images --format {% raw %}{{.CreatedAt}}|{{.ID}}{% endraw %}
@@ -65,7 +70,10 @@ fi
 if [ "$#" -gt 0 ]; then
   files=("$@")
 else
-  files=("$ANSIBLE_DIR/playbooks/deploy.yml" "$ANSIBLE_DIR"/tasks/*.yml "$ANSIBLE_DIR/roles/app/tasks/main.yml")
+  files=()
+  while IFS= read -r f; do files+=("$f"); done < <(
+    find "$ANSIBLE_DIR" -name '*.yml' -not -path '*/templates/*' -not -path '*/inventory/*' -not -name 'secrets*.yml' | sort
+  )
 fi
 
 hits="$(scan "${files[@]}")"
