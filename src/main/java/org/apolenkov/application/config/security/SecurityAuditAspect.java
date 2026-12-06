@@ -89,8 +89,8 @@ public class SecurityAuditAspect {
 
         LOGGER.warn("Authentication failure: ip={}, attempts={}, userAgent={}", ipAddress, attemptCount, userAgent);
 
-        // Alert on suspicious activity
-        if (attemptCount >= maxFailedAttempts) {
+        // One alert per window, when the count reaches the limit
+        if (attemptCount == maxFailedAttempts) {
             alertSuspiciousActivity(username, ipAddress, attemptCount, userAgent);
         }
     }
@@ -175,9 +175,11 @@ public class SecurityAuditAspect {
         final Instant cutoff = Instant.now().minusSeconds(failedAttemptsWindowMinutes * 60L);
 
         int removedCount = 0;
-        for (final Map.Entry<String, FailedAttemptTracker> entry : failedLoginAttempts.entrySet()) {
-            if (entry.getValue().isOlderThan(cutoff)) {
-                failedLoginAttempts.remove(entry.getKey());
+        for (final String address : failedLoginAttempts.keySet()) {
+            // Atomic per key: a failure recorded meanwhile keeps the tracker
+            final FailedAttemptTracker left = failedLoginAttempts.computeIfPresent(
+                    address, (key, tracker) -> tracker.isOlderThan(cutoff) ? null : tracker);
+            if (left == null) {
                 removedCount++;
             }
         }
