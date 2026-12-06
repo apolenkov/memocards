@@ -147,6 +147,29 @@ class DeckOwnershipIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("A session cannot mark a card of another own deck as known")
+    void sessionCannotMarkCardOfAnotherOwnDeck() {
+        final Deck first = deckRepository.save(new Deck(null, intruder.getId(), "First deck", ""));
+        final Deck second = deckRepository.save(new Deck(null, intruder.getId(), "Second deck", ""));
+        final Card card = new Card(null, second.getId(), "hola", "hello");
+        cardRepository.save(card);
+        final SessionStatsDto session = SessionStatsDto.builder()
+                .deckId(first.getId())
+                .viewed(1)
+                .correct(1)
+                .hard(0)
+                .sessionDurationMs(1000L)
+                .totalAnswerDelayMs(500L)
+                .knownCardIdsDelta(List.of(card.getId()))
+                .build();
+
+        assertThatThrownBy(() -> statsUseCase.recordSession(session)).isInstanceOf(AccessDeniedException.class);
+
+        assertThat(statsRepository.getKnownCardIds(first.getId())).isEmpty();
+        assertThat(statsRepository.getKnownCardIds(second.getId())).isEmpty();
+    }
+
+    @Test
     @DisplayName("The owner keeps full access to an own deck")
     void ownerKeepsAccess() {
         final Deck own = deckRepository.save(new Deck(null, intruder.getId(), "Own deck", ""));
