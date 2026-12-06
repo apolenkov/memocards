@@ -61,6 +61,7 @@ Documents:
 - [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
   database schema, authentication and cache invalidation flows, deployment
 - [ADR](docs/architecture/adr/README.md): architecture decisions
+- [author-decisions.md](docs/architecture/author-decisions.md): decisions that the repository records, each with its source
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),

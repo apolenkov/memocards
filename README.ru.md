@@ -62,6 +62,8 @@ PostgreSQL (схема в db/migration, Flyway)
 - [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
   компоненты), схема БД, потоки аутентификации и инвалидации кэша, деплой
 - [ADR](docs/architecture/adr/README.md): архитектурные решения
+- [author-decisions.md](docs/architecture/author-decisions.md): решения, которые записаны в репозитории, и источник
+  каждого (страница на английском)
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),

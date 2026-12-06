@@ -546,6 +546,7 @@ labels:
 - Operations Runbooks: [operations-runbooks.md](./operations-runbooks.md)
 - UX/i18n/a11y: [ux-i18n-a11y.md](./ux-i18n-a11y.md)
 - ADRs: [adr/](./adr/)
+- Recorded decisions with their sources: [author-decisions.md](./author-decisions.md)
 - Glossary: [glossary.md](./glossary.md)
 - Config Matrix: [config-matrix.md](./config-matrix.md)
 
