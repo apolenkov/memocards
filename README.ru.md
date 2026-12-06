@@ -49,6 +49,17 @@ infrastructure/repository/jdbc/ (JDBC-адаптеры, SQL)
 PostgreSQL (схема в db/migration, Flyway)
 ```
 
+С чего начать чтение:
+
+- [DeckAccessGuard](src/main/java/org/apolenkov/application/service/security/DeckAccessGuard.java): кто может
+  видеть и менять колоду; [DeckOwnershipIntegrationTest](src/test/java/org/apolenkov/application/service/security/DeckOwnershipIntegrationTest.java) проверяет это на PostgreSQL.
+- [CardQueryBuilder](src/main/java/org/apolenkov/application/infrastructure/repository/jdbc/sql/CardQueryBuilder.java):
+  поиск и фильтры из готовых кусков SQL с параметрами.
+- [PasswordResetService](src/main/java/org/apolenkov/application/service/security/PasswordResetService.java):
+  одноразовые токены в виде хеша, порт отправки, пауза между запросами.
+- [PracticeSessionService](src/main/java/org/apolenkov/application/service/practice/PracticeSessionService.java):
+  логика тренировки отдельно от экранов Vaadin.
+
 Документы:
 
 - [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
@@ -112,15 +123,16 @@ make docker-stop
 
 ## Известные ограничения
 
-- Ссылка для сброса пароля попадает в лог только в профиле `dev`. В остальных профилях, включая
-  `make demo`, почты нет, и ссылка не доставляется.
+- Почты нет. В `make dev` и `make demo` ссылка для сброса пароля попадает в лог
+  (для демо это `logs/demo-console.log`), в остальных профилях она не доставляется.
 - Неудачные входы приложение пишет в лог, после пяти попыток с одного IP пишет тревогу, но вход
   не замедляет и не блокирует.
 - Покрытие тестами неровное: порог 50% строк стоит на `domain`, `model` и `service`; у экранов Vaadin
   мало тестов, браузерных сквозных тестов нет.
 - Content-Security-Policy разрешает встроенные скрипты и `eval`: без них Vaadin Flow не работает.
-- Демо-пользователи создаются при старте, если `SEED_DEMO_DATA=true`. Локально пароли `admin` и `user`,
-  шаблон для production берет их из Ansible Vault.
+- Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `env.sample`
+  включено). Локально пароли `admin` и `user`, шаблон для production берет их из Ansible Vault.
+- Сброс пароля не завершает другие сессии пользователя.
 - Один экземпляр приложения. Vaadin хранит состояние интерфейса в серверной сессии, поэтому для второго
   экземпляра нужны липкие сессии, а они не настроены.
 

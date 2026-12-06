@@ -17,9 +17,11 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Session cookie: `HttpOnly`, `SameSite=Lax`. `Secure` is set by `SESSION_COOKIE_SECURE=true`,
   which the production env template sets because production runs behind HTTPS.
 - Logout invalidates the session and deletes the session cookie.
-- Demo users (`user@example.com`, `admin@example.com`) exist only when `SEED_DEMO_DATA=true`. Their passwords
-  come from `DEMO_USER_PASSWORD` and `DEMO_ADMIN_PASSWORD` and are set again on every start; the production
-  env template takes them from Ansible Vault.
+- Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
+  default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
+  `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
+  flag off later does not delete users that already exist. The production env template takes the passwords from
+  Ansible Vault.
 
 ## Authorization
 
@@ -35,8 +37,9 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - The reset token is sent only through the `PasswordResetNotifier` port. The requester never sees it.
 - The database stores a SHA-256 hash of the token, so a leaked row is not a working link.
 - Tokens expire after 24 hours and work once. A second request within 5 minutes is ignored.
-- The form gives the same answer for any email, so it does not reveal which accounts exist.
-- Delivery: in the `dev` profile the link is written to the log. No email channel is wired yet (see gaps).
+- The page shows the same message for any email.
+- Delivery: in the `dev` profile and in `make demo` the link is written to the log. Other profiles have no
+  email channel yet (see gaps).
 
 ## HTTP headers
 
@@ -45,13 +48,14 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - `Content-Security-Policy`: `default-src 'self'`, no plugins, no framing, `base-uri` and
   `form-action` limited to the app. Vaadin Flow needs `'unsafe-inline'` and `'unsafe-eval'` for scripts,
   so the policy does not stop inline script injection on its own; Vaadin escapes text in components.
-- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS for one year on HTTPS.
+- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and HSTS for one year when the request is HTTPS.
+- In production nginx also sets HSTS (two years, preload) and the same `X-Frame-Options` at the edge.
 
 ## Actuator
 
-- `/actuator/health` and `/actuator/info` are public.
-- `/actuator/prometheus` is open for the Prometheus scraper inside the Docker network; nginx returns 404
-  for every `/actuator` path except health, so it is not reachable from outside.
+- `/actuator/health` and `/actuator/info` need no login. Health details are shown to admins only.
+- `/actuator/prometheus` is open for the Prometheus scraper inside the Docker network.
+- From outside, nginx returns 404 for every `/actuator` path except health.
 - Every other actuator endpoint needs `ROLE_ADMIN` (`ActuatorSecurityIntegrationTest`).
 
 ## Data access
@@ -62,11 +66,12 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Logging
 
-- The audit log records logins, failed logins, password reset requests and destructive actions.
-- Login events keep the login name: it is needed to investigate password guessing.
-- Other log lines carry user ids, not emails, names or card text.
-- Session ids are not logged; a short SHA-256 fingerprint links the start and end of a session.
-- Repeated failed logins from one IP raise a `SECURITY ALERT` line in the security log.
+- The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests and deck changes.
+- Sign-in, logout and session events in the audit log keep the login name: it is needed to investigate password guessing.
+- Other log lines carry numeric ids. The MDC field `userRef` is a 12-character SHA-256 fingerprint of the login,
+  and session ids are logged the same way. Deck titles and card text are not logged.
+- Five failed sign-ins from one client address within 15 minutes raise a `SECURITY ALERT` line. The address comes
+  from the servlet container, which reads `X-Forwarded-For` only from trusted internal proxies.
 
 ## Secrets
 
@@ -79,8 +84,10 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Known gaps
 
-- No email delivery for password reset links outside the `dev` profile.
-- Failed logins are logged and alerted, not throttled or locked.
+- No email delivery for password reset links outside the `dev` profile and `make demo`.
+- Failed sign-ins are logged and alerted, not throttled or locked.
+- Password reset requests are limited per account (one per 5 minutes), not per client address.
+- Resetting a password does not end the user's other sessions.
 - No multi-factor authentication.
 - The CSP allows inline scripts because Vaadin Flow requires it.
 

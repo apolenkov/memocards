@@ -17,6 +17,6 @@
 ## Quality Gates
 - Unit + integration tests must pass
 - Coverage floor: domain, model and service packages ≥ 50% lines on unit tests (`jacocoTestCoverageVerification`)
-- OWASP Dependency Check: no HIGH/Critical vulns
-- Image scan: no HIGH/Critical
-- Lint: zero errors (Spotless/Checkstyle/SpotBugs)
+- Lint: zero errors (Spotless, Checkstyle, PMD, SpotBugs, SonarLint)
+- Not a gate yet: OWASP Dependency-Check and the Trivy image scan run from the Security Audit workflow
+  on demand, and their findings do not fail the build

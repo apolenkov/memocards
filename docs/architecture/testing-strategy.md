@@ -16,7 +16,8 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 - Integration tests extend `BaseIntegrationTest`: one PostgreSQL container per run, Flyway migrations applied.
 - Access rules are tested for the other user's case, not only the owner's
   (`DeckOwnershipIntegrationTest`, `CardUseCaseServiceTest`, `DeckUseCaseServiceTest`).
-- Security configuration is tested through the real filter chain (`ActuatorSecurityIntegrationTest`).
+- Actuator access and security headers are tested through the Spring Security filter chain with MockMvc
+  (`ActuatorSecurityIntegrationTest`). Headers on Vaadin pages were checked by hand with `curl`.
 
 ## Coverage gate
 
@@ -27,5 +28,6 @@ coverage grows.
 ## Test data
 
 - Unit tests build their objects in the test class and mock the ports.
-- Integration tests that create users give them unique emails, so tests do not depend on run order.
+- Integration tests run in transactions that roll back, or create users with unique emails, so they do
+  not depend on run order.
 - `make demo` seeds demo users and decks (`SEED_DEMO_DATA=true`).

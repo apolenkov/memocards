@@ -2,12 +2,14 @@
 
 ## Metrics
 - Source: Spring Boot Actuator `/actuator/prometheus` (scrape 15s).
-- Key metrics: HTTP server latency, error rates, DB connection pool, cache hit/miss.
+- Key metrics: HTTP server latency (histogram buckets on, for p95), error rates, DB connection pool, cache hit/miss.
+- Vaadin sends most UI traffic to one endpoint, so latency is measured for the UI as a whole, not per page.
 - Dashboards: Grafana → Memocards (see below).
 
 ## Logging
 - Stack: Promtail → Loki → Grafana.
-- Format: structured, MDC includes requestId and userId.
+- Format: plain text by pattern (`logback-spring.xml`); MDC adds `requestId` and `userRef`, a 12-character
+  SHA-256 fingerprint of the login, so the email is not in the log line.
 - Retention: 30 days (`retention_period` in [loki.yml](../../infrastructure/loki/loki.yml)).
 
 ## Tracing

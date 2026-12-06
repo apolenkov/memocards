@@ -123,14 +123,15 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 
 ## Known limitations
 
-- Password reset links are written to the log only in the `dev` profile. Other profiles, including
-  `make demo`, have no email channel, so the link is not delivered.
+- There is no email channel. In `make dev` and `make demo` the password reset link is written to the log
+  (`logs/demo-console.log` for the demo); other profiles do not deliver it.
 - Failed logins are logged and raise an alert after five attempts from one IP, but are not throttled or locked.
 - Test coverage is uneven: the gate covers `domain`, `model` and `service` (50% of lines);
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
-- Demo users are created at startup when `SEED_DEMO_DATA=true`. Local defaults are `admin`/`user`;
-  the production template takes the passwords from Ansible Vault.
+- Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
+  are `admin` and `user`; the production template takes them from Ansible Vault.
+- Resetting a password does not end the user's other sessions.
 - One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
   sessions, which are not configured.
 

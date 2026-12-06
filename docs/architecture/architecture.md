@@ -347,7 +347,7 @@ sequenceDiagram
 **Security Features:**
 - BCrypt password hashing
 - Spring Security session management
-- MDC logging with userId
+- MDC logging with requestId and userRef (a fingerprint of the login, not the email)
 - Audit trail for auth events
 
 ---
