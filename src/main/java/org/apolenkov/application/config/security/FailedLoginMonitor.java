@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,9 +62,17 @@ public class FailedLoginMonitor {
                 request.map(current -> current.getHeader("User-Agent")).orElse(UNKNOWN_VALUE);
 
         final Instant now = Instant.now();
-        final FailedAttemptTracker tracker = failedLoginAttempts.computeIfAbsent(
-                ipAddress, k -> new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes)));
-        final int attemptCount = tracker.recordFailure(now);
+        // Get-or-create and record under the map's lock for this key, so the cleanup
+        // cannot remove the tracker between the two steps and lose this failure
+        final AtomicInteger recorded = new AtomicInteger();
+        failedLoginAttempts.compute(ipAddress, (key, existing) -> {
+            final FailedAttemptTracker tracker = existing != null
+                    ? existing
+                    : new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes));
+            recorded.set(tracker.recordFailure(now));
+            return tracker;
+        });
+        final int attemptCount = recorded.get();
 
         AUDIT_LOGGER.warn(
                 "Failed login attempt: username={}, ip={}, attemptNumber={}, reason={}",
