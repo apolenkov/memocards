@@ -1,17 +1,22 @@
 package org.apolenkov.application.service.settings;
 
+import com.vaadin.flow.spring.annotation.VaadinSessionScope;
+import java.io.Serializable;
 import org.apolenkov.application.model.PracticeDirection;
 import org.springframework.stereotype.Service;
 
 /**
- * Service for managing default practice settings and preferences.
+ * Holds the practice defaults of one browser session.
  *
- * <p>Provides centralized access to default practice configuration values used
- * when starting new card practice sessions. Manages settings such as default
- * number of cards per session, randomization preferences, and practice direction.</p>
+ * <p>Default number of cards per session, randomization and practice direction. The bean has the
+ * Vaadin session scope, so one user's choice never changes what another user sees. The values live
+ * as long as the session: after sign-out they return to the defaults below.</p>
  */
 @Service
-public class PracticeSettingsService {
+@VaadinSessionScope
+public class PracticeSettingsService implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /**
      * Default number of cards to include in practice session.

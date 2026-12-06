@@ -76,7 +76,7 @@ public class TopMenuAuthService {
             LOGGER.warn("Failed to get user display name due to database issue: {}", e.getMessage());
             return authName;
         } catch (RuntimeException e) {
-            LOGGER.error("Unexpected error getting user display name for user: {}", authName, e);
+            LOGGER.error("Unexpected error getting user display name", e);
             return authName;
         }
     }
@@ -114,7 +114,7 @@ public class TopMenuAuthService {
         final Authentication auth = getCurrentAuthentication();
         final String username = auth != null ? auth.getName() : "unknown";
 
-        LOGGER.debug("Processing logout request for user: {}", username);
+        LOGGER.debug("Processing logout request");
 
         try {
             final VaadinServletRequest request = VaadinServletRequest.getCurrent();

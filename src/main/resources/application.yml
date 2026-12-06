@@ -37,6 +37,15 @@ vaadin:
 # Server configuration
 server:
   port: ${SERVER_PORT:8080}
+  # Behind nginx and Traefik: take the client address and https from X-Forwarded-* set by trusted proxies
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        # true when the app is served over HTTPS (production); false for local http
+        secure: ${SESSION_COOKIE_SECURE:false}
   compression:
     enabled: ${SERVER_COMPRESSION_ENABLED:true}
     min-response-size: ${SERVER_COMPRESSION_MIN_SIZE:512}
@@ -60,6 +69,8 @@ management:
     health:
       show-details: ${MANAGEMENT_HEALTH_SHOW_DETAILS:when-authorized}
       show-components: ${MANAGEMENT_HEALTH_SHOW_COMPONENTS:when-authorized}
+      # "Authorized" means admins only, not every signed-in user
+      roles: ADMIN
   metrics:
     enable:
       jvm: ${MANAGEMENT_METRICS_JVM:true}
@@ -72,6 +83,8 @@ management:
       # This enables hikaricp_connections_usage_seconds_bucket metric for percentile calculations
       percentiles-histogram:
         "[hikaricp.connections.usage]": ${MANAGEMENT_HIKARI_HISTOGRAM_ENABLED:true}
+        # Buckets for the p95 latency alert and dashboard panels
+        "[http.server.requests]": ${MANAGEMENT_HTTP_HISTOGRAM_ENABLED:true}
       # Pre-calculate percentiles for faster queries
       percentiles:
         "[hikaricp.connections.usage]": [0.5, 0.95, 0.99]
@@ -104,9 +117,6 @@ app:
     hikari:
       enabled: ${HIKARI_MONITORING_ENABLED:true}
       log-interval-ms: ${HIKARI_LOG_INTERVAL:60000}
-    cache:
-      enabled: ${CACHE_MONITORING_ENABLED:true}  # Enabled for performance monitoring
-      log-interval-ms: ${CACHE_LOG_INTERVAL:300000}  # 5 minutes
   security:
     max-failed-attempts: ${MAX_FAILED_ATTEMPTS:5}
     failed-attempts-window-minutes: ${FAILED_ATTEMPTS_WINDOW:15}
@@ -114,9 +124,11 @@ app:
   # Data seeding configuration (production profile)
   seed:
     demo:
-      enabled: ${SEED_DEMO_DATA:true}
-      admin-password: ${DEMO_ADMIN_PASSWORD:admin}
-      user-password: ${DEMO_USER_PASSWORD:user}
+      # Off unless configured: a bare image must not create an admin with a known password.
+      # env.sample and make demo turn it on with local passwords; startup fails if it is on without them.
+      enabled: ${SEED_DEMO_DATA:false}
+      admin-password: ${DEMO_ADMIN_PASSWORD:}
+      user-password: ${DEMO_USER_PASSWORD:}
     test:
       enabled: ${GENERATE_TEST_DATA:false}
       test-user-password: ${TEST_USER_PASSWORD:testPassword123}

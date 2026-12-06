@@ -160,7 +160,7 @@ public class CardJdbcAdapter implements CardRepository {
         }
 
         final boolean isNew = card.getId() == null;
-        LOGGER.debug("Saving card: frontText='{}', isNew={}", card.getFrontText(), isNew);
+        LOGGER.debug("Saving card: deckId={}, isNew={}", card.getDeckId(), isNew);
 
         try {
             if (isNew) {
@@ -168,9 +168,9 @@ public class CardJdbcAdapter implements CardRepository {
             } else {
                 updateCard(card);
             }
-            LOGGER.debug("Card saved: id={}, frontText='{}', isNew={}", card.getId(), card.getFrontText(), isNew);
+            LOGGER.debug("Card saved: id={}, isNew={}", card.getId(), isNew);
         } catch (DataAccessException e) {
-            throw new CardPersistenceException("Failed to save card: " + card.getFrontText(), e);
+            throw new CardPersistenceException("Failed to save card in deck " + card.getDeckId(), e);
         }
     }
 
@@ -369,9 +369,9 @@ public class CardJdbcAdapter implements CardRepository {
         final long offset = pageable.getOffset();
 
         LOGGER.debug(
-                "Finding cards with dynamic filter: deckId={}, searchQuery='{}', filterOption={}, limit={}, offset={}",
+                "Finding cards with dynamic filter: deckId={}, hasSearch={}, filterOption={}, limit={}, offset={}",
                 deckId,
-                searchQuery,
+                searchQuery != null && !searchQuery.isBlank(),
                 filterOption,
                 limit,
                 offset);
@@ -393,7 +393,7 @@ public class CardJdbcAdapter implements CardRepository {
             final Object[] params = queryBuilder.getParametersWithPagination(limit, offset);
 
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug("Dynamic SQL: {} | Parameters: {}", sql, java.util.Arrays.toString(params));
+                LOGGER.debug("Dynamic SQL: {} | parameter count: {}", sql, params.length);
             }
 
             final List<CardDto> cardDtos = jdbcTemplate.query(sql, CARD_ROW_MAPPER, params);
@@ -413,9 +413,9 @@ public class CardJdbcAdapter implements CardRepository {
         }
 
         LOGGER.debug(
-                "Counting cards with dynamic filter: deckId={}, searchQuery='{}', filterOption={}",
+                "Counting cards with dynamic filter: deckId={}, hasSearch={}, filterOption={}",
                 deckId,
-                searchQuery,
+                searchQuery != null && !searchQuery.isBlank(),
                 filterOption);
 
         // Use cache for COUNT queries (30 sec TTL + event-driven invalidation)
@@ -437,7 +437,7 @@ public class CardJdbcAdapter implements CardRepository {
                 final Object[] params = queryBuilder.getParameters();
 
                 if (LOGGER.isDebugEnabled()) {
-                    LOGGER.debug("Dynamic COUNT SQL: {} | Parameters: {}", sql, java.util.Arrays.toString(params));
+                    LOGGER.debug("Dynamic COUNT SQL: {} | parameter count: {}", sql, params.length);
                 }
 
                 final Long count = jdbcTemplate.queryForObject(sql, Long.class, params);

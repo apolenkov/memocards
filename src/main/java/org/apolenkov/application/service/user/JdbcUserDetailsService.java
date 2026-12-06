@@ -52,7 +52,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Bad credentials");
         }
 
-        LOGGER.debug("Loading user details for username: {}", username);
+        LOGGER.debug("Loading user details");
 
         try {
             // Find user by email
@@ -60,11 +60,11 @@ public class JdbcUserDetailsService implements UserDetailsService {
 
             // Validate user exists and has password hash
             if (user == null || !hasValidPasswordHash(user)) {
-                // Security events: AUDIT_LOGGER writes to both audit.log and application.log
+                // Security events: AUDIT_LOGGER writes to audit.log only
                 if (user == null) {
                     AUDIT_LOGGER.warn("Authentication failed: username={}", username);
                 } else {
-                    AUDIT_LOGGER.error("User has no password hash: userId={}, email={}", user.getId(), username);
+                    AUDIT_LOGGER.error("User has no password hash: userId={}", user.getId());
                 }
                 // Generic error message to prevent user enumeration
                 throw new UsernameNotFoundException("Bad credentials");
@@ -72,7 +72,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
 
             final Collection<? extends GrantedAuthority> authorities = mapAuthorities(user);
 
-            LOGGER.debug("User details loaded successfully: {}", username);
+            LOGGER.debug("User details loaded: userId={}", user.getId());
             return buildUserDetails(user, authorities);
 
         } catch (UsernameNotFoundException e) {
@@ -133,13 +133,13 @@ public class JdbcUserDetailsService implements UserDetailsService {
     }
 
     /**
-     * Logs authentication error to both audit and application logs.
+     * Logs authentication error: the audit log gets the username, the application log gets the stack trace.
      *
      * @param username the username that failed
      * @param e the exception that occurred
      */
     private void logAuthenticationError(final String username, final Exception e) {
         AUDIT_LOGGER.error("Error loading user details: username={}, error={}", username, e.getMessage());
-        LOGGER.error("Unexpected error loading user: {}", username, e);
+        LOGGER.error("Unexpected error loading user details", e);
     }
 }

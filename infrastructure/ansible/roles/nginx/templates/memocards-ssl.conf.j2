@@ -42,9 +42,8 @@ server {
 
     # Security headers
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
     # Logging
@@ -54,12 +53,22 @@ server {
     # Client body size limit
     client_max_body_size 10M;
 
+    # Actuator: only the health check is public. Prometheus scrapes the app
+    # inside the Docker network, so the other endpoints are not exposed here.
+    location ~ ^/actuator(?!/health$) {
+        return 404;
+    }
+
     # All traffic proxied to Traefik for internal routing
     # Traefik handles routing based on Docker labels (PathPrefix rules)
-    # Including /actuator/health - routed through Traefik to app service
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
+        # The app sets these headers too (its HSTS once it sees https in X-Forwarded-Proto).
+        # Hide the app's copies so each header is sent once, with the edge values above.
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header X-Content-Type-Options;
         
         # WebSocket support (required for Grafana Live, Loki tailing, Traefik dashboard, Vaadin push)
         proxy_set_header Upgrade $http_upgrade;

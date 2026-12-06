@@ -9,13 +9,6 @@ import org.apolenkov.application.model.Deck;
  */
 public interface DeckUseCase {
     /**
-     * Returns all decks in system.
-     *
-     * @return list of all available decks
-     */
-    List<Deck> getAllDecks();
-
-    /**
      * Returns decks belonging to specific user.
      *
      * @param userId ID of user whose decks to retrieve
@@ -34,10 +27,10 @@ public interface DeckUseCase {
     List<Deck> searchDecksByUserId(long userId, String searchQuery);
 
     /**
-     * Returns deck by ID.
+     * Returns a deck of the current user by ID.
      *
      * @param id unique identifier of deck
-     * @return Optional containing deck if found, empty otherwise
+     * @return Optional containing the deck, empty if it does not exist or belongs to another user
      */
     Optional<Deck> getDeckById(long id);
 

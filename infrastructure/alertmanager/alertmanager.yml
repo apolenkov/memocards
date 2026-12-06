@@ -96,13 +96,11 @@ route:
       repeat_interval: 6h
 
 # Receivers (notification channels)
+# No channel is configured: the receivers below send nothing. Alerts show up in the Alertmanager UI
+# and in Grafana. To get notified, uncomment email_configs on a receiver and set the SMTP settings above.
 receivers:
   # Default receiver (fallback)
   - name: 'default-receiver'
-    # Webhook receiver (for custom integrations)
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Critical alerts receiver
   - name: 'critical-receiver'
@@ -122,10 +120,6 @@ receivers:
     #       {{ range .Alerts }}
     #       <p><strong>{{ .Labels.alertname }}</strong>: {{ .Annotations.summary }}</p>
     #       {{ end }}
-    # Webhook (can be used with Slack, PagerDuty, etc.)
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Warning alerts receiver
   - name: 'warning-receiver'
@@ -135,33 +129,18 @@ receivers:
     #     headers:
     #       Subject: '⚠️ WARNING: {{ .GroupLabels.alertname }}'
     #     send_resolved: true
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Application alerts receiver
   - name: 'application-receiver'
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Database alerts receiver
   - name: 'database-receiver'
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Infrastructure alerts receiver
   - name: 'infrastructure-receiver'
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
   # Monitoring alerts receiver
   - name: 'monitoring-receiver'
-    webhook_configs:
-      - url: 'http://localhost:9093/api/v1/alerts'
-        send_resolved: true
 
 # Inhibition rules (suppress certain alerts when others are firing)
 inhibit_rules:

@@ -3,6 +3,10 @@ package org.apolenkov.application.service.stats;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apolenkov.application.domain.event.DeckModifiedEvent;
 import org.apolenkov.application.domain.event.DeckModifiedEvent.ModificationType;
@@ -13,12 +17,13 @@ import org.apolenkov.application.service.stats.metrics.CacheMetricsCollector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Unit tests for PaginationCountCache.
- * Tests smart invalidation, debouncing, TTL behavior, and cache statistics.
+ * Tests smart invalidation, TTL behavior, cache statistics and log content.
  */
 @DisplayName("PaginationCountCache Unit Tests")
 class PaginationCountCacheTest {
@@ -192,94 +197,48 @@ class PaginationCountCacheTest {
         assertThat(loaderCallCount.get()).isEqualTo(2); // Both reloaded
     }
 
-    // ========== DEBOUNCING TESTS ==========
+    // ========== NO DROPPED INVALIDATIONS ==========
 
     @Test
-    @DisplayName("Debouncing: Should skip invalidation within cooldown period")
-    void shouldSkipInvalidationWithinCooldown() {
-        // Given: Cached counts
+    @DisplayName("Every progress event invalidates, even right after the previous one")
+    void shouldInvalidateOnEveryProgressEvent() {
+        // Given: A cached count
         final long deckId = 1L;
         cache.getCount(deckId, "", FilterOption.KNOWN_ONLY, () -> 30L);
 
-        // When: First progress change event
-        final ProgressChangedEvent event1 = new ProgressChangedEvent(this, deckId, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event1);
+        // When: First event, then reload, then a second event immediately
+        final ProgressChangedEvent event = new ProgressChangedEvent(this, deckId, ChangeType.CARD_STATUS_CHANGED);
+        cache.onProgressChanged(event);
+        cache.getCount(deckId, "", FilterOption.KNOWN_ONLY, () -> 31L);
+        cache.onProgressChanged(event);
 
-        // And: Second event immediately after (within 2 sec cooldown)
-        final ProgressChangedEvent event2 = new ProgressChangedEvent(this, deckId, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event2);
-
-        // Then: Second invalidation skipped
-        final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isEqualTo(1);
-
-        // And: Cache still invalidated from first event
-        cache.getCount(deckId, "", FilterOption.KNOWN_ONLY, () -> {
+        // Then: The reloaded value is dropped too, the next read loads again
+        final long result = cache.getCount(deckId, "", FilterOption.KNOWN_ONLY, () -> {
             loaderCallCount.incrementAndGet();
-            return 31L;
+            return 32L;
         });
+        assertThat(result).isEqualTo(32L);
         assertThat(loaderCallCount.get()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("Debouncing: Should work independently for different decks (no cooldown interference)")
-    void shouldDebounceIndependentlyForDifferentDecks() {
-        // Given: Two different decks
-        cache.getCount(1L, "", FilterOption.KNOWN_ONLY, () -> 30L);
-        cache.getCount(2L, "", FilterOption.KNOWN_ONLY, () -> 40L);
-
-        // When: Invalidate deck 1
-        final ProgressChangedEvent event1 = new ProgressChangedEvent(this, 1L, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event1);
-
-        // And: Immediately invalidate deck 2 (different deck, no cooldown)
-        final ProgressChangedEvent event2 = new ProgressChangedEvent(this, 2L, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event2);
-
-        // Then: Both invalidations succeed (no skips - different decks)
-        final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isZero(); // No skips because different decks
-    }
-
-    @Test
-    @DisplayName("Debouncing: Should track skipped invalidations count")
-    void shouldTrackSkippedInvalidationsCount() {
-        // Given: Cached count
-        final long deckId = 1L;
-        cache.getCount(deckId, "", FilterOption.KNOWN_ONLY, () -> 30L);
-
-        // When: Rapid fire events (5 events)
-        final ProgressChangedEvent event = new ProgressChangedEvent(this, deckId, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event); // 1st: invalidated
-        cache.onProgressChanged(event); // 2nd: skipped
-        cache.onProgressChanged(event); // 3rd: skipped
-        cache.onProgressChanged(event); // 4th: skipped
-        cache.onProgressChanged(event); // 5th: skipped
-
-        // Then: 4 invalidations skipped
-        final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isEqualTo(4);
-    }
-
-    @Test
-    @DisplayName("Debouncing: Should debounce per deck independently")
-    void shouldDebouncePerDeckIndependently() {
+    @DisplayName("Rapid events for several decks all invalidate")
+    void shouldInvalidateEveryDeckOnRapidEvents() {
         // Given: Cached counts for two decks
         cache.getCount(1L, "", FilterOption.KNOWN_ONLY, () -> 30L);
         cache.getCount(2L, "", FilterOption.KNOWN_ONLY, () -> 40L);
 
-        // When: Rapid events for deck 1
+        // When: Several events arrive back to back
         final ProgressChangedEvent event1 = new ProgressChangedEvent(this, 1L, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event1); // Deck 1: invalidated
-        cache.onProgressChanged(event1); // Deck 1: skipped
-
-        // And: Event for deck 2 (different deck, no cooldown)
         final ProgressChangedEvent event2 = new ProgressChangedEvent(this, 2L, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event2); // Deck 2: invalidated (NOT skipped)
+        cache.onProgressChanged(event1);
+        cache.onProgressChanged(event1);
+        cache.onProgressChanged(event2);
 
-        // Then: Only deck 1 has skipped invalidation
-        final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isEqualTo(1); // Only deck 1's second event skipped
+        // Then: Both decks reload
+        cache.getCount(1L, "", FilterOption.KNOWN_ONLY, loaderCallCount::incrementAndGet);
+        cache.getCount(2L, "", FilterOption.KNOWN_ONLY, loaderCallCount::incrementAndGet);
+        assertThat(loaderCallCount.get()).isEqualTo(2);
     }
 
     // ========== DECK MODIFIED EVENT TESTS ==========
@@ -348,22 +307,6 @@ class PaginationCountCacheTest {
         // Then: 90% hit rate
         final PaginationCountCache.CacheStats stats = cache.getStats();
         assertThat(stats.hitRate()).isEqualTo(0.9);
-    }
-
-    @Test
-    @DisplayName("Should include skippedInvalidations in stats")
-    void shouldIncludeSkippedInvalidationsInStats() {
-        // Given: Rapid invalidations
-        cache.getCount(1L, "", FilterOption.KNOWN_ONLY, () -> 30L);
-
-        final ProgressChangedEvent event = new ProgressChangedEvent(this, 1L, ChangeType.CARD_STATUS_CHANGED);
-        cache.onProgressChanged(event);
-        cache.onProgressChanged(event);
-        cache.onProgressChanged(event);
-
-        // Then: Stats show skipped count
-        final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isEqualTo(2);
     }
 
     // ========== EDGE CASES ==========
@@ -467,7 +410,8 @@ class PaginationCountCacheTest {
 
         // Then: No exception, stats unchanged
         final PaginationCountCache.CacheStats stats = cache.getStats();
-        assertThat(stats.skippedInvalidations()).isZero();
+        assertThat(stats.hits()).isZero();
+        assertThat(stats.misses()).isZero();
     }
 
     // ========== LOGGING TESTS ==========
@@ -490,6 +434,45 @@ class PaginationCountCacheTest {
         assertThat(statsAfter.hits()).isEqualTo(statsBefore.hits());
         assertThat(statsAfter.misses()).isEqualTo(statsBefore.misses());
         assertThat(statsAfter.size()).isEqualTo(statsBefore.size());
-        assertThat(statsAfter.skippedInvalidations()).isEqualTo(statsBefore.skippedInvalidations());
+    }
+
+    @Test
+    @DisplayName("Eviction log line does not contain the search text")
+    void shouldNotLogSearchTextOnEviction() {
+        // Given: A full cache and a debug-level list appender on the cache logger
+        final String secretSearch = "private-search-text";
+        ReflectionTestUtils.setField(cache, "maxSize", 1);
+        final Logger logger = (Logger) LoggerFactory.getLogger(PaginationCountCache.class);
+        final Level previousLevel = logger.getLevel();
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            cache.getCount(1L, secretSearch, FilterOption.ALL, () -> 10L);
+
+            // When: A second entry forces eviction of the first
+            cache.getCount(2L, "", FilterOption.ALL, () -> 20L);
+
+            // Then: The eviction was logged and no line carries the typed text
+            assertThat(appender.list)
+                    .anyMatch(logEvent -> logEvent.getFormattedMessage().contains("eviction"));
+            assertThat(appender.list)
+                    .noneMatch(logEvent -> logEvent.getFormattedMessage().contains(secretSearch));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+    }
+
+    @Test
+    @DisplayName("CountKey toString does not contain the search text")
+    void shouldHideSearchTextInCountKeyToString() {
+        // Given: A key with a typed search text
+        final PaginationCountCache.CountKey key =
+                new PaginationCountCache.CountKey(7L, "private-search-text", FilterOption.ALL);
+
+        // Then: Only the deck id, the filter and the length are visible
+        assertThat(key.toString()).doesNotContain("private-search-text").contains("deckId=7");
     }
 }

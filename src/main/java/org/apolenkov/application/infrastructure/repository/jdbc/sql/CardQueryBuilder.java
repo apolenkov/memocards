@@ -29,12 +29,13 @@ public final class CardQueryBuilder {
 
     /**
      * Adds search query condition (case-insensitive search in front_text, back_text, example).
+     * The text is matched literally: {@code %}, {@code _} and {@code \} in it are escaped.
      *
      * @param searchQuery search query (can be null or empty)
      */
     public void withSearchQuery(final String searchQuery) {
         if (searchQuery != null && !searchQuery.isBlank()) {
-            final String searchPattern = "%" + searchQuery.trim() + "%";
+            final String searchPattern = SqlLike.contains(searchQuery.trim());
             conditions.add("(f.front_text ILIKE ? OR f.back_text ILIKE ? OR f.example ILIKE ?)");
             parameters.add(searchPattern);
             parameters.add(searchPattern);

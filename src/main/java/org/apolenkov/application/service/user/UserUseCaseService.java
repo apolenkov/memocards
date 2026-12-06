@@ -97,14 +97,14 @@ public class UserUseCaseService implements UserUseCase {
         try {
             final User user = userRepository.findByEmail(username).orElseThrow(() -> {
                 AUDIT_LOGGER.error("Authenticated principal has no domain user: username={}", username);
-                return new IllegalStateException("Authenticated principal has no domain user: " + username);
+                return new IllegalStateException("Authenticated principal has no domain user");
             });
 
-            LOGGER.debug("Current user retrieved: userId={}, email={}", user.getId(), user.getEmail());
+            LOGGER.debug("Current user retrieved: userId={}", user.getId());
             return user;
         } catch (RuntimeException e) {
             // Logging before rethrow required for security audit trail (OWASP compliance)
-            LOGGER.error("Error retrieving current user: username={}", username, e);
+            LOGGER.error("Error retrieving current user", e);
             throw e;
         }
     }
@@ -137,7 +137,7 @@ public class UserUseCaseService implements UserUseCase {
 
         final User saved = userRepository.save(user);
 
-        AUDIT_LOGGER.info("User updated: userId={}, email={}", saved.getId(), saved.getEmail());
+        AUDIT_LOGGER.info("User updated: userId={}", saved.getId());
         return saved;
     }
 }

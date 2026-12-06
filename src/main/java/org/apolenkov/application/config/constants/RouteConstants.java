@@ -88,22 +88,33 @@ public final class RouteConstants {
     public static final String ERROR_404_ROUTE = "error/404";
 
     /**
-     * Actuator endpoints - public access (no authentication required).
+     * Actuator endpoints open without login (see SecurityConfig).
      */
     public static final String ACTUATOR_HEALTH = "/actuator/health";
 
     public static final String ACTUATOR_INFO = "/actuator/info";
 
-    public static final String ACTUATOR_METRICS = "/actuator/metrics";
-
-    public static final String ACTUATOR_ENV = "/actuator/env";
-
     public static final String ACTUATOR_PROMETHEUS = "/actuator/prometheus";
 
     /**
-     * Actuator base path for authenticated endpoints.
+     * Actuator base path; endpoints not listed above need the ADMIN role.
      */
     public static final String ACTUATOR_BASE_PATH = "/actuator/**";
+
+    /**
+     * Hides the secret part of a route before the route is logged.
+     * A password reset link carries its token in the last segment.
+     *
+     * @param route route path, with or without the leading slash; may be null
+     * @return the route, or {@code reset-password/***} for a reset link
+     */
+    public static String maskForLog(final String route) {
+        if (route == null) {
+            return null;
+        }
+        final String path = route.startsWith(ROOT_PATH) ? route.substring(1) : route;
+        return path.startsWith(RESET_PASSWORD_ROUTE + "/") ? RESET_PASSWORD_ROUTE + "/***" : route;
+    }
 
     /**
      * Private constructor to prevent instantiation.

@@ -83,10 +83,6 @@ node {
     download.set(true)
 }
 
-/*
- * Enhanced dependency management with BOMs and explicit versions
- */
-apply(plugin = "io.spring.dependency-management")
 extensions.configure<DependencyManagementExtension> {
     dependencies {
         dependency("com.google.errorprone:error_prone_annotations:${providers.gradleProperty("errorProneAnnotationsVersion").get()}")
@@ -149,13 +145,8 @@ configurations.all {
     }
 }
 
-// Default task
 defaultTasks("bootRun")
 
-/*
- * Enhanced Spotless configuration following example patterns
- */
-apply<com.diffplug.gradle.spotless.SpotlessPlugin>()
 extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
     java {
         target("src/**/*.java")
@@ -191,19 +182,11 @@ extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
     }
 }
 
-/*
- * Enhanced Checkstyle configuration
- */
-apply(plugin = "checkstyle")
 extensions.configure<CheckstyleExtension> {
     toolVersion = providers.gradleProperty("checkstyleVersion").get()
     configFile = rootProject.file("config/checkstyle/checkstyle.xml")
 }
 
-/*
- * SpotBugs configuration - Strict mode
- */
-apply(plugin = "com.github.spotbugs")
 tasks.withType<com.github.spotbugs.snom.SpotBugsTask>().configureEach {
     showProgress = true
     includeFilter = file("config/spotbugs/include.xml")
@@ -219,10 +202,6 @@ tasks.withType<com.github.spotbugs.snom.SpotBugsTask>().configureEach {
     }
 }
 
-/*
- * PMD configuration
- */
-apply(plugin = "pmd")
 pmd {
     toolVersion = providers.gradleProperty("pmdVersion").get()
     ruleSetFiles = files("config/pmd/ruleset.xml")
@@ -236,38 +215,22 @@ tasks.withType<Pmd>().configureEach {
     }
 }
 
-// Configure separate ruleset for test files
 tasks.named<Pmd>("pmdTest") {
     ruleSetFiles = files("config/pmd/ruleset-test.xml")
 }
 
-/*
- * SonarLint configuration - Strict mode
- */
-apply<name.remal.gradle_plugins.sonarlint.SonarLintPlugin>()
 extensions.configure<SonarLintExtension> {
     languages { include("java") }
 }
 
-/*
- * OWASP Dependency Check configuration
- */
-apply(plugin = "org.owasp.dependencycheck")
-
-/*
- * Enhanced JaCoCo configuration with coverage verification
- */
-apply(plugin = "jacoco")
 jacoco {
     toolVersion = providers.gradleProperty("jacocoVersion").get()
 }
 
 tasks.withType<Test> {
     group = JavaBasePlugin.VERIFICATION_GROUP
-    description = "Run tests"
 
-    // Exclude only UI by default for all Test tasks
-    useJUnitPlatform { }
+    useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")
         showExceptions = true
@@ -278,6 +241,12 @@ tasks.withType<Test> {
         junitXml.required.set(true)
         html.required.set(true)
     }
+}
+
+// Unit tests: fast, no Docker. Integration tests run in their own task below.
+tasks.named<Test>("test") {
+    description = "Runs unit tests (integration tests excluded)"
+    exclude("**/*IntegrationTest.class")
     finalizedBy(tasks.named("jacocoTestReport"))
 }
 
@@ -292,7 +261,6 @@ tasks.register<Test>("integrationTest") {
 
     // Only run tests that extend BaseIntegrationTest
     include("**/*IntegrationTest.class")
-    include("**/BaseIntegrationTest.class")
 
     // Enable TestContainers reuse for CI
     systemProperty("testcontainers.reuse.enable", "true")
@@ -308,8 +276,6 @@ tasks.register<Test>("integrationTest") {
         junitXml.required.set(true)
         html.required.set(true)
     }
-
-    finalizedBy(tasks.named("jacocoTestReport"))
 }
 
 tasks.jacocoTestReport {
@@ -322,9 +288,29 @@ tasks.jacocoTestReport {
     finalizedBy(tasks.named("jacocoTestCoverageVerification"))
 }
 
-/*
- * Compilation configuration
- */
+// Coverage gate on the business core (domain, model, service), measured on unit tests.
+// Vaadin views and Spring wiring are not gated: views have no browser tests yet,
+// wiring is exercised by the integration tests. Raise the floor as coverage grows.
+tasks.jacocoTestCoverageVerification {
+    classDirectories.setFrom(
+        sourceSets["main"].output.asFileTree.matching {
+            include(
+                "org/apolenkov/application/domain/**",
+                "org/apolenkov/application/model/**",
+                "org/apolenkov/application/service/**",
+            )
+        },
+    )
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.50".toBigDecimal()
+            }
+        }
+    }
+}
+
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(
@@ -333,13 +319,8 @@ tasks.withType<JavaCompile> {
             "-Xlint:all,-serial,-processing",
         ),
     )
-
-    dependsOn("spotlessApply")
 }
 
-/*
- * Utility task to show managed versions
- */
 tasks.register("managedVersions") {
     description = "Prints all managed dependency versions"
     group = JavaBasePlugin.VERIFICATION_GROUP
@@ -354,7 +335,6 @@ tasks.register("managedVersions") {
     }
 }
 
-// Configure npmInstall to run in the correct directory
 tasks.named("npmInstall") {
     dependsOn("vaadinPrepareFrontend")
 
@@ -412,7 +392,6 @@ tasks.register<com.github.gradle.node.npm.task.NpmTask>("lintYamlFix") {
     args.set(listOf("run", "lint:yaml:fix"))
 }
 
-// Complete code quality check (everything)
 tasks.register("codeQualityFull") {
     description = "Runs all code quality checks including CSS and YAML linting"
     group = JavaBasePlugin.VERIFICATION_GROUP

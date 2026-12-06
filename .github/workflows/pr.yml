@@ -80,3 +80,14 @@ jobs:
             echo "::error::docker-compose.dev.yml is invalid"
             exit 1
           }
+
+      # Renders env.prod.j2 with Ansible and resolves the image of the app service with docker compose.
+      # Ansible is taken from the PATH of the runner; the script falls back to uvx or pipx if it is missing.
+      # A pinned version or a rollback tag that is lost on the way fails the job.
+      - name: Check that the image tag reaches docker compose
+        run: scripts/check-image-tag.sh
+
+      # Evaluates the choice of the local images that deploy.yml removes, for sample outputs of docker images.
+      # The newest images by creation time and the image that ran before the deploy must stay.
+      - name: Check which local images deploy removes
+        run: scripts/check-image-trim.sh

@@ -57,4 +57,13 @@ public final class PasswordResetTokenSqlQueries {
             SET used = true
             WHERE id = ?
             """;
+
+    /**
+     * SQL query to use a token once: it changes the row only if the token is unused and not expired.
+     */
+    public static final String CONSUME = """
+            UPDATE password_reset_tokens
+            SET used = true
+            WHERE id = ? AND used = false AND expires_at > ?
+            """;
 }

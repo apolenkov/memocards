@@ -6,10 +6,13 @@ server {
     listen [::]:80;
     server_name {{ domain }};
 
-    # Security headers
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    # Security headers. The app and Traefik set them too: hide their copies so each goes out once.
+    # X-XSS-Protection is left to the app, which sends "0" as current browsers advise.
+    add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
+    proxy_hide_header Strict-Transport-Security;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header X-Content-Type-Options;
 
     # Logging
     access_log /var/log/nginx/memocards-access.log;
@@ -21,7 +24,15 @@ server {
     # Health check endpoint (bypass auth, direct to app)
     location /actuator/health {
         proxy_pass http://127.0.0.1:{{ app_port }}/actuator/health;
+        # Traefik routes by Host; without it this location would answer 404
+        proxy_set_header Host $host;
         access_log off;
+    }
+
+    # Actuator: only the health check is public. Prometheus scrapes the app
+    # inside the Docker network, so the other endpoints are not exposed here.
+    location ~ ^/actuator(?!/health$) {
+        return 404;
     }
 
     # All traffic proxied to Traefik for internal routing

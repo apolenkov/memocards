@@ -9,6 +9,7 @@ import org.apolenkov.application.infrastructure.repository.jdbc.dto.DeckDto;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.DeckPersistenceException;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.DeckRetrievalException;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.DeckSqlQueries;
+import org.apolenkov.application.infrastructure.repository.jdbc.sql.SqlLike;
 import org.apolenkov.application.model.Deck;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -146,8 +147,8 @@ public class DeckJdbcAdapter implements DeckRepository {
             throw new IllegalArgumentException("Search query cannot be null or blank");
         }
 
-        final String searchPattern = "%" + searchQuery.trim() + "%";
-        LOGGER.debug("Searching decks for user ID: {}, query: '{}'", userId, searchQuery);
+        final String searchPattern = SqlLike.contains(searchQuery.trim());
+        LOGGER.debug("Searching decks for user ID: {}", userId);
 
         try {
             final List<DeckDto> deckDtos = jdbcTemplate.query(
@@ -158,11 +159,10 @@ public class DeckJdbcAdapter implements DeckRepository {
                     searchPattern);
             final List<Deck> decks =
                     deckDtos.stream().map(DeckJdbcAdapter::toModel).toList();
-            LOGGER.debug("Found {} decks for user ID: {}, query: '{}'", decks.size(), userId, searchQuery);
+            LOGGER.debug("Found {} decks for user ID: {}", decks.size(), userId);
             return decks;
         } catch (DataAccessException e) {
-            throw new DeckRetrievalException(
-                    "Failed to search decks for user ID: " + userId + ", query: " + searchQuery, e);
+            throw new DeckRetrievalException("Failed to search decks for user ID: " + userId, e);
         }
     }
 
@@ -201,14 +201,14 @@ public class DeckJdbcAdapter implements DeckRepository {
         }
 
         final boolean isNew = deck.getId() == null;
-        LOGGER.debug("Saving deck: title='{}', isNew={}", deck.getTitle(), isNew);
+        LOGGER.debug("Saving deck: id={}, isNew={}", deck.getId(), isNew);
 
         try {
             final Deck saved = isNew ? createDeck(deck) : updateDeck(deck);
-            LOGGER.debug("Deck saved: id={}, title='{}', isNew={}", saved.getId(), saved.getTitle(), isNew);
+            LOGGER.debug("Deck saved: id={}, isNew={}", saved.getId(), isNew);
             return saved;
         } catch (DataAccessException e) {
-            throw new DeckPersistenceException("Failed to save deck: " + deck.getTitle(), e);
+            throw new DeckPersistenceException("Failed to save deck", e);
         }
     }
 

@@ -77,7 +77,7 @@ done
 mkdir -p logs
 echo "Starting $JAR ..."
 "$JAVA" -jar "$JAR" \
-  --spring.profiles.active=prod \
+  --spring.profiles.active=prod,demo \
   --spring.datasource.url="$DB_JDBC_URL" \
   --server.port="$PORT" \
   --vaadin.productionMode=true \
@@ -106,7 +106,7 @@ cat <<EOF
     user@example.com  / ${DEMO_USER_PASSWORD:-user}
     admin@example.com / ${DEMO_ADMIN_PASSWORD:-admin}
 
-  Logs: logs/demo-console.log
+  Logs: logs/demo-console.log (password reset links are written there)
   Stop: Ctrl+C here, then "make demo-stop" to stop PostgreSQL (data volume is kept).
 
 EOF

@@ -165,7 +165,7 @@ public class DeckEditDialog extends Dialog {
 
             final Deck saved = deckUseCase.saveDeck(deck);
 
-            LOGGER.debug("Deck edited successfully: id={}, title='{}'", saved.getId(), saved.getTitle());
+            LOGGER.debug("Deck edited: id={}", saved.getId());
 
             // Cache invalidation handled automatically via DeckModifiedEvent
             NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_EDIT_SUCCESS));

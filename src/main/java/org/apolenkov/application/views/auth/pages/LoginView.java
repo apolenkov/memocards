@@ -97,9 +97,8 @@ public class LoginView extends BaseView implements BeforeEnterObserver {
                     try {
                         authService.authenticateAndPersist(emailValue, passwordValue);
                         NavigationHelper.navigateToHome();
-                    } catch (IllegalArgumentException ex) {
-                        NotificationHelper.showError(ex.getMessage());
                     } catch (RuntimeException ex) {
+                        // One generic message for every failure; the reason is in the audit log
                         NotificationHelper.showError(getTranslation(AuthConstants.AUTH_LOGIN_ERROR_MESSAGE_KEY));
                     }
                 });

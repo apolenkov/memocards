@@ -5,6 +5,7 @@ import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -17,6 +18,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Service for authentication operations.
@@ -64,7 +67,7 @@ public class AuthService {
     public void authenticateAndPersist(final String username, final String rawPassword) {
         validateCredentials(username, rawPassword);
 
-        LOGGER.debug("Attempting authentication for user: {}", username);
+        LOGGER.debug("Attempting authentication");
 
         // performAuthentication() handles detailed audit logging for failures
         final Authentication auth = performAuthentication(username, rawPassword);
@@ -94,7 +97,7 @@ public class AuthService {
     /**
      * Performs authentication using Spring Security.
      * Handles different authentication failure scenarios with detailed audit logging.
-     * SecurityAuditAspect tracks additional context (IP, attempt count, user agent) via AOP.
+     * FailedLoginMonitor counts the failure by client address from the authentication failure event.
      *
      * @param username the username
      * @param rawPassword the password
@@ -124,6 +127,9 @@ public class AuthService {
 
     /**
      * Persists authentication context to HTTP session.
+     * An existing session gets a new id first, so a session id known before sign-in
+     * cannot be used after it (session fixation). The session itself is kept, because
+     * it holds the Vaadin state of the open UI.
      *
      * @param auth the authenticated Authentication object
      */
@@ -132,13 +138,46 @@ public class AuthService {
         context.setAuthentication(auth);
         SecurityContextHolder.setContext(context);
 
-        final VaadinServletRequest vsr = (VaadinServletRequest) VaadinService.getCurrentRequest();
-        final VaadinServletResponse vsp = (VaadinServletResponse) VaadinService.getCurrentResponse();
-
-        if (vsr != null && vsp != null) {
-            final HttpServletRequest req = vsr.getHttpServletRequest();
-            final HttpServletResponse resp = vsp.getHttpServletResponse();
-            new HttpSessionSecurityContextRepository().saveContext(context, req, resp);
+        final Optional<HttpExchange> exchange = currentExchange();
+        if (exchange.isEmpty()) {
+            LOGGER.debug("No HTTP request, authentication is not saved to a session");
+            return;
         }
+
+        final HttpServletRequest request = exchange.get().request();
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
+        new HttpSessionSecurityContextRepository()
+                .saveContext(context, request, exchange.get().response());
     }
+
+    /**
+     * Finds the HTTP request and response being handled: the Spring request context first,
+     * then the Vaadin request, as {@code FailedLoginMonitor} does.
+     *
+     * @return the current request and response, or empty outside a request
+     */
+    private static Optional<HttpExchange> currentExchange() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            final HttpServletResponse response = attributes.getResponse();
+            if (response != null) {
+                return Optional.of(new HttpExchange(attributes.getRequest(), response));
+            }
+        }
+        if (VaadinService.getCurrentRequest() instanceof VaadinServletRequest vaadinRequest
+                && VaadinService.getCurrentResponse() instanceof VaadinServletResponse vaadinResponse) {
+            return Optional.of(
+                    new HttpExchange(vaadinRequest.getHttpServletRequest(), vaadinResponse.getHttpServletResponse()));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The HTTP request and response of the sign-in.
+     *
+     * @param request the current request
+     * @param response the response to the current request
+     */
+    private record HttpExchange(HttpServletRequest request, HttpServletResponse response) {}
 }

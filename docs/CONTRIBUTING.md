@@ -58,11 +58,11 @@ cp env.sample .env
 # At minimum, set:
 # DB_PASSWORD=your_password
 
-# 3. Start PostgreSQL
-docker-compose up -d postgres
+# 3. Start PostgreSQL (Docker, 127.0.0.1:5432)
+make start
 
-# 4. Run application
-./gradlew bootRun
+# 4. Run the application with the dev profile
+make dev
 ```
 
 ### Verify Setup
@@ -142,7 +142,7 @@ This project follows strict coding standards enforced by:
 ### Project-Specific Rules
 
 1. **Clean Architecture**: Respect layer boundaries
-    - `domain/`: Pure business logic, no external dependencies
+    - `domain/`: ports, use case interfaces and domain events; it depends on Spring only for `Pageable` and `ApplicationEvent` (see ADR-0003)
     - `service/`: Use cases implementation
     - `infrastructure/`: Technical implementations (JDBC, etc.)
     - `views/`: UI layer (Vaadin components)
@@ -282,7 +282,6 @@ Add section explaining how to run full stack with Docker Compose.
 3. **Update documentation** if needed:
     - README.md for user-facing changes
     - Javadoc for API changes
-    - CHANGELOG.md with your changes
 
 4. **Create Pull Request**:
     - Use descriptive title
@@ -315,7 +314,7 @@ Before submitting your PR, verify:
 
 - **Unit Tests**: Test single class in isolation (Mockito)
 - **Integration Tests**: Test with real database (TestContainers)
-- **UI Tests**: Check the rendered login and decks pages in a browser
+- **UI checks**: there are no automated browser tests; run `make demo` and click through the page you changed
 
 ### Naming Conventions
 
@@ -337,11 +336,12 @@ class CardJdbcAdapterIntegrationTest extends BaseIntegrationTest {
 
 ### Test Coverage
 
-Aim for:
+CI fails when line coverage of the `domain`, `model` and `service` packages drops below 50%
+(`jacocoTestCoverageVerification`, measured on unit tests). Vaadin views are not gated yet.
 
-- **Service layer**: 80%+ coverage
-- **Repository layer**: Integration tests for all operations
-- **Critical paths**: 100% coverage (authentication, payments, etc.)
+- New service code comes with unit tests.
+- A change to SQL comes with an integration test on PostgreSQL (Testcontainers).
+- A change to access rules or authentication comes with a test for the other user's case.
 
 ## Documentation
 

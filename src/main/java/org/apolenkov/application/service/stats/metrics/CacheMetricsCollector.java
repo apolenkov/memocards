@@ -6,6 +6,9 @@ import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.apolenkov.application.service.stats.event.CacheInvalidationEvent;
 import org.slf4j.Logger;
@@ -38,6 +41,12 @@ public class CacheMetricsCollector {
     private final MeterRegistry meterRegistry;
     private final Counter invalidationCounter;
     private final Timer invalidationTimer;
+
+    /**
+     * Strong references to the values behind the {@code cache.size} gauges.
+     * Micrometer holds a gauge value object only weakly, so without these the gauge would turn NaN after a GC.
+     */
+    private final Map<String, AtomicInteger> cacheSizes = new ConcurrentHashMap<>();
 
     // ==================== Constructor ====================
 
@@ -96,7 +105,11 @@ public class CacheMetricsCollector {
             }
 
         } catch (RuntimeException e) {
-            LOGGER.error("Failed to record cache invalidation metrics for event: {}", event, e);
+            LOGGER.error(
+                    "Failed to record cache invalidation metrics: type={}, reason={}",
+                    event.cacheType(),
+                    event.reason(),
+                    e);
         }
     }
 
@@ -165,14 +178,25 @@ public class CacheMetricsCollector {
      */
     public void recordCacheSize(final String cacheType, final int size) {
         try {
-            final List<Tag> tags =
-                    List.of(Tag.of(CACHE_TYPE_TAG, cacheType), Tag.of(APPLICATION_TAG, APPLICATION_VALUE));
-
-            meterRegistry.gauge("cache.size", tags, size);
+            final AtomicInteger sizeHolder = cacheSizes.computeIfAbsent(cacheType, this::registerSizeGauge);
+            sizeHolder.set(size);
 
         } catch (RuntimeException e) {
             LOGGER.error("Failed to record cache size metrics: type={}, size={}", cacheType, size, e);
         }
+    }
+
+    /**
+     * Creates the value holder for a cache type and registers its {@code cache.size} gauge once.
+     *
+     * @param cacheType the type of cache
+     * @return the holder that the gauge reads
+     */
+    private AtomicInteger registerSizeGauge(final String cacheType) {
+        final List<Tag> tags = List.of(Tag.of(CACHE_TYPE_TAG, cacheType), Tag.of(APPLICATION_TAG, APPLICATION_VALUE));
+        final AtomicInteger holder = new AtomicInteger();
+        meterRegistry.gauge("cache.size", tags, holder);
+        return holder;
     }
 
     /**
