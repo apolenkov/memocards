@@ -6,36 +6,29 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
-import org.aspectj.lang.JoinPoint;
-import org.aspectj.lang.annotation.AfterThrowing;
-import org.aspectj.lang.annotation.Aspect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * AOP aspect for advanced security audit and suspicious activity detection.
- * Monitors authentication failures, detects brute-force attempts, and tracks security events.
+ * Counts failed sign-ins per client address and raises the brute-force alert.
  *
- * <p>Features:
- * <ul>
- *   <li>Multiple failed login attempts detection (rate limiting)</li>
- *   <li>IP address tracking for security audit</li>
- *   <li>Brute-force attack detection</li>
- *   <li>Suspicious activity alerting</li>
- * </ul>
- *
- * <p>Part of comprehensive security monitoring (OWASP A07:2021 compliance).
+ * <p>It listens to Spring Security's authentication failure events, so it sees both ways to sign in:
+ * the login page, which calls {@code AuthService}, and a direct {@code POST /login} handled by form login.
  */
-@Aspect
 @Component
-public class SecurityAuditAspect {
+public class FailedLoginMonitor {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(SecurityAuditAspect.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(FailedLoginMonitor.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
     private static final Logger SECURITY_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.security");
 
@@ -54,38 +47,30 @@ public class SecurityAuditAspect {
     private int failedAttemptsWindowMinutes;
 
     /**
-     * Intercepts authentication failures to detect brute-force attacks.
-     * Logs IP address, tracks failure count, and alerts on suspicious activity.
+     * Records a failed sign-in, logs it with the client address and alerts once per window
+     * when the count reaches the limit.
      *
-     * @param joinPoint the intercepted authentication method
-     * @param exception the exception thrown during authentication
+     * @param event the failure event published by the authentication manager
      */
-    @AfterThrowing(
-            pointcut = "execution(* org.apolenkov.application.service.auth.AuthService.authenticateAndPersist(..))",
-            throwing = "exception")
-    public void logAuthenticationFailure(final JoinPoint joinPoint, final Exception exception) {
-        final Object[] args = joinPoint.getArgs();
-        if (args.length < 1) {
-            return;
-        }
+    @EventListener
+    public void onAuthenticationFailure(final AbstractAuthenticationFailureEvent event) {
+        final String username = event.getAuthentication().getName();
+        final Optional<HttpServletRequest> request = currentRequest();
+        final String ipAddress = request.map(HttpServletRequest::getRemoteAddr).orElse(UNKNOWN_VALUE);
+        final String userAgent =
+                request.map(current -> current.getHeader("User-Agent")).orElse(UNKNOWN_VALUE);
 
-        final String username = String.valueOf(args[0]);
-        final String ipAddress = getClientIpAddress();
-        final String userAgent = getUserAgent();
-
-        // Track failed attempt
         final Instant now = Instant.now();
         final FailedAttemptTracker tracker = failedLoginAttempts.computeIfAbsent(
                 ipAddress, k -> new FailedAttemptTracker(now, Duration.ofMinutes(failedAttemptsWindowMinutes)));
         final int attemptCount = tracker.recordFailure(now);
 
-        // Log with IP address for security audit
         AUDIT_LOGGER.warn(
                 "Failed login attempt: username={}, ip={}, attemptNumber={}, reason={}",
                 username,
                 ipAddress,
                 attemptCount,
-                exception.getClass().getSimpleName());
+                event.getException().getClass().getSimpleName());
 
         LOGGER.warn("Authentication failure: ip={}, attempts={}, userAgent={}", ipAddress, attemptCount, userAgent);
 
@@ -93,6 +78,17 @@ public class SecurityAuditAspect {
         if (attemptCount == maxFailedAttempts) {
             alertSuspiciousActivity(username, ipAddress, attemptCount, userAgent);
         }
+    }
+
+    /**
+     * Returns the failures counted for an address in its last window.
+     *
+     * @param address client address
+     * @return failures in the last window, zero if none were recorded
+     */
+    int failedAttemptsFrom(final String address) {
+        final FailedAttemptTracker tracker = failedLoginAttempts.get(address);
+        return tracker == null ? 0 : tracker.count();
     }
 
     /**
@@ -127,43 +123,20 @@ public class SecurityAuditAspect {
     }
 
     /**
-     * Extracts client IP address from current HTTP request.
+     * Finds the HTTP request being handled. The servlet container has already resolved
+     * {@code X-Forwarded-For} from trusted proxies only (server.forward-headers-strategy=native),
+     * so {@code getRemoteAddr()} is the client address and a client cannot spoof it.
      *
-     * @return client IP address or "unknown" if not available
+     * @return the current request, or empty outside a request
      */
-    private String getClientIpAddress() {
-        try {
-            final VaadinServletRequest vaadinRequest = (VaadinServletRequest) VaadinService.getCurrentRequest();
-            if (vaadinRequest != null) {
-                final HttpServletRequest request = vaadinRequest.getHttpServletRequest();
-
-                // The servlet container resolves X-Forwarded-For from trusted proxies only
-                // (server.forward-headers-strategy=native), so a client cannot spoof its address here.
-                return request.getRemoteAddr();
-            }
-        } catch (RuntimeException e) {
-            LOGGER.trace("Could not extract client IP address", e);
+    private static Optional<HttpServletRequest> currentRequest() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            return Optional.of(attributes.getRequest());
         }
-        return UNKNOWN_VALUE;
-    }
-
-    /**
-     * Extracts User-Agent header from current HTTP request.
-     *
-     * @return user agent string or "unknown" if not available
-     */
-    private String getUserAgent() {
-        try {
-            final VaadinServletRequest vaadinRequest = (VaadinServletRequest) VaadinService.getCurrentRequest();
-            if (vaadinRequest != null) {
-                final HttpServletRequest request = vaadinRequest.getHttpServletRequest();
-                final String userAgent = request.getHeader("User-Agent");
-                return userAgent != null ? userAgent : UNKNOWN_VALUE;
-            }
-        } catch (RuntimeException e) {
-            LOGGER.trace("Could not extract user agent", e);
+        if (VaadinService.getCurrentRequest() instanceof VaadinServletRequest vaadinRequest) {
+            return Optional.of(vaadinRequest.getHttpServletRequest());
         }
-        return UNKNOWN_VALUE;
+        return Optional.empty();
     }
 
     /**
@@ -230,6 +203,15 @@ public class SecurityAuditAspect {
          */
         boolean isOlderThan(final Instant cutoff) {
             return state.get().lastAttempt().isBefore(cutoff);
+        }
+
+        /**
+         * Returns the count of the last window.
+         *
+         * @return failures in the last window
+         */
+        int count() {
+            return state.get().count();
         }
 
         private record State(Instant windowStart, Instant lastAttempt, int count) {}

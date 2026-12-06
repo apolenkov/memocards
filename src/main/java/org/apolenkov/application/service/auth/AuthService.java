@@ -94,7 +94,7 @@ public class AuthService {
     /**
      * Performs authentication using Spring Security.
      * Handles different authentication failure scenarios with detailed audit logging.
-     * SecurityAuditAspect tracks additional context (IP, attempt count, user agent) via AOP.
+     * FailedLoginMonitor counts the failure by client address from the authentication failure event.
      *
      * @param username the username
      * @param rawPassword the password

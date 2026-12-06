@@ -21,6 +21,8 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
   nginx and Traefik were checked by hand with `curl`.
 - Which password reset notifier runs in which profile is tested with `ApplicationContextRunner`
   (`PasswordResetNotifierProfilesTest`).
+- Failed sign-ins are counted once each, from `POST /login` and from the login page
+  (`FailedLoginMonitorIntegrationTest`); the counting window is unit-tested in `FailedAttemptTrackerTest`.
 
 ## Coverage gate
 

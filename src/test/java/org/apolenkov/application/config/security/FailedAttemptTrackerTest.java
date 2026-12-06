@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
-import org.apolenkov.application.config.security.SecurityAuditAspect.FailedAttemptTracker;
+import org.apolenkov.application.config.security.FailedLoginMonitor.FailedAttemptTracker;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
