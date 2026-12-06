@@ -10,6 +10,9 @@
 #    A command that starts a shell itself is fine: in `docker exec NAME sh -c "a || b"` the quoted text is one argument of
 #    sh. The quoted text after `sh -c` or `bash -c` is not read; the same operators outside the quotes are reported.
 #    Text inside {{ }} and {% %} is not read either.
+#    It is a net for the usual slips, not a parser. `||`, `&&`, `2>`, `>&` and `$(` are found anywhere in the line; a
+#    single `|`, `>` or `>>` only with a space on both sides, and `;` only before a space or the end of the line. Text such as
+#    `docker ps >/tmp/x`, `a;b`, `a|b`, a backtick, `<` or a single `&` is not found.
 # 2. A shell task that uses bash syntax (pipefail, {1..30}, [[ ]], <( )) without `executable: /bin/bash`. Without it
 #    Ansible runs /bin/sh, which is dash on Debian and Ubuntu: `set -o pipefail` stops the task and `{1..30}` is not expanded.
 #
@@ -62,7 +65,7 @@ scan_bashisms() {
       line = $0
       if (line ~ /^[ ]*- (name|ansible\.builtin\.[a-z_]+):/) flush()
       if (line ~ /^[ ]*(-[ ]+)?(ansible\.builtin\.)?shell:/) is_shell = 1
-      if (line ~ /^[ ]*executable:/) has_exec = 1
+      if (line ~ /^[ ]*executable:[ ]*(\/usr)?\/bin\/bash[ ]*$/) has_exec = 1
       text = line
       sub(/^[ ]*/, "", text)
       gsub(/\{\{[^}]*\}\}/, "J", text)
@@ -120,6 +123,10 @@ cat >"$SAMPLE" <<'YML'
   ansible.builtin.shell:
     cmd: |
       for i in {1..30}; do echo $i; done
+- name: bad, an executable that is not bash
+  ansible.builtin.shell:
+    cmd: set -o pipefail; docker ps | grep x
+    executable: /bin/sh
 - name: fine, bash is named in args
   ansible.builtin.shell: |
     set -o pipefail
@@ -134,8 +141,8 @@ cat >"$SAMPLE" <<'YML'
   ansible.builtin.shell: docker ps | grep x
 YML
 found="$(scan_bashisms "$SAMPLE" | wc -l | tr -d ' ')"
-if [ "$found" != "2" ]; then
-  echo "check-command-shell-syntax: the self-test found $found line(s) of bash syntax in the shell samples, expected 2" >&2
+if [ "$found" != "3" ]; then
+  echo "check-command-shell-syntax: the self-test found $found line(s) of bash syntax in the shell samples, expected 3" >&2
   exit 1
 fi
 

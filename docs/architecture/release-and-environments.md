@@ -109,14 +109,18 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
   arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash and
   `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
-  replaces the value of every one whose name holds `PASSWORD`, `SECRET`, `TOKEN` or `KEY` with stars; the test puts a
-  password, a key and a token into the fake environment and checks that none of them reaches the output.
+  replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
+  test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
+  none of them reaches the output. A secret inside the value of another variable (a `DB_URL` with a password in it) is
+  not masked; no such variable is set today.
 - `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
   file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
   text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or
   `bash -c` is not read: there it is one argument of the shell that docker starts; the same operators outside the quotes
   are reported. A second rule finds a shell task that uses `pipefail`, `{1..30}`, `[[` or `<(` without
-  `executable: /bin/bash`: Ansible then runs `/bin/sh`, which is dash on Debian and Ubuntu.
+  `executable: /bin/bash`: Ansible then runs `/bin/sh`, which is dash on Debian and Ubuntu. The script is a text net, not a
+  parser: `|`, `>` and `>>` count only with a space on both sides and `;` only before a space or at the end of the line,
+  so `docker ps >/tmp/x` or `a;b` is not found.
 - The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
   variable wins over an env file that names another image (a throwaway project, two images).
   The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files. Not run: a real Docker, a

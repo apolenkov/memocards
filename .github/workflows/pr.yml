@@ -112,6 +112,7 @@ jobs:
       - name: Check the monitoring waits and diagnostics.yml against a fake docker
         run: scripts/check-monitoring-diagnostics.sh
 
-      # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments.
-      - name: Check that command tasks carry no shell syntax
+      # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments. A shell
+      # task that uses bash syntax needs executable: /bin/bash, because without it Ansible runs dash.
+      - name: Check that command and shell tasks match the module that runs them
         run: scripts/check-command-shell-syntax.sh
