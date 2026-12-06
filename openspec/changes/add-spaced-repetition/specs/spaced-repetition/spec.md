@@ -48,9 +48,18 @@ The system SHALL NOT promote a card in box 1 or higher, or change its due date, 
 - **WHEN** a card is answered hard and later the same day know
 - **THEN** the card is in box 1 and is due the next day
 
+### Requirement: The deck screen offers the due session
+
+The system SHALL offer, on the deck screen next to "Practice" (and in the actions menu that stands in for the buttons on a narrow screen), a button "Practice due cards" that opens the practice screen in due mode (the query parameter `mode=due`).
+
+#### Scenario: A narrow screen
+
+- **WHEN** the deck screen is shown on a screen narrower than the width at which the buttons are hidden
+- **THEN** the actions menu has the item "Practice due cards" and it opens the due session
+
 ### Requirement: A due session lists due cards first
 
-The system SHALL offer, on the deck screen next to "Practice", a button "Practice due cards" that opens the practice screen in due mode (the query parameter `mode=due`), and in that mode the session lists the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, at most `app.practice.max-due-per-session` of them (50 by default), followed by new cards. The deck of a card SHALL be the deck in which the card is now.
+In due mode the session SHALL list the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, at most `app.practice.max-due-per-session` of them (50 by default), followed by new cards. The deck of a card SHALL be the deck in which the card is now.
 
 #### Scenario: Due cards in order
 
@@ -74,7 +83,7 @@ The system SHALL offer, on the deck screen next to "Practice", a button "Practic
 
 ### Requirement: A due session is not the ordinary practice
 
-The system SHALL start in due mode only the due session and no ordinary session, and SHALL start the ordinary session when the practice screen is opened without that mode or with another value. It SHALL keep the order of a due session as listed, SHALL NOT shuffle it or cut it to the default session size, and SHALL start it for a deck in which every card is marked known. When nothing is due and no new card is allowed, the action SHALL show a message and start no session.
+The system SHALL start in due mode only the due session and no ordinary session, and SHALL start the ordinary session when the practice screen is opened without that mode or with another value. It SHALL keep the order of a due session as listed, SHALL NOT shuffle it or cut it to the default session size, and SHALL start it for a deck in which every card is marked known.
 
 #### Scenario: A deck in which every card is known
 
@@ -96,10 +105,14 @@ The system SHALL start in due mode only the due session and no ordinary session,
 - **WHEN** a due session with more cards than the default session size starts
 - **THEN** all its cards are shown in the listed order
 
+### Requirement: Nothing to practice is said, not shown as an empty card
+
+When nothing is due and no new card is allowed, the practice screen in due mode SHALL show a message and a way back to the deck in place of the practice panels, and SHALL start no session.
+
 #### Scenario: Nothing to practice
 
-- **WHEN** no card is due and no new card is allowed
-- **THEN** the action shows a message and no session starts
+- **WHEN** no card is due and no new card is allowed, including when the address of the due mode is reloaded
+- **THEN** the practice screen shows a message and a way back to the deck, no practice panel is shown and no session starts
 
 ### Requirement: New cards are limited per day
 
