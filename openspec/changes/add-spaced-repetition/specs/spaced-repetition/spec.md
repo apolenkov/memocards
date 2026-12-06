@@ -50,7 +50,7 @@ The system SHALL NOT promote a card in box 1 or higher, or change its due date, 
 
 ### Requirement: A due session lists due cards first
 
-The system SHALL offer, next to the existing practice, a start action "Practice due cards" whose session lists the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, at most `app.practice.max-due-per-session` of them (50 by default), followed by new cards. The deck of a card SHALL be the deck in which the card is now.
+The system SHALL offer, on the deck screen next to "Practice", a button "Practice due cards" that opens the practice screen in due mode (the query parameter `mode=due`), and in that mode the session lists the cards of the deck that have a schedule with a due date up to today, ordered by due date, then by box (lower first), then by card id, at most `app.practice.max-due-per-session` of them (50 by default), followed by new cards. The deck of a card SHALL be the deck in which the card is now.
 
 #### Scenario: Due cards in order
 
@@ -74,12 +74,22 @@ The system SHALL offer, next to the existing practice, a start action "Practice 
 
 ### Requirement: A due session is not the ordinary practice
 
-The system SHALL keep the order of a due session as listed, SHALL NOT shuffle it or cut it to the default session size, and SHALL start it for a deck in which every card is marked known. When nothing is due and no new card is allowed, the action SHALL show a message and start no session.
+The system SHALL start in due mode only the due session and no ordinary session, and SHALL start the ordinary session when the practice screen is opened without that mode or with another value. It SHALL keep the order of a due session as listed, SHALL NOT shuffle it or cut it to the default session size, and SHALL start it for a deck in which every card is marked known. When nothing is due and no new card is allowed, the action SHALL show a message and start no session.
 
 #### Scenario: A deck in which every card is known
 
-- **WHEN** every card of a deck is marked known and some are due
-- **THEN** the due session lists the due cards and the congratulation for a fully known deck is not shown during it
+- **WHEN** every card of a deck is marked known, some are due, and the user presses "Practice due cards" on the deck screen
+- **THEN** the due session lists the due cards and the congratulation for a fully known deck is not shown on the way in or during the session
+
+#### Scenario: A mixed deck
+
+- **WHEN** the user opens the practice screen in due mode for a deck with known and unknown cards
+- **THEN** only the due session starts; no ordinary session is started and dropped
+
+#### Scenario: Opened without the mode
+
+- **WHEN** the practice screen is opened with no mode, or with an unknown one
+- **THEN** the ordinary session starts as before
 
 #### Scenario: The order is kept
 
@@ -109,6 +119,16 @@ The system SHALL add to the due session only as many new cards (cards of the dec
 
 - **WHEN** a deck has 30 due cards and 40 new cards and the limit is ten
 - **THEN** the session lists the due cards and ten new cards
+
+#### Scenario: A new card's first answer counts
+
+- **WHEN** a card without a schedule is answered for the first time
+- **THEN** it counts as introduced on that day for the limit of its deck
+
+#### Scenario: The first answer of a taken-over card does not count
+
+- **WHEN** a card taken over from the known list is answered know for the first time
+- **THEN** it moves from box 2 to box 3 and the count of cards introduced that day does not change
 
 ### Requirement: Answers are recorded with the session
 
