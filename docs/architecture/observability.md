@@ -18,7 +18,7 @@
 ## Alerting
 - Prometheus rules in [alerts.yml](../../infrastructure/prometheus/alerts.yml), for example:
   - `HighErrorRate`: more than 1% of requests return 5xx over 5 minutes
-  - `HighResponseTime`: p95 latency above 500 ms for 10 minutes
+  - `HighResponseTime`: p95 latency above 500 ms for 10 minutes, without `/actuator` requests
   - connection pool, JVM heap, CPU, memory and disk usage, and health of Loki, Promtail, Prometheus and Grafana
 - Runbooks: see [operations-runbooks.md](./operations-runbooks.md).
 

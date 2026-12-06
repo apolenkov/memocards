@@ -6,7 +6,7 @@ the numbers that come from configuration are marked with their source.
 ## Performance
 
 - Target p95 latency: `/decks` page under 400 ms, card save under 200 ms.
-- Watched by the `HighResponseTime` alert: p95 above 500 ms for 10 minutes
+- Watched by the `HighResponseTime` alert: p95 above 500 ms for 10 minutes, `/actuator` requests left out
   ([alerts.yml](../../infrastructure/prometheus/alerts.yml)). Vaadin sends most UI requests to one endpoint,
   so the alert covers the UI as a whole, not a single page.
 - The card list of a deck is paged: 50 cards per page (`PAGINATION_PAGE_SIZE`).

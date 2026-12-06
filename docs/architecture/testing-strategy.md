@@ -16,8 +16,11 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 - Integration tests extend `BaseIntegrationTest`: one PostgreSQL container per run, Flyway migrations applied.
 - Access rules are tested for the other user's case, not only the owner's
   (`DeckOwnershipIntegrationTest`, `CardUseCaseServiceTest`, `DeckUseCaseServiceTest`).
-- Actuator access and security headers are tested through the Spring Security filter chain with MockMvc
-  (`ActuatorSecurityIntegrationTest`). Headers on Vaadin pages were checked by hand with `curl`.
+- Actuator access, health details by role, and the CSP and `nosniff` headers are tested through the Spring
+  Security filter chain with MockMvc (`ActuatorSecurityIntegrationTest`). Headers on Vaadin pages and behind
+  nginx and Traefik were checked by hand with `curl`.
+- Which password reset notifier runs in which profile is tested with `ApplicationContextRunner`
+  (`PasswordResetNotifierProfilesTest`).
 
 ## Coverage gate
 
