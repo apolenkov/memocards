@@ -223,6 +223,11 @@ extensions.configure<SonarLintExtension> {
     languages { include("java") }
 }
 
+// The vulnerability database comes from the NVD; a key from the environment raises its request limit.
+dependencyCheck {
+    nvd.apiKey.set(providers.environmentVariable("NVD_API_KEY"))
+}
+
 jacoco {
     toolVersion = providers.gradleProperty("jacocoVersion").get()
 }
