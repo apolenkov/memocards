@@ -337,8 +337,9 @@ sequenceDiagram
 ```
 
 **How it works:**
-1. **Immediate invalidation.** Every event drops the cached entries of its deck at once. Nothing is skipped
-   or delayed, so a stale count cannot outlive the event that made it stale.
+1. **Immediate invalidation.** Every event drops the cached entries of its deck at once; nothing is skipped
+   or delayed. The listener runs before the transaction commits, so a page that loads the count between the
+   invalidation and the commit can cache the old number until the next event or the TTL.
 2. **Smart invalidation.** A progress change leaves the `ALL` filter count alone and drops only the
    `KNOWN_ONLY` and `UNKNOWN_ONLY` counts. Deleting a deck drops all of its counts.
 3. **Server push.** The deck page refreshes through `UI.access()`; a pending flag merges repeated refreshes into one.

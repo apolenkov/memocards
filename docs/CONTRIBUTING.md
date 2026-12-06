@@ -314,7 +314,7 @@ Before submitting your PR, verify:
 
 - **Unit Tests**: Test single class in isolation (Mockito)
 - **Integration Tests**: Test with real database (TestContainers)
-- **UI Tests**: Check the rendered login and decks pages in a browser
+- **UI checks**: there are no automated browser tests; run `make demo` and click through the page you changed
 
 ### Naming Conventions
 

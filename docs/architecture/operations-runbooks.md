@@ -32,7 +32,7 @@ Commands:
 
 Commands:
 - `docker compose logs prometheus --since=10m`
-- `curl -s http://localhost:9090/prometheus/-/healthy`
+- `curl -s http://localhost:9090/-/healthy`
 
 ## Loki Ingest Delay
 - Check promtail connectivity and positions
@@ -50,4 +50,5 @@ Commands:
 - `find ./logs -type f -mtime +7 -delete`
 
 ## Alert Ownership
-- Primary: Platform owner; Secondary: On-call developer.
+- The repository owner. There is no on-call rotation, and Alertmanager has no notification channel set up, so
+  look at the Alertmanager page and Grafana yourself (see `infrastructure/alertmanager/alertmanager.yml`).

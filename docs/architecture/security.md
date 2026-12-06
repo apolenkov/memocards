@@ -47,7 +47,9 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   AND expires_at > now` before it changes the password, so of two requests with the same token only one succeeds
   (`PasswordResetIntegrationTest` runs them in parallel). A second request within 5 minutes is ignored.
 - The new password is hashed as typed, the same as at registration and sign-in.
-- The reset page never puts the token into an error: the error handler logs a fixed label instead.
+- The reset page never puts the token into an error: the error handler logs a fixed label instead, and the
+  route that the error handler and the error page log is masked (`RouteConstants.maskForLog`). The reset
+  link itself is a path, so the access logs of nginx and Traefik record it; keep those logs private.
 - The page shows the same message for any email.
 - Delivery: in the `dev` profile and in `make demo` the link is written to the log. Other profiles have no
   email channel yet (see gaps).
@@ -82,7 +84,9 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 ## Logging
 
 - The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests and deck changes.
-  It goes to `audit.log` only. Promtail reads container output, so audit lines are not in Loki or Grafana.
+  It goes to `audit.log` only, which lives in `/app/logs` in the container, mounted from `APP_LOGS_PATH` on the
+  host (default `./logs`). Files are rotated daily and kept for 365 days or 5 GB. Promtail reads container
+  output, so audit lines are not in Loki or Grafana, and nothing copies the file off the host.
 - Sign-in, failed sign-in, logout and session events in the audit log keep the login name, and so does the
   brute-force alert: it is needed to investigate password guessing.
 - Other lines the application writes, at every level, carry numeric ids instead of emails, deck titles, card text
@@ -105,13 +109,13 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Dependencies
 
-- The graduation release `v0.9.1` has two known flaws that are fixed on `master`: the reset token was shown to the
-  requester, and a deck could be read or changed by id without an ownership check.
 - Dependabot opens monthly update pull requests for Gradle, npm, GitHub Actions and Docker Compose images.
 - OWASP Dependency-Check and the Trivy image scan run from the Security Audit workflow on demand.
 
 ## Known gaps
 
+- The graduation release `v0.9.1` has two flaws that are fixed on `master`: the reset token was shown to the
+  requester, and a deck could be read or changed by id without an ownership check.
 - No email delivery for password reset links outside the `dev` profile and `make demo`.
 - Failed sign-ins are logged and alerted, not throttled or locked.
 - Password reset requests are limited per account (one per 5 minutes), not per client address.

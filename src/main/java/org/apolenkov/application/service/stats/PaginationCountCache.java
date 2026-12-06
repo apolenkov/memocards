@@ -216,8 +216,9 @@ public class PaginationCountCache {
      *   <li>Selective: Only KNOWN_ONLY and UNKNOWN_ONLY filters are invalidated</li>
      * </ul>
      *
-     * <p>Every event invalidates immediately. An invalidation is never skipped, so a stale count cannot
-     * outlive the event that made it stale.
+     * <p>Every event invalidates immediately; an invalidation is never skipped or delayed. The listener runs
+     * before the transaction commits, so a count loaded between the invalidation and the commit can stay cached
+     * until the next event or the TTL.
      *
      * @param event progress changed event
      */
