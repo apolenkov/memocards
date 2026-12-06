@@ -31,7 +31,7 @@ groups:
       # High Response Time (P95)
       - alert: HighResponseTime
         expr: |
-          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le)) * 1000 > 500
+          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])) by (le)) * 1000 > 500
         for: 10m
         labels:
           severity: warning
@@ -43,7 +43,7 @@ groups:
       # Critical Response Time (P95)
       - alert: CriticalResponseTime
         expr: |
-          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le)) * 1000 > 1000
+          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])) by (le)) * 1000 > 1000
         for: 5m
         labels:
           severity: critical
