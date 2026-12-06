@@ -683,25 +683,7 @@ Target: < количество CPU ядер
 
 ---
 
-### 10.3 Audit Errors
-
-```
-Источник: Loki
-Фильтр: {container=~"memocards-app.*"} | json | level=~"ERROR|WARN" | 
-        logger=~"org.apolenkov.application.audit|audit"
-```
-
-**Что это значит?**
-- Ошибки и предупреждения из audit лога
-- **Критично для безопасности!**
-
-**Когда смотреть?**
-- При подозрении на нарушения безопасности
-- Проверка действий пользователей
-
----
-
-### 10.4 INFO Logs
+### 10.3 INFO Logs
 
 ```
 Источник: Loki
@@ -714,7 +696,7 @@ Target: < количество CPU ядер
 
 ---
 
-### 10.5 All Application Logs
+### 10.4 All Application Logs
 
 ```
 Источник: Loki
