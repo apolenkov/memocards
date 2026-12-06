@@ -100,8 +100,8 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   the image pull. Eight cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
   that ran before, a restarting container, two runs limited by tags, and Grafana that never gets healthy or is switched off.
   It also checks the backups and the files that the rescue block restores.
-- The Grafana check of `deploy.yml`, the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) and the
-  Grafana check use the same `tasks/wait_container.yml` with `wait_required: false`: they only inform, and the summary shows
+- The Grafana check of `deploy.yml` and the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) use
+  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform, and the summary shows
   the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`). Traefik has no
   healthcheck and is read by its status. The route check of the role carries the extra tag `routes`, so a test can skip it.
 - `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
