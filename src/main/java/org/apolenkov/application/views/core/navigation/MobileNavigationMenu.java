@@ -47,15 +47,11 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MobileNavigationMenu.class);
 
-    // ==================== Constants ====================
-
     private static final String ARIA_LABEL_ATTRIBUTE = "aria-label";
     private static final String ROLE_ATTRIBUTE = "role";
     private static final String BUTTON_ROLE = "button";
     private static final String TABINDEX_ATTRIBUTE = "tabindex";
     private static final String TABINDEX_VALUE = "0";
-
-    // ==================== Dependencies ====================
 
     private final transient TopMenuAuthService authService;
     private final transient TopMenuLogoutDialog logoutDialog;
@@ -67,8 +63,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
 
     // Tracks authentication state to prevent unnecessary refreshes
     private boolean wasAuthenticated = false;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new MobileNavigationMenu with required dependencies.
@@ -88,8 +82,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         this.practiceSettingsService = settingsService;
         this.settingsComponents = settingsComponentsService;
     }
-
-    // ==================== Lifecycle ====================
 
     /**
      * Initializes the menu components when attached to the UI.
@@ -151,8 +143,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
             wasAuthenticated = isAuthenticated;
         }
     }
-
-    // ==================== Menu Creation ====================
 
     /**
      * Creates menu for authenticated users.
@@ -230,8 +220,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         add(actionsContainer);
     }
 
-    // ==================== Section Creators ====================
-
     /**
      * Creates the header section with favicon, app title, and close button.
      *
@@ -282,8 +270,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         greeting.add(greetingSpan);
         return greeting;
     }
-
-    // ==================== SideNavItem Creators ====================
 
     /**
      * Creates decks navigation button.
@@ -353,8 +339,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         return item;
     }
 
-    // ==================== Action Buttons (Non-Navigation) ====================
-
     /**
      * Creates settings button with dialog handler.
      * Uses Button instead of SideNavItem since it opens a dialog, not navigation.
@@ -401,8 +385,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         button.getElement().setAttribute(CoreConstants.DATA_TEST_ID_ATTRIBUTE, CoreConstants.NAV_LOGOUT_TEST_ID);
         return button;
     }
-
-    // ==================== Helper Methods ====================
 
     /**
      * Closes the drawer using native Vaadin approach.
@@ -504,8 +486,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
 
         return closeButton;
     }
-
-    // ==================== Locale Change Observer ====================
 
     /**
      * Refreshes menu items when locale changes to update translations.

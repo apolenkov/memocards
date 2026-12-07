@@ -36,8 +36,6 @@ public class CacheMetricsCollector {
     private static final String REASON_TAG = "reason";
     private static final String RESULT_TAG = "result";
 
-    // ==================== Fields ====================
-
     private final MeterRegistry meterRegistry;
     private final Counter invalidationCounter;
     private final Timer invalidationTimer;
@@ -47,8 +45,6 @@ public class CacheMetricsCollector {
      * Micrometer holds a gauge value object only weakly, so without these the gauge would turn NaN after a GC.
      */
     private final Map<String, AtomicInteger> cacheSizes = new ConcurrentHashMap<>();
-
-    // ==================== Constructor ====================
 
     /**
      * Creates CacheMetricsCollector with required dependencies.
@@ -71,8 +67,6 @@ public class CacheMetricsCollector {
 
         LOGGER.info("CacheMetricsCollector initialized with MeterRegistry");
     }
-
-    // ==================== Event Listeners ====================
 
     /**
      * Handles cache invalidation events and records metrics.
@@ -112,8 +106,6 @@ public class CacheMetricsCollector {
                     e);
         }
     }
-
-    // ==================== Public API ====================
 
     /**
      * Records cache invalidation timing.

@@ -26,15 +26,11 @@ public class DeckUseCaseService implements DeckUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckUseCaseService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final DeckRepository deckRepository;
     private final CardRepository cardRepository;
     private final Validator validator;
     private final ApplicationEventPublisher eventPublisher;
     private final DeckAccessGuard accessGuard;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates service with required dependencies.
@@ -74,8 +70,6 @@ public class DeckUseCaseService implements DeckUseCase {
         this.eventPublisher = eventPublisherValue;
         this.accessGuard = accessGuardValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Returns decks owned by specific user.

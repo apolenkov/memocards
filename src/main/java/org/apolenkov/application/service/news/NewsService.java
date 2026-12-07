@@ -23,12 +23,8 @@ public class NewsService implements NewsUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(NewsService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final NewsRepository newsRepository;
     private final AdminAccessGuard adminAccessGuard;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates NewsService with required repository dependency.
@@ -40,8 +36,6 @@ public class NewsService implements NewsUseCase {
         this.newsRepository = newsRepositoryValue;
         this.adminAccessGuard = adminAccessGuardValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Gets all news items ordered by creation date (newest first).

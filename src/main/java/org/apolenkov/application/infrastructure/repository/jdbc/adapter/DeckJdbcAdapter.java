@@ -36,8 +36,6 @@ public class DeckJdbcAdapter implements DeckRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckJdbcAdapter.class);
 
-    // ==================== Row Mappers ====================
-
     /**
      * RowMapper for DeckDto.
      */
@@ -52,11 +50,7 @@ public class DeckJdbcAdapter implements DeckRepository {
         return DeckDto.forExistingDeck(id, userId, title, description, createdAt, updatedAt);
     };
 
-    // ==================== Fields ====================
-
     private final JdbcTemplate jdbcTemplate;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates adapter with JdbcTemplate dependency.
@@ -71,8 +65,6 @@ public class DeckJdbcAdapter implements DeckRepository {
         this.jdbcTemplate = jdbcTemplateValue;
     }
 
-    // ==================== Private Methods ====================
-
     /**
      * Converts DeckDto to domain Deck model.
      *
@@ -85,8 +77,6 @@ public class DeckJdbcAdapter implements DeckRepository {
         deck.setUpdatedAt(deckDto.updatedAt());
         return deck;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Retrieves all decks from database.

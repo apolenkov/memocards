@@ -36,8 +36,6 @@ import org.apolenkov.application.views.core.navigation.MobileNavigationMenu;
 @AnonymousAllowed
 public class PublicLayout extends AppLayout implements AfterNavigationObserver {
 
-    // ==================== Dependencies ====================
-
     private final LanguageSwitcher desktopLanguageSwitcher;
     private final MobileLanguageSwitcher mobileLanguageSwitcher;
     private final MobileNavigationMenu mobileNavigationMenu;
@@ -46,8 +44,6 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
     // References to layouts for onAttach
     private HorizontalLayout desktopNavbarRight;
     private HorizontalLayout mobileNavbarRight;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new PublicLayout with required components.
@@ -67,8 +63,6 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
         this.mobileNavigationMenu = mobileNavMenu;
         this.desktopNavigationBar = desktopNavBar;
     }
-
-    // ==================== Lifecycle ====================
 
     /**
      * Initializes the layout components after dependency injection is complete.
@@ -110,8 +104,6 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
         setDrawerOpened(false);
     }
 
-    // ==================== Drawer Setup (Mobile) ====================
-
     /**
      * Sets up the drawer slot with mobile navigation menu.
      * Drawer automatically becomes overlay on small screens (managed by Vaadin).
@@ -119,8 +111,6 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
     private void setupDrawer() {
         addToDrawer(mobileNavigationMenu);
     }
-
-    // ==================== Navbar Setup (Desktop + Mobile) ====================
 
     /**
      * Sets up navbar with responsive layouts.
@@ -226,8 +216,6 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
         anchor.add(textLogo);
         return anchor;
     }
-
-    // ==================== Lifecycle Callbacks ====================
 
     /**
      * Handles post-navigation processing for the layout.
