@@ -78,6 +78,14 @@ check_deploy "tag in app_image wins over app_version" "{\"app_image\":\"$REPO:0.
 check_deploy "app_image with a digest"                "{\"app_image\":\"$REPO@$DIGEST\"}"                             "$REPO@$DIGEST"
 check_deploy "registry with a port, app_version=0.3"  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}'  "localhost:5000/memocards:0.3"
 
+# A release tag carries dots and hyphens. It must arrive whole on every path: a reference that is split on
+# either character, or on the colon of a registry port, starts a different image.
+for tag in v1.2.3-rc.1 sha-abc1234; do
+  check_deploy "app_version=$tag"                     "{\"app_version\":\"$tag\"}"                                      "$REPO:$tag"
+  check_deploy "app_image tag $tag"                   "{\"app_image\":\"$REPO:$tag\"}"                                  "$REPO:$tag"
+  check_deploy "registry with a port, $tag"           "{\"app_image\":\"localhost:5000/memocards\",\"app_version\":\"$tag\"}" "localhost:5000/memocards:$tag"
+done
+
 # The rollback (tasks/rollback.yml, imported by the rescue block of deploy.yml) starts the previous image with APP_IMAGE set
 # to its ID in the process environment, after it put the old .env and docker-compose.yml back. docker compose lets the process environment outrank the .env file, so the old image starts
 # even when the .env names only a repository or still names the failed release.
@@ -95,6 +103,12 @@ grep -v '^APP_IMAGE=' "$ROOT/env.sample" >"$WORK/app/unset.env"
 report "compose: env.sample as shipped"               "$REPO:latest" "$(dev_image "$ROOT/env.sample")"
 report "compose: APP_IMAGE unset, APP_VERSION=0.5"    "$REPO:0.5"    "$(dev_image "$WORK/app/version.env")"
 report "compose: APP_IMAGE is a full reference, wins" "$REPO:0.7"    "$(dev_image "$WORK/app/full.env")"
+for tag in v1.2.3-rc.1 sha-abc1234; do
+  { cat "$WORK/app/unset.env"; echo "APP_VERSION=$tag"; } >"$WORK/app/version.env"
+  { cat "$WORK/app/unset.env"; echo "APP_IMAGE=$REPO:$tag"; } >"$WORK/app/full.env"
+  report "compose: APP_VERSION=$tag"                  "$REPO:$tag"   "$(dev_image "$WORK/app/version.env")"
+  report "compose: APP_IMAGE tag $tag"                "$REPO:$tag"   "$(dev_image "$WORK/app/full.env")"
+done
 
 # The playbooks and roles take the image from app_image_ref. A bare app_image there pulls an image without the tag,
 # and a task that sets app_image or app_image_ref itself is ignored when --extra-vars give the same name.
