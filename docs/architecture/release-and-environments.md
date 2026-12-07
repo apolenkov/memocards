@@ -27,8 +27,8 @@ There is no separate staging environment.
   local run reads `APP_VERSION` only after that line is removed. An `.env` written by an earlier version of the
   template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
 - `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
-  the template with Ansible and lets `docker compose` resolve the image of the app service. Seven combinations of
-  `app_image` and `app_version` are covered, among them a digest and a registry with a port. It also checks that
+  the template with Ansible and lets `docker compose` resolve the image of the app service. The cases combine `app_image`
+  and `app_version`, among them a digest, a registry with a port, and tags with dots and hyphens. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
 - `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
   and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
