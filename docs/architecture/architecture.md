@@ -225,6 +225,7 @@ erDiagram
     decks ||--o{ deck_daily_stats : "tracks"
     decks ||--o{ known_cards : "marks"
     cards ||--o{ known_cards : "is known in"
+    cards ||--o| card_schedules : "is scheduled by"
 
     users {
         bigserial id PK
@@ -280,6 +281,16 @@ erDiagram
         bigint card_id FK
     }
 
+    card_schedules {
+        bigint card_id PK,FK
+        smallint box "0..7"
+        date due_date
+        int lapses
+        int reviews
+        date introduced_on
+        date last_reviewed_on
+    }
+
     deck_daily_stats {
         bigint deck_id PK,FK
         date date PK
@@ -307,6 +318,7 @@ erDiagram
 - `decks` to `cards` (1:N): a deck contains many cards
 - `known_cards` marks a card as learned in a deck (unique per deck and card); the statistics queries read it
 - `deck_daily_stats` keeps one row per deck and day
+- `card_schedules` keeps the review schedule, at most one row per card; the deck of a card is read from `cards`
 - `news` stands alone; only administrators write it
 - The practice defaults (cards per session, order, direction) are not stored: they live in the browser session
 
@@ -329,8 +341,8 @@ sequenceDiagram
 
     User->>UI: Finish a practice session
     UI->>Service: recordSession(sessionData)
-    Service->>Service: check the deck belongs to the user<br/>and every known card is in that deck
-    Service->>DB: INSERT/UPDATE deck_daily_stats, INSERT known_cards
+    Service->>Service: check the deck belongs to the user<br/>and every known and hard card is in that deck
+    Service->>DB: INSERT/UPDATE deck_daily_stats, INSERT known_cards,<br/>INSERT/UPDATE card_schedules (one transaction)
     Service->>Events: publish ProgressChangedEvent(deckId)
     Events->>Cache: onProgressChanged(event)
     Cache->>Cache: drop the entries of this deck
