@@ -21,7 +21,6 @@ plugins {
     id("com.vaadin")
 
     id("io.spring.dependency-management")
-    id("org.owasp.dependencycheck")
 
     id("com.diffplug.spotless")
     id("name.remal.sonarlint")

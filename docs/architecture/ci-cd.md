@@ -9,7 +9,7 @@
 | CI | `ci.yml` | push to `master`, manual | The Test Suite |
 | Main Branch Tests | `main.yml` | tag `v*.*.*`, manual | The Test Suite |
 | Test Suite | `test.yml` | called by the workflows above | Three jobs: code quality, unit tests, integration tests |
-| Security Audit | `security.yml` | manual | OWASP Dependency-Check, a vulnerability summary and a Trivy scan of the `latest` image; findings do not fail the run |
+| Security Audit | `security.yml` | pull request to `master` that changes dependencies or the build, every Monday, manual | OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json` (no key needed; a known vulnerability fails the run); a Trivy scan of the `latest` image, manual only |
 | Cleanup PR Caches | `cleanup-caches.yml` | pull request closed | Deletes the caches of that pull request |
 
 The jobs of the Test Suite:
@@ -32,5 +32,5 @@ The pipeline does not build, push or deploy the image.
 - Unit and integration tests must pass
 - Coverage floor: domain, model and service packages ≥ 50% lines on unit tests (`jacocoTestCoverageVerification`)
 - Lint: zero errors (Spotless, Checkstyle, PMD, SpotBugs, SonarLint)
-- Not a gate yet: the OWASP Dependency-Check and Trivy scans run only when started by hand, and their findings do not fail the run
+- Dependency scan: a known vulnerability in a library the application ships or in `package-lock.json` fails the Security Audit; the Trivy scan of the image runs only when started by hand, and its findings do not fail the run
 - Not in the pipeline: image signing, an image scan on pull requests, automatic deploy
