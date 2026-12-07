@@ -336,7 +336,7 @@ class CardJdbcAdapterIntegrationTest extends BaseIntegrationTest {
 
 ### Test Coverage
 
-CI fails when line coverage of the `domain`, `model` and `service` packages drops below 60%
+CI fails when line coverage of the `domain`, `model` and `service` packages drops below 63%
 (`jacocoTestCoverageVerification`, measured on unit tests). Vaadin views are not gated yet.
 
 - New service code comes with unit tests.
