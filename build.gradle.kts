@@ -21,7 +21,6 @@ plugins {
     id("com.vaadin")
 
     id("io.spring.dependency-management")
-    id("org.owasp.dependencycheck")
 
     id("com.diffplug.spotless")
     id("name.remal.sonarlint")
@@ -305,7 +304,7 @@ tasks.jacocoTestCoverageVerification {
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.50".toBigDecimal()
+                minimum = "0.63".toBigDecimal()
             }
         }
     }

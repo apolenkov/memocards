@@ -35,21 +35,6 @@ public class UserJdbcAdapter implements UserRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserJdbcAdapter.class);
 
-    // ==================== Row Mappers ====================
-
-    /**
-     * RowMapper for UserDto.
-     */
-    private static final RowMapper<UserDto> USER_ROW_MAPPER = (rs, rowNum) -> {
-        final Long id = rs.getLong("id");
-        final String email = rs.getString("email");
-        final String passwordHash = rs.getString("password_hash");
-        final String name = rs.getString("name");
-        final LocalDateTime createdAt = rs.getObject("created_at", LocalDateTime.class);
-
-        return UserDto.forExistingUser(id, email, passwordHash, name, createdAt, new HashSet<>());
-    };
-
     /**
      * RowMapper for UserDto with roles (optimized single query).
      * Extracts user data and roles from a single result set using PostgreSQL array.
@@ -74,16 +59,7 @@ public class UserJdbcAdapter implements UserRepository {
         return UserDto.forExistingUser(id, email, passwordHash, name, createdAt, roles);
     };
 
-    /**
-     * RowMapper for user roles.
-     */
-    private static final RowMapper<String> ROLE_ROW_MAPPER = (rs, rowNum) -> rs.getString("role");
-
-    // ==================== Fields ====================
-
     private final JdbcTemplate jdbcTemplate;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates adapter with JdbcTemplate dependency.
@@ -97,8 +73,6 @@ public class UserJdbcAdapter implements UserRepository {
         }
         this.jdbcTemplate = jdbcTemplateValue;
     }
-
-    // ==================== Private Methods ====================
 
     /**
      * Converts UserDto to domain User model.
@@ -114,8 +88,6 @@ public class UserJdbcAdapter implements UserRepository {
         return user;
     }
 
-    // ==================== Public API ====================
-
     /**
      * Retrieves all users from database.
      *
@@ -125,11 +97,9 @@ public class UserJdbcAdapter implements UserRepository {
     public List<User> findAll() {
         LOGGER.debug("Retrieving all users");
         try {
-            final List<UserDto> userDtos = jdbcTemplate.query(UserSqlQueries.SELECT_ALL_USERS, USER_ROW_MAPPER);
-            return userDtos.stream()
-                    .map(this::loadUserRoles)
-                    .map(UserJdbcAdapter::toModel)
-                    .toList();
+            final List<UserDto> userDtos =
+                    jdbcTemplate.query(UserSqlQueries.SELECT_ALL_USERS_WITH_ROLES, USER_WITH_ROLES_ROW_MAPPER);
+            return userDtos.stream().map(UserJdbcAdapter::toModel).toList();
         } catch (DataAccessException e) {
             throw new UserRetrievalException("Failed to retrieve all users", e);
         }
@@ -300,23 +270,5 @@ public class UserJdbcAdapter implements UserRepository {
         jdbcTemplate.batchUpdate(
                 UserSqlQueries.INSERT_USER_ROLE,
                 roles.stream().map(role -> new Object[] {userId, role}).toList());
-    }
-
-    /**
-     * Loads user roles from database.
-     *
-     * @param userDto user DTO to load roles for
-     * @return user DTO with loaded roles
-     */
-    private UserDto loadUserRoles(final UserDto userDto) {
-        if (userDto.id() == null) {
-            return userDto;
-        }
-
-        final Set<String> roles =
-                new HashSet<>(jdbcTemplate.query(UserSqlQueries.SELECT_USER_ROLES, ROLE_ROW_MAPPER, userDto.id()));
-
-        return UserDto.forExistingUser(
-                userDto.id(), userDto.email(), userDto.passwordHash(), userDto.name(), userDto.createdAt(), roles);
     }
 }

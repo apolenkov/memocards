@@ -13,6 +13,7 @@ import java.util.Collection;
  * @param sessionDurationMs session duration in milliseconds (must be non-negative)
  * @param totalAnswerDelayMs total answer delay in milliseconds (must be non-negative)
  * @param knownCardIdsDelta collection of card IDs whose knowledge status changed (can be null)
+ * @param hardCardIds collection of card IDs answered "hard" in the session (can be null)
  */
 public record SessionStatsDto(
         long deckId,
@@ -21,7 +22,8 @@ public record SessionStatsDto(
         int hard,
         long sessionDurationMs,
         long totalAnswerDelayMs,
-        Collection<Long> knownCardIdsDelta) {
+        Collection<Long> knownCardIdsDelta,
+        Collection<Long> hardCardIds) {
 
     /**
      * Compact constructor with validation.
@@ -60,7 +62,7 @@ public record SessionStatsDto(
 
     /**
      * Builder for SessionStatsDto with fluent API.
-     * Provides readable, self-documenting construction for 7 parameters.
+     * Provides readable, self-documenting construction for 8 parameters.
      */
     public static final class Builder {
         private long deckId;
@@ -70,6 +72,7 @@ public record SessionStatsDto(
         private long sessionDurationMs;
         private long totalAnswerDelayMs;
         private Collection<Long> knownCardIdsDelta;
+        private Collection<Long> hardCardIds;
 
         private Builder() {
             // Private constructor - use builder() factory method
@@ -153,6 +156,17 @@ public record SessionStatsDto(
         }
 
         /**
+         * Sets the ids of the cards answered hard.
+         *
+         * @param hardCardIdsValue collection of card IDs answered hard in the session
+         * @return this builder instance
+         */
+        public Builder hardCardIds(final Collection<Long> hardCardIdsValue) {
+            this.hardCardIds = hardCardIdsValue;
+            return this;
+        }
+
+        /**
          * Builds SessionStatsDto with validation.
          *
          * @return new SessionStatsDto instance
@@ -160,7 +174,14 @@ public record SessionStatsDto(
          */
         public SessionStatsDto build() {
             return new SessionStatsDto(
-                    deckId, viewed, correct, hard, sessionDurationMs, totalAnswerDelayMs, knownCardIdsDelta);
+                    deckId,
+                    viewed,
+                    correct,
+                    hard,
+                    sessionDurationMs,
+                    totalAnswerDelayMs,
+                    knownCardIdsDelta,
+                    hardCardIds);
         }
     }
 }

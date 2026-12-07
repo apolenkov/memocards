@@ -83,4 +83,47 @@ class SessionStatsDtoTest {
 
         assertThat(stats.knownCardIdsDelta()).isNull();
     }
+
+    @Test
+    @DisplayName("Should carry hard card ids after the known card ids")
+    void shouldCarryHardCardIds() {
+        final SessionStatsDto stats = SessionStatsDto.builder()
+                .deckId(1L)
+                .viewed(3)
+                .correct(1)
+                .hard(2)
+                .sessionDurationMs(60000L)
+                .totalAnswerDelayMs(15000L)
+                .knownCardIdsDelta(List.of(1L))
+                .hardCardIds(List.of(2L, 3L))
+                .build();
+
+        assertThat(stats.knownCardIdsDelta()).containsExactly(1L);
+        assertThat(stats.hardCardIds()).containsExactly(2L, 3L);
+    }
+
+    @Test
+    @DisplayName("Should leave hard card ids null when the builder does not set them")
+    void shouldLeaveHardCardIdsNullByDefault() {
+        final SessionStatsDto stats = SessionStatsDto.builder()
+                .deckId(1L)
+                .viewed(1)
+                .correct(1)
+                .hard(0)
+                .sessionDurationMs(1L)
+                .totalAnswerDelayMs(1L)
+                .knownCardIdsDelta(List.of(1L))
+                .build();
+
+        assertThat(stats.hardCardIds()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should keep hard card ids as the eighth record component")
+    void shouldKeepComponentOrder() {
+        final SessionStatsDto stats = new SessionStatsDto(1L, 2, 1, 1, 10L, 5L, List.of(1L), List.of(2L));
+
+        assertThat(stats.knownCardIdsDelta()).containsExactly(1L);
+        assertThat(stats.hardCardIds()).containsExactly(2L);
+    }
 }

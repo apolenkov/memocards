@@ -325,6 +325,48 @@ class PracticeSessionServiceTest {
     }
 
     @Test
+    @DisplayName("Should record session with hard card ids")
+    void shouldRecordSessionWithHardCardIds() {
+        sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
+
+        final SessionStatsDto sessionData = SessionStatsDto.builder()
+                .deckId(1L)
+                .viewed(3)
+                .correct(1)
+                .hard(2)
+                .sessionDurationMs(60000L)
+                .totalAnswerDelayMs(1000L)
+                .knownCardIdsDelta(List.of(1L))
+                .hardCardIds(List.of(2L, 3L))
+                .build();
+
+        sessionService.recordSession(sessionData);
+
+        verify(statsService).recordSession(sessionData);
+    }
+
+    @Test
+    @DisplayName("Should refuse null session statistics")
+    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
+    void shouldRefuseNullSessionStatistics() {
+        sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
+
+        assertThatThrownBy(() -> sessionService.recordSession(null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("Should record session without hard card ids through the old signature")
+    void shouldRecordSessionWithoutHardCardIds() {
+        sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
+
+        sessionService.recordSession(1L, 3, 1, 2, Duration.ofMinutes(1), 1000L, List.of(1L));
+
+        final ArgumentCaptor<SessionStatsDto> captor = ArgumentCaptor.forClass(SessionStatsDto.class);
+        verify(statsService).recordSession(captor.capture());
+        assertThat(captor.getValue().hardCardIds()).isNull();
+    }
+
+    @Test
     @DisplayName("Should calculate completion metrics for session")
     void shouldCalculateCompletionMetrics() {
         sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);

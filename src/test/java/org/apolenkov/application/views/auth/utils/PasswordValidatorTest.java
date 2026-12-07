@@ -16,8 +16,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("PasswordValidator Tests")
 class PasswordValidatorTest {
 
-    // ==================== Constructor Tests ====================
-
     @Test
     @DisplayName("Should throw exception when trying to instantiate")
     void shouldThrowExceptionWhenInstantiating() throws Exception {
@@ -28,8 +26,6 @@ class PasswordValidatorTest {
                 .isInstanceOf(ReflectiveOperationException.class)
                 .hasCauseInstanceOf(UnsupportedOperationException.class);
     }
-
-    // ==================== IsInvalid Tests ====================
 
     @Test
     @DisplayName("Should accept valid password with letters and digits")
@@ -81,8 +77,6 @@ class PasswordValidatorTest {
         assertThat(PasswordValidator.isInvalid(password)).isTrue();
     }
 
-    // ==================== ValidateOrThrow Tests ====================
-
     @Test
     @DisplayName("Should not throw exception for valid password")
     void shouldNotThrowExceptionForValidPassword() {
@@ -120,8 +114,6 @@ class PasswordValidatorTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Password must be at least 8 characters and contain letters and digits");
     }
-
-    // ==================== Edge Cases ====================
 
     @Test
     @DisplayName("Should accept exactly 8 character password")

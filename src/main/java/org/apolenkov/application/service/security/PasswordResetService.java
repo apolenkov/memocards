@@ -34,15 +34,11 @@ public class PasswordResetService implements PasswordResetUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(PasswordResetService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final PasswordResetTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final UserUseCase userUseCase;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetNotifier notifier;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates PasswordResetService with required dependencies.
@@ -82,8 +78,6 @@ public class PasswordResetService implements PasswordResetUseCase {
         this.passwordEncoder = passwordEncoderValue;
         this.notifier = notifierValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Starts a password reset for the account with the given email address.
@@ -231,16 +225,14 @@ public class PasswordResetService implements PasswordResetUseCase {
     }
 
     /**
-     * Tells whether a token was issued less than the cooldown ago. The issue time is derived
-     * from the expiry, since every token lives exactly {@link BusinessConstants#TOKEN_EXPIRATION_HOURS}.
+     * Tells whether a token was issued less than the cooldown ago, by the issue time stored with the token.
      *
      * @param token the latest unused token of the user
      * @param now the current time
      * @return true if the token is younger than the cooldown
      */
     private static boolean wasIssuedRecently(final PasswordResetToken token, final LocalDateTime now) {
-        final LocalDateTime issuedAt = token.getExpiresAt().minusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
-        return issuedAt.isAfter(now.minusMinutes(BusinessConstants.PASSWORD_RESET_COOLDOWN_MINUTES));
+        return token.getCreatedAt().isAfter(now.minusMinutes(BusinessConstants.PASSWORD_RESET_COOLDOWN_MINUTES));
     }
 
     /**

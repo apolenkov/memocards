@@ -2,8 +2,12 @@ package org.apolenkov.application.infrastructure.repository.jdbc.adapter;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.infrastructure.repository.jdbc.dto.DeckDto;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.DeckPersistenceException;
@@ -32,8 +36,6 @@ public class DeckJdbcAdapter implements DeckRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckJdbcAdapter.class);
 
-    // ==================== Row Mappers ====================
-
     /**
      * RowMapper for DeckDto.
      */
@@ -48,11 +50,7 @@ public class DeckJdbcAdapter implements DeckRepository {
         return DeckDto.forExistingDeck(id, userId, title, description, createdAt, updatedAt);
     };
 
-    // ==================== Fields ====================
-
     private final JdbcTemplate jdbcTemplate;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates adapter with JdbcTemplate dependency.
@@ -67,8 +65,6 @@ public class DeckJdbcAdapter implements DeckRepository {
         this.jdbcTemplate = jdbcTemplateValue;
     }
 
-    // ==================== Private Methods ====================
-
     /**
      * Converts DeckDto to domain Deck model.
      *
@@ -81,8 +77,6 @@ public class DeckJdbcAdapter implements DeckRepository {
         deck.setUpdatedAt(deckDto.updatedAt());
         return deck;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Retrieves all decks from database.
@@ -188,6 +182,59 @@ public class DeckJdbcAdapter implements DeckRepository {
     }
 
     /**
+     * Retrieves deck by identifier only if it belongs to the user.
+     *
+     * @param deckId unique identifier of deck
+     * @param userId ID of the user who must own the deck
+     * @return Optional containing deck if it exists and belongs to the user
+     */
+    @Override
+    public Optional<Deck> findByIdAndUserId(final long deckId, final long userId) {
+        LOGGER.debug("Retrieving deck by ID: {} for user ID: {}", deckId, userId);
+        try {
+            final List<DeckDto> decks =
+                    jdbcTemplate.query(DeckSqlQueries.SELECT_DECK_BY_ID_AND_USER_ID, DECK_ROW_MAPPER, deckId, userId);
+            if (decks.isEmpty()) {
+                return Optional.empty();
+            }
+
+            return Optional.of(toModel(decks.getFirst()));
+        } catch (DataAccessException e) {
+            throw new DeckRetrievalException("Failed to retrieve deck by ID: " + deckId + " for user ID: " + userId, e);
+        }
+    }
+
+    /**
+     * Retrieves the identifiers of the given decks that belong to the user, using one query.
+     *
+     * @param userId ID of the user who must own the decks
+     * @param deckIds deck identifiers to check; null or empty gives an empty set
+     * @return identifiers from the input that belong to the user
+     * @throws IllegalArgumentException if userId is invalid
+     */
+    @Override
+    public Set<Long> findOwnedIds(final long userId, final Collection<Long> deckIds) {
+        if (userId <= 0) {
+            throw new IllegalArgumentException("User ID must be positive");
+        }
+        if (deckIds == null || deckIds.isEmpty()) {
+            return Set.of();
+        }
+
+        final Set<Long> distinctIds = new LinkedHashSet<>(deckIds);
+        LOGGER.debug("Checking ownership of {} decks for user ID: {}", distinctIds.size(), userId);
+        try {
+            final String sql = buildInClauseSql(distinctIds.size());
+            final List<Object> params = new ArrayList<>(distinctIds.size() + 1);
+            params.add(userId);
+            params.addAll(distinctIds);
+            return Set.copyOf(jdbcTemplate.queryForList(sql, Long.class, params.toArray()));
+        } catch (DataAccessException e) {
+            throw new DeckRetrievalException("Failed to check deck ownership for user ID: " + userId, e);
+        }
+    }
+
+    /**
      * Saves deck to database.
      *
      * @param deck deck to save
@@ -230,6 +277,17 @@ public class DeckJdbcAdapter implements DeckRepository {
         } catch (DataAccessException e) {
             throw new DeckPersistenceException("Failed to delete deck by ID: " + id, e);
         }
+    }
+
+    /**
+     * Builds SQL with IN clause placeholders.
+     *
+     * @param paramCount number of deck IDs for IN clause
+     * @return SQL with placeholders
+     */
+    private String buildInClauseSql(final int paramCount) {
+        final String placeholders = "?,".repeat(Math.max(0, paramCount - 1)) + "?";
+        return String.format(DeckSqlQueries.SELECT_OWNED_DECK_IDS_TEMPLATE, placeholders);
     }
 
     /**

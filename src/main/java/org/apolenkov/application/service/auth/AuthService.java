@@ -6,6 +6,7 @@ import com.vaadin.flow.server.VaadinServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import org.apolenkov.application.config.security.TooManyLoginAttemptsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -31,11 +32,7 @@ public class AuthService {
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final AuthenticationConfiguration authenticationConfiguration;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new AuthService with authentication configuration.
@@ -49,8 +46,6 @@ public class AuthService {
         }
         this.authenticationConfiguration = authConfig;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Authenticates user and persists authentication session.
@@ -75,8 +70,6 @@ public class AuthService {
 
         AUDIT_LOGGER.info("User logged in successfully: {}", username);
     }
-
-    // ==================== Private Methods ====================
 
     /**
      * Validates authentication credentials.
@@ -116,6 +109,9 @@ public class AuthService {
         } catch (DisabledException e) {
             AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", username, e);
             throw new IllegalArgumentException("Account is disabled", e);
+        } catch (TooManyLoginAttemptsException e) {
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", username, e);
+            throw new IllegalArgumentException("Too many failed sign-ins", e);
         } catch (LockedException e) {
             AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", username, e);
             throw new IllegalArgumentException("Account is locked", e);

@@ -131,6 +131,14 @@ class PracticeUIStateManagerTest {
     }
 
     @Test
+    @DisplayName("Should register several components at once and skip a null one")
+    void shouldRegisterSeveralComponentsAndSkipNull() {
+        stateManager.registerComponents(practiceActions, practiceCard, null, practiceDisplay, practiceCongratulations);
+
+        assertThat(stateManager.isFullyInitialized()).isTrue();
+    }
+
+    @Test
     @DisplayName("Should set to congratulations state")
     void shouldSetToCongratulationsState() {
         // Given

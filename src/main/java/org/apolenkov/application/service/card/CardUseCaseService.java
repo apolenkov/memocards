@@ -28,15 +28,11 @@ public class CardUseCaseService implements CardUseCase {
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
     private static final String CACHE_TYPE = "pagination-count";
 
-    // ==================== Fields ====================
-
     private final CardRepository cardRepository;
     private final Validator validator;
     private final PaginationCountCache paginationCountCache;
     private final ApplicationEventPublisher eventPublisher;
     private final DeckAccessGuard accessGuard;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new CardUseCaseService with required dependencies.
@@ -59,8 +55,6 @@ public class CardUseCaseService implements CardUseCase {
         this.eventPublisher = eventPublisherValue;
         this.accessGuard = accessGuardValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Returns cards belonging to specific deck.

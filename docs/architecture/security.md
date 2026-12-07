@@ -114,14 +114,15 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 ## Dependencies
 
 - Dependabot opens monthly update pull requests for Gradle, npm, GitHub Actions and Docker Compose images.
-- OWASP Dependency-Check and the Trivy image scan run from the Security Audit workflow on demand.
+- The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json` for pull requests that change dependencies and every week; a known vulnerability fails the run. The Trivy image scan runs from it on demand.
 
 ## Known gaps
 
 - The graduation release `v0.9.1` has two flaws that are fixed on `master`: the reset token was shown to the
   requester, and a deck could be read or changed by id without an ownership check.
 - No email delivery for password reset links outside the `dev` profile and `make demo`.
-- Failed sign-ins are logged and alerted, not throttled or locked.
+- An address that used up its failed sign-ins (five in 15 minutes by default) is refused until the window ends. The
+  count is kept in memory per instance, accounts are not locked, and parallel requests can pass the limit by a few.
 - Password reset requests are limited per account (one per 5 minutes), not per client address.
 - Resetting a password does not end the user's other sessions.
 - No multi-factor authentication.
