@@ -43,5 +43,5 @@ The page adds no decision of its own and does not say who typed a given line. Se
 
 [non-functional-requirements.md](non-functional-requirements.md) says the targets are for "a small deployment on one
 VM". A search of `docs/architecture` finds no reason for running the whole monitoring stack (Prometheus, Loki, Promtail,
-Grafana, Alertmanager, cAdvisor) on that VM, and none for the rows marked "Not recorded" above. Only the owner can give
+Grafana, Alertmanager, node-exporter, cAdvisor) on that VM, and none for the rows marked "Not recorded" above. Only the owner can give
 them; an answer can be added to this page as a row with its source.
