@@ -118,7 +118,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Known gaps
 
-- The graduation release `v0.9.1` has two flaws that are fixed on `master`: the reset token was shown to the
+- The graduation release `v0.9.1` has several security flaws that are fixed on `master`; the two most serious: the reset token was shown to the
   requester, and a deck could be read or changed by id without an ownership check.
 - No email delivery for password reset links outside the `dev` profile and `make demo`.
 - An address that used up its failed sign-ins (five in 15 minutes by default) is refused until the window ends. The

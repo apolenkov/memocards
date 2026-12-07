@@ -38,6 +38,6 @@ communication rules". The set of `.mdc` rule files in that folder changed over t
 
 ## What did not go well
 
-The graduation release `v0.9.1` has two security flaws. A review found them in December 2026, and #15 fixed them:
+The graduation release `v0.9.1` has several security flaws. A review found them in December 2026, and #15 fixed them; the two most serious:
 the password reset page showed the reset token to whoever entered an email address, and a deck could be opened by
 its id without a check that it belongs to the user. The README says not to deploy `v0.9.1`.
