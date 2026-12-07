@@ -101,9 +101,21 @@
 
 - name: Pull application image from GHCR
   community.docker.docker_image_pull:
-    name: "{{ app_image }}"
+    name: "{{ app_image_ref }}"
   register: app_image_pull_result
   tags: [app, deploy]
+
+# The image that runs now. The deploy replaces the container, so the image is read first: the trim below keeps it, as
+# the rescue block of playbooks/deploy.yml needs it for a rollback. Empty output means that no container runs yet.
+- name: Remember the image of the running application container
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect memocards-app-prod
+      --format {% raw %}{{.Image}}{% endraw %}
+  register: app_current_image_id
+  failed_when: false
+  changed_when: false
+  tags: [app, deploy, cleanup]
 
 - name: Deploy application services
   ansible.builtin.command:
@@ -177,17 +189,12 @@
   changed_when: false
   tags: [app, health]
 
-- name: Clean up old application images (keep last 3)
-  ansible.builtin.shell: |
-    set -o pipefail
-    # Keep last N images, remove older ones
-    docker images 'ghcr.io/apolenkov/memocards' --format '{% raw %}{{.ID}}|{{.Tag}}|{{.CreatedAt}}{% endraw %}' | \
-    sort -t'|' -k3 -r | tail -n +4 | cut -d'|' -f1 | xargs -r docker rmi -f || true
-  args:
-    executable: /bin/bash
-  register: app_image_cleanup_result
-  changed_when: app_image_cleanup_result.stdout != ""
-  failed_when: false
+# The same choice as playbooks/deploy.yml: the newest image_keep_count images by creation time, and the image that
+# ran before this deploy. The shared tasks read the variable current_image_id.
+- name: Clean up old application images (keep the newest image_keep_count)
+  ansible.builtin.import_tasks: ../../../tasks/trim_images.yml
+  vars:
+    current_image_id: "{{ app_current_image_id | default({}) }}"
   tags: [app, cleanup]
 
 - name: Prune unused Docker resources (periodic cleanup, prevents disk accumulation)
@@ -220,7 +227,7 @@
       ✅ Application role completed:
 
       📦 Deployment:
-      - Application image: {{ app_image }}
+      - Application image: {{ app_image_ref }}
       - Health check: {%
         if app_health_check is defined and app_health_check.rc | default(1) == 0
         %}PASSED ✅{% elif app_health_check is defined %}FAILED ❌{% else %}SKIPPED ⏭️{% endif %}

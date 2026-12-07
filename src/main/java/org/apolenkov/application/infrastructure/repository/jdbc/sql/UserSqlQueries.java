@@ -28,13 +28,15 @@ public final class UserSqlQueries {
     /**
      * SQL query to select user with roles by email (optimized single query).
      * Uses LEFT JOIN and ARRAY_AGG to fetch user and roles in one query.
+     * The address is compared in lower case, so every spelling finds the same account
+     * (index {@code users_email_lower_key}).
      */
     public static final String SELECT_USER_WITH_ROLES_BY_EMAIL = """
             SELECT u.id, u.email, u.password_hash, u.name, u.created_at,
                    COALESCE(ARRAY_AGG(ur.role ORDER BY ur.role) FILTER (WHERE ur.role IS NOT NULL), ARRAY[]::TEXT[]) as roles
             FROM users u
             LEFT JOIN user_roles ur ON ur.user_id = u.id
-            WHERE u.email = ?
+            WHERE lower(u.email) = lower(?)
             GROUP BY u.id, u.email, u.password_hash, u.name, u.created_at
             """;
 
@@ -62,12 +64,12 @@ public final class UserSqlQueries {
 
     /**
      * SQL query to insert new user with conflict handling (for seed/batch operations).
-     * Returns existing ID if email already exists, new ID otherwise.
+     * Returns existing ID if the email already exists in any letter case, new ID otherwise.
      */
     public static final String INSERT_USER_ON_CONFLICT_RETURNING_ID = """
             INSERT INTO users (email, password_hash, name, created_at)
             VALUES (?, ?, ?, ?)
-            ON CONFLICT (email) DO UPDATE
+            ON CONFLICT (lower(email)) DO UPDATE
             SET email = EXCLUDED.email
             RETURNING id
             """;

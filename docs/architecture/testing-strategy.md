@@ -28,7 +28,7 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 
 `jacocoTestCoverageVerification` fails the build when line coverage of the `domain`, `model` and
 `service` packages drops below 63% on unit tests. Vaadin views are not gated. The floor is raised as
-coverage grows; the measured value is 63.7% (1029 of 1615 lines, 411 unit tests), so the margin is under one point (about 11 lines).
+coverage grows; when the floor was set to 63%, the measured value was about 65%, so the margin was about two points.
 
 ## Test data
 

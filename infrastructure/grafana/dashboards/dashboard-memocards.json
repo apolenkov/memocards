@@ -2119,14 +2119,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "cache_size",
+          "expr": "label_replace(cache_size, \"cache\", \"$1\", \"cache_type\", \"(.+)\")",
           "legendFormat": "{{cache}}",
           "refId": "A"
         }
       ],
       "title": "Cache Size",
       "type": "timeseries",
-      "description": "Current size of Spring Cache (users, usersByEmail). Shows number of cached entries."
+      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the session cache that last evicted or dropped entries. The query copies cache_type into cache, so every series has the label that the legend uses."
     },
     {
       "datasource": {

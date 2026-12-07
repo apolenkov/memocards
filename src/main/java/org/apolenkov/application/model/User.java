@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -83,16 +84,17 @@ public final class User {
     }
 
     /**
-     * Sets user's email address with validation and trimming.
+     * Sets user's email address with validation, trimming and lower case.
+     * An address is the same account in any letter case, so it is stored in one spelling.
      *
-     * @param emailValue email address to set (will be trimmed)
+     * @param emailValue email address to set (will be trimmed and written in lower case)
      * @throws IllegalArgumentException if email is null or blank
      */
     public void setEmail(final String emailValue) {
         if (emailValue == null || emailValue.isBlank()) {
             throw new IllegalArgumentException("email is required");
         }
-        this.email = emailValue.trim();
+        this.email = emailValue.trim().toLowerCase(Locale.ROOT);
     }
 
     /**

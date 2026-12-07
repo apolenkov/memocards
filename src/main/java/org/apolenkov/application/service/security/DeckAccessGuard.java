@@ -3,7 +3,6 @@ package org.apolenkov.application.service.security;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.usecase.UserUseCase;
@@ -74,7 +73,7 @@ public class DeckAccessGuard {
      */
     public Optional<Deck> findOwnedDeck(final long deckId) {
         final long userId = currentUserId();
-        return deckRepository.findById(deckId).filter(deck -> deck.getUserId() == userId);
+        return deckRepository.findByIdAndUserId(deckId, userId);
     }
 
     /**
@@ -98,9 +97,7 @@ public class DeckAccessGuard {
         if (deckIds == null || deckIds.isEmpty()) {
             return;
         }
-        final Set<Long> owned = deckRepository.findByUserId(currentUserId()).stream()
-                .map(Deck::getId)
-                .collect(Collectors.toSet());
+        final Set<Long> owned = deckRepository.findOwnedIds(currentUserId(), deckIds);
         for (final Long deckId : deckIds) {
             if (!owned.contains(deckId)) {
                 throw denied("deck", deckId);

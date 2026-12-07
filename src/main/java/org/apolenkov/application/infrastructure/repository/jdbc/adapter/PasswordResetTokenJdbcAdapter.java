@@ -30,6 +30,7 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
         token.setToken(rs.getString("token"));
         token.setUserId(rs.getLong("user_id"));
         token.setExpiresAt(rs.getObject("expires_at", LocalDateTime.class));
+        token.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
         token.setUsed(rs.getBoolean("used"));
         return token;
     };
@@ -58,6 +59,7 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
                     token.getToken(),
                     token.getUserId(),
                     token.getExpiresAt(),
+                    token.getCreatedAt(),
                     token.isUsed());
         } else {
             jdbcTemplate.update(

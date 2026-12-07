@@ -2,7 +2,7 @@
 
 ## High 5xx Error Rate
 - Check Grafana panel: Error Rate.
-- Inspect recent deploy; rollback if needed.
+- Inspect recent deploy; rollback if needed (run `deploy.yml` with the earlier tag, see [Rollback](release-and-environments.md#rollback)).
 - Review app logs in Loki for stacktraces.
 
 Commands:

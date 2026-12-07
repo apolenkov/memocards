@@ -1,0 +1,119 @@
+---
+# The rollback of playbooks/deploy.yml. The rescue block of the deploy imports this file. scripts/check-rollback.sh runs
+# it against a fake docker.
+#
+# Variables that deploy.yml has set before the block:
+#   app_deploy_path, app_image_ref, app_port, domain
+#   env_file_result, compose_file_result  results of the tasks that write .env and docker-compose.yml.
+#                                         backup_file names the previous file when the content changed.
+#   current_image_id, current_image_backup  ID and name of the image that ran before the deploy, empty when none ran.
+# Optional: rollback_http_retries (default 10) and rollback_http_delay (default 2) for the HTTP check.
+#
+# The play always ends with the failure that names how the rollback went. A task here must not fail on its own, or the
+# summary is never printed.
+- name: Log deployment failure
+  ansible.builtin.debug:
+    msg: |
+      ╔════════════════════════════════════════════╗
+      ║        ⚠️  DEPLOYMENT FAILED ⚠️            ║
+      ║    Initiating Automatic Rollback...        ║
+      ╚════════════════════════════════════════════╝
+
+# The failed run wrote a new .env and a new docker-compose.yml. Without the backups the compose command below would
+# read them. A file whose content did not change has no backup and is left alone.
+- name: Restore the previous environment file
+  ansible.builtin.copy:
+    src: "{{ env_file_result.backup_file }}"
+    dest: "{{ app_deploy_path }}/.env"
+    remote_src: true
+    mode: "0600"
+  when: env_file_result.backup_file is defined
+
+- name: Restore the previous Docker Compose file
+  ansible.builtin.copy:
+    src: "{{ compose_file_result.backup_file }}"
+    dest: "{{ app_deploy_path }}/docker-compose.yml"
+    remote_src: true
+    mode: "0644"
+  when: compose_file_result.backup_file is defined
+
+# APP_IMAGE in the process environment outranks the .env file, so the old image starts by ID even if the restored .env
+# is an old one that names only the repository. No --pull: an ID cannot be pulled.
+- name: Rollback to previous image
+  ansible.builtin.command:
+    cmd: docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml -f docker-compose.prod.yml --profile prod up -d
+      --remove-orphans --force-recreate
+    chdir: "{{ app_deploy_path }}"
+  environment:
+    APP_IMAGE: "{{ current_image_id.stdout }}"
+  register: rollback_result
+  changed_when: >-
+    'Created' in rollback_result.stdout or
+    'Started' in rollback_result.stdout or
+    'Recreated' in rollback_result.stdout
+  failed_when: false
+  when: (current_image_id.stdout | default('')) != ""
+
+# rollback_started: the rollback was tried (a previous image existed). rollback_compose_ok: docker compose ran and
+# succeeded. When it failed, the container that is up may be the one of the failed deploy, so its health says nothing
+# about the rollback and is not asked.
+- name: Note whether the rollback was started and whether compose succeeded
+  ansible.builtin.set_fact:
+    rollback_started: "{{ rollback_result is not skipped }}"
+    rollback_compose_ok: "{{ (rollback_result is not skipped) and ((rollback_result.rc | default(1)) == 0) }}"
+
+- name: Wait for rollback Docker health check
+  ansible.builtin.import_tasks: wait_container.yml
+  vars:
+    wait_container: memocards-app-prod
+    wait_retries: 15
+    wait_delay: 3
+    wait_required: false
+  when: rollback_compose_ok | bool
+
+- name: Wait for rollback HTTP health check (optional)
+  ansible.builtin.uri:
+    url: "http://localhost:{{ app_port }}/actuator/health"
+    method: GET
+    status_code: 200
+    headers:
+      Host: "{{ domain }}"
+    timeout: 5
+    return_content: true
+  register: rollback_http_health
+  until: rollback_http_health.status == 200
+  retries: "{{ rollback_http_retries | default(10) }}"
+  delay: "{{ rollback_http_delay | default(2) }}"
+  failed_when: false
+  when: rollback_compose_ok | bool
+
+# The rollback counts as done only when docker compose started the previous image without an error: without a previous
+# image nothing was restored, after a failed compose the container that answers may be the one of the failed deploy, and
+# an answer from whatever else listens on the port proves nothing.
+- name: Work out how the rollback ended
+  ansible.builtin.set_fact:
+    rollback_ok: >-
+      {{ (rollback_compose_ok | bool) and
+         (((wait_results | default({}))['memocards-app-prod'].ok | default(false)) or ((rollback_http_health.status | default(0)) == 200)) }}
+    rollback_compose_text: >-
+      {{ 'started the previous image' if (rollback_compose_ok | bool) else
+         (('failed, exit code ' ~ (rollback_result.rc | default('unknown'))) if (rollback_started | bool) else 'not run') }}
+
+- name: Fail playbook after rollback attempt
+  ansible.builtin.fail:
+    msg: |
+      Deployment failed and rollback
+      {{ 'completed' if (rollback_ok | bool) else ('FAILED' if (rollback_started | bool) else 'was NOT ATTEMPTED (no image ran before this deploy)') }}.
+
+      Docker Compose: {{ rollback_compose_text }}
+      Docker Health: {{ ((wait_results | default({}))['memocards-app-prod'].state | default('Unknown')) if (rollback_compose_ok | bool) else 'not checked' }}
+      HTTP Health: {{ rollback_http_health.status | default('N/A') }}
+
+      Failed image: {{ app_image_ref }}
+      {% if rollback_ok | bool %}
+      Restored image: {{ current_image_backup.stdout | default('') }} ({{ current_image_id.stdout | default('') }})
+      {% else %}
+      MANUAL INTERVENTION REQUIRED!
+      {% endif %}
+
+      Check logs: docker logs memocards-app-prod

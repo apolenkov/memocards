@@ -113,11 +113,17 @@ public class PaginationCountCache {
         final long count = loader.getAsLong();
 
         // Evict the oldest entry if cache is full
-        if (cache.size() >= maxSize) {
+        final boolean evicting = cache.size() >= maxSize;
+        if (evicting) {
             evictOldest();
         }
 
         cache.put(key, new CachedCount(count, Instant.now()));
+
+        if (evicting) {
+            // Record after the insert: the size before it is one entry short
+            metricsCollector.recordCacheSize(CACHE_TYPE, cache.size());
+        }
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("COUNT cache MISS: deckId={}, filter={}, count={} (cached)", deckId, filterOption, count);
@@ -176,12 +182,16 @@ public class PaginationCountCache {
 
         cache.keySet().removeIf(key -> deckId.equals(key.deckId()) && filterOption == key.filterOption());
 
-        if (removed > 0 && LOGGER.isDebugEnabled()) {
-            LOGGER.debug(
-                    "COUNT cache invalidated for deckId={}, filter={}: {} entries removed",
-                    deckId,
-                    filterOption,
-                    removed);
+        if (removed > 0) {
+            metricsCollector.recordCacheSize(CACHE_TYPE, cache.size());
+
+            if (LOGGER.isDebugEnabled()) {
+                LOGGER.debug(
+                        "COUNT cache invalidated for deckId={}, filter={}: {} entries removed",
+                        deckId,
+                        filterOption,
+                        removed);
+            }
         }
     }
 

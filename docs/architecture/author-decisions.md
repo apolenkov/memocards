@@ -25,7 +25,7 @@ The page adds no decision of its own and does not say who typed a given line. Se
 |----------|-------------|---------------------------------|
 | The password reset token reaches the user only through the `PasswordResetNotifier` port; the database keeps a SHA-256 hash; one neutral message for known and unknown addresses | commit `b41ad4a` (#15); [security.md](security.md) (Password reset) | Commit message: the earlier form let anyone who knew an email address take over that account. |
 | No email channel; in `dev` and `make demo` the reset link is written to the log | README, Known limitations; [security.md](security.md) (Known gaps) | Not recorded |
-| Failed sign-ins are logged and alerted after five attempts in 15 minutes from one address, not throttled or locked | README, Known limitations; [security.md](security.md) (Known gaps) | Not recorded |
+| An address with five failed sign-ins in 15 minutes is alerted and refused until the window ends; accounts are not locked | README, Known limitations; [security.md](security.md) (Known gaps); commit `1c3ea54` (#34) | Commit message: before the block "nothing stopped the address: it could keep guessing passwords." |
 | The Content-Security-Policy allows inline scripts and `eval` | README, Known limitations; [security.md](security.md) (Known gaps) | "because Vaadin Flow needs them." |
 | A password reset does not end the user's other sessions | README, Known limitations; [security.md](security.md) (Known gaps) | Not recorded |
 
@@ -43,5 +43,5 @@ The page adds no decision of its own and does not say who typed a given line. Se
 
 [non-functional-requirements.md](non-functional-requirements.md) says the targets are for "a small deployment on one
 VM". A search of `docs/architecture` finds no reason for running the whole monitoring stack (Prometheus, Loki, Promtail,
-Grafana, Alertmanager, cAdvisor) on that VM, and none for the rows marked "Not recorded" above. Only the owner can give
+Grafana, Alertmanager, node-exporter, cAdvisor) on that VM, and none for the rows marked "Not recorded" above. Only the owner can give
 them; an answer can be added to this page as a row with its source.

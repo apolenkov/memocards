@@ -98,6 +98,7 @@ class PasswordResetServiceTest {
     void shouldInvalidatePreviousToken() {
         final PasswordResetToken previous =
                 new PasswordResetToken("old", 7L, LocalDateTime.now().plusHours(1));
+        previous.setCreatedAt(LocalDateTime.now().minusMinutes(BusinessConstants.PASSWORD_RESET_COOLDOWN_MINUTES + 5));
         previous.setId(3L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(7L, EMAIL, "User")));
         when(tokenRepository.findByUserIdAndNotUsed(7L)).thenReturn(Optional.of(previous));
@@ -111,11 +112,8 @@ class PasswordResetServiceTest {
     @DisplayName("Should not send a second link within the cooldown")
     void shouldThrottleRepeatedRequest() {
         final PasswordResetToken recent = new PasswordResetToken(
-                "recent",
-                7L,
-                LocalDateTime.now()
-                        .plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS)
-                        .minusMinutes(1));
+                "recent", 7L, LocalDateTime.now().plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS));
+        recent.setCreatedAt(LocalDateTime.now().minusMinutes(1));
         recent.setId(4L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(7L, EMAIL, "User")));
         when(tokenRepository.findByUserIdAndNotUsed(7L)).thenReturn(Optional.of(recent));
@@ -125,6 +123,23 @@ class PasswordResetServiceTest {
         verify(tokenRepository, never()).markAsUsed(4L);
         verify(tokenRepository, never()).save(any());
         verify(notifier, never()).sendResetLink(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Should decide the cooldown by the issue time and not by the expiry")
+    void shouldIgnoreExpiryForCooldown() {
+        final PasswordResetToken old = new PasswordResetToken(
+                "old", 7L, LocalDateTime.now().plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS));
+        old.setCreatedAt(LocalDateTime.now().minusMinutes(BusinessConstants.PASSWORD_RESET_COOLDOWN_MINUTES + 5));
+        old.setId(5L);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(7L, EMAIL, "User")));
+        when(tokenRepository.findByUserIdAndNotUsed(7L)).thenReturn(Optional.of(old));
+
+        service.requestPasswordReset(EMAIL);
+
+        verify(tokenRepository).markAsUsed(5L);
+        verify(tokenRepository).save(any());
+        verify(notifier).sendResetLink(eq(EMAIL), anyString());
     }
 
     @Test
