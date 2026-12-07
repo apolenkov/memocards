@@ -1,6 +1,6 @@
 ## Why
 
-Practice shows every card of a deck in every session. The only memory of the user's progress is a known or unknown flag per card, so a card marked known is simply hidden and never comes back, and a card marked hard comes back in the next session whether it was seen a minute or a month ago. Learning flashcards is a scheduling problem: a card must return just before it would be forgotten. The application has no such logic, and the domain model is a set of getters over four tables.
+A practice session takes the cards of a deck that are not marked known, by default in random order and no more than 10 of them. The only memory of the user's progress is a known or unknown flag per card, so a card marked known drops out of practice and nothing brings it back on its own, and when a card marked hard returns does not depend on whether it was seen a minute or a month ago. Learning flashcards is a scheduling problem: a card must return just before it would be forgotten. The application has no such logic.
 
 ## What Changes
 
