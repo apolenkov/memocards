@@ -110,7 +110,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   route check of the role carries the extra tag `routes`, so a test can skip it.
 - `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
   `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
-  arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash;
+  arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback on the host use the shell module with bash;
   those with a pipe set `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
   replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
   test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
