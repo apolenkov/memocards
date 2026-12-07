@@ -64,6 +64,7 @@ Documents:
 - [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
   database schema, authentication and cache invalidation flows, deployment
 - [ADR](docs/architecture/adr/README.md): architecture decisions
+- [how-it-was-built.md](docs/how-it-was-built.md): pull requests, review rules, agent participation, decisions
 - [author-decisions.md](docs/architecture/author-decisions.md): decisions that the repository records, each with its source
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
@@ -146,8 +147,8 @@ Graduation project of the OTUS course "Java Developer. Professional", 2025. The
 Vaadin 24.9.2; `master` has since moved to the stack above. There are 34 release tags, from `v0.1.0` to
 `v0.9.1`. The build version comes from `git describe`.
 
-The graduation release has two security flaws. A review found them in December 2026; they are fixed in
-[#15](https://github.com/apolenkov/memocards/pull/15). The password reset page showed the reset token to
+The graduation release has several security flaws. A review found them in December 2026; they are fixed in
+[#15](https://github.com/apolenkov/memocards/pull/15). The two most serious: the password reset page showed the reset token to
 whoever entered an email address, so any account could be taken over. A deck could be opened by its id
 without a check that it belongs to the user. Do not deploy `v0.9.1`.
 
