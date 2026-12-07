@@ -5,10 +5,13 @@ import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.logging.MdcFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -112,6 +115,25 @@ public class SecurityConfig {
                 return filter;
             }
         };
+    }
+
+    /**
+     * Creates the provider that checks sign-ins: the password check of the user store, behind a limit on
+     * failed sign-ins per client address. Form login and the login page both use it.
+     *
+     * @param userDetailsService user store
+     * @param passwordEncoder password encoder
+     * @param failedLoginMonitor counter of failed sign-ins per client address
+     * @return authentication provider for the authentication manager
+     */
+    @Bean
+    public AuthenticationProvider authenticationProvider(
+            final UserDetailsService userDetailsService,
+            final PasswordEncoder passwordEncoder,
+            final FailedLoginMonitor failedLoginMonitor) {
+        final DaoAuthenticationProvider passwordProvider = new DaoAuthenticationProvider(userDetailsService);
+        passwordProvider.setPasswordEncoder(passwordEncoder);
+        return new RateLimitedAuthenticationProvider(passwordProvider, failedLoginMonitor);
     }
 
     /**

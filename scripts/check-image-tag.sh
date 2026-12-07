@@ -78,8 +78,8 @@ check_deploy "tag in app_image wins over app_version" "{\"app_image\":\"$REPO:0.
 check_deploy "app_image with a digest"                "{\"app_image\":\"$REPO@$DIGEST\"}"                             "$REPO@$DIGEST"
 check_deploy "registry with a port, app_version=0.3"  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}'  "localhost:5000/memocards:0.3"
 
-# The rescue block of deploy.yml starts the previous image with APP_IMAGE set to its ID in the process environment, after
-# it put the old .env back. docker compose lets the process environment outrank the .env file, so the old image starts
+# The rollback (tasks/rollback.yml, imported by the rescue block of deploy.yml) starts the previous image with APP_IMAGE set
+# to its ID in the process environment, after it put the old .env and docker-compose.yml back. docker compose lets the process environment outrank the .env file, so the old image starts
 # even when the .env names only a repository or still names the failed release.
 render_env '{"app_version":"0.9"}'
 report "rescue: .env names the failed release"       "$REPO:0.9" "$(prod_image)"
@@ -100,11 +100,11 @@ report "compose: APP_IMAGE is a full reference, wins" "$REPO:0.7"    "$(dev_imag
 # and a task that sets app_image or app_image_ref itself is ignored when --extra-vars give the same name.
 # The guard is textual. It does not run the tasks, and it does not see a value set in a vars file of a role or in a
 # flow-style mapping, so a change of variable precedence needs a review of its own.
-if grep -rnE '\{\{ *app_image *\}\}|^ +app_image(_ref)? *: *[^ {]' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles"; then
-  echo "FAIL  playbooks and roles must use app_image_ref and must not set app_image or app_image_ref (see the lines above)"
+if grep -rnE '\{\{ *app_image *\}\}|^ +app_image(_ref)? *: *[^ {]' "$ANSIBLE_DIR/playbooks" "$ANSIBLE_DIR/roles" "$ANSIBLE_DIR/tasks"; then
+  echo "FAIL  playbooks, roles and tasks must use app_image_ref and must not set app_image or app_image_ref (see the lines above)"
   failures=$((failures + 1))
 else
-  printf 'ok    %-52s %s\n' "playbooks and roles use app_image_ref" "no bare app_image, no override"
+  printf 'ok    %-52s %s\n' "playbooks, roles and tasks use app_image_ref" "no bare app_image, no override"
 fi
 
 if [ "$failures" -ne 0 ]; then
