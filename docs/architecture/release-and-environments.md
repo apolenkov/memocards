@@ -85,9 +85,12 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 - The rollback counts as `completed` when `docker compose` started the previous image without an error and the container is
   healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
   The health is not asked then: the container that is up may be the one of the failed deploy.
-- The waits of `deploy.yml` use the shared `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
+- The container state waits of `deploy.yml` for PostgreSQL, Traefik and the application container use the shared
+  `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
   last state of the container in `wait_results` by container name, and fails the play when that state is not the
-  expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state.
+  expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state. The
+  Docker health wait of the application is a shell loop of its own; a task after it fails the deploy when the container is
+  neither healthy nor running. A failed HTTP check does not start the rollback.
 - The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck in `docker-compose.yml` has an
   interval of 10 seconds and a start period of 30 seconds by default (`POSTGRES_HEALTHCHECK_START`). The 90 seconds are a
   margin over those two numbers; the time to `healthy` was not measured on a server.
@@ -107,8 +110,8 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   route check of the role carries the extra tag `routes`, so a test can skip it.
 - `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
   `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
-  arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash and
-  `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
+  arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback use the shell module with bash;
+  those with a pipe set `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
   replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
   test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
   none of them reaches the output. A secret inside the value of another variable (a `DB_URL` with a password in it) is

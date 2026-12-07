@@ -1,6 +1,6 @@
 ---
 # Waits until a container reports an expected state, then records the real result.
-# Shared by playbooks/deploy.yml and the roles through import_tasks, with these variables set by `vars:` on the import:
+# Shared by playbooks/deploy.yml, tasks/rollback.yml and the role monitoring through import_tasks, with these variables set by `vars:` on the import:
 #   wait_container  name of the container (required)
 #   wait_field      "health" reads the healthcheck status (healthy, starting, unhealthy), "status" reads the container
 #                   status (running, restarting, exited). Default "health". A container without a healthcheck has no
