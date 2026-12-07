@@ -203,7 +203,7 @@ services:
       - "traefik.http.services.alertmanager.loadbalancer.server.port=9093"
 
   loki:
-    image: ${LOKI_IMAGE:-grafana/loki:3.7.11}
+    image: ${LOKI_IMAGE:-grafana/loki:2.9.8}
     container_name: ${LOKI_CONTAINER_NAME:-memocards-loki}
     profiles:
       - prod
@@ -231,7 +231,7 @@ services:
       - JAEGER_AGENT_HOST=localhost
 
   promtail:
-    image: ${PROMTAIL_IMAGE:-grafana/promtail:3.6.8}
+    image: ${PROMTAIL_IMAGE:-grafana/promtail:2.9.8}
     container_name: ${PROMTAIL_CONTAINER_NAME:-memocards-promtail}
     profiles:
       - prod
