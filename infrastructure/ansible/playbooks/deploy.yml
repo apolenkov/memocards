@@ -131,11 +131,15 @@
         name: "{{ app_image_ref }}"
       tags: [deploy]
 
+    # The result names the backup of the previous file when the content changed. The rescue block puts it back, as it
+    # does with .env. Backups accumulate next to the file, as those of .env do.
     - name: Update Docker Compose configuration
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../../docker-compose.yml"
         dest: "{{ app_deploy_path }}/docker-compose.yml"
         mode: "0644"
+        backup: true
+      register: compose_file_result
       tags: [deploy, config]
 
     # The result names the backup of the previous file when the content changed. The rescue block puts it back.
@@ -205,78 +209,34 @@
             'Pulled' in compose_result.stdout
  # NOTE: Recreates containers if config/images changed
 
-        # docker images prints the newest first, but the order is not relied on: images_to_remove (group_vars)
-        # sorts by creation time. TZ=UTC makes the created column comparable as text.
-        - name: Get list of memocards images
-          ansible.builtin.command:
-            cmd: >
-              docker images ghcr.io/apolenkov/memocards
-              --format {% raw %}{{.CreatedAt}}|{{.ID}}|{{.Tag}}{% endraw %}
-          environment:
-            TZ: UTC
-          register: docker_images_list
-          changed_when: false
+        # Keeps the newest image_keep_count images and the one that ran before this deploy (current_image_id above).
+        - name: Remove old images
+          ansible.builtin.import_tasks: ../tasks/trim_images.yml
 
-        # rc 1 is expected for an image that a container still uses, for example the one that was just deployed.
-        - name: Remove old images (keep the newest {{ image_keep_count }})
-          ansible.builtin.command: docker rmi -f {{ item }}
-          loop: "{{ images_to_remove }}"
-          register: cleanup_result
-          failed_when: cleanup_result.rc not in [0, 1]
-          changed_when: cleanup_result.rc == 0
-
-        - name: Log cleanup results
-          ansible.builtin.debug:
-            msg: |
-              Docker image cleanup completed:
-              - Kept: the newest {{ image_keep_count }} by creation time and the image that ran before this deploy
-              - Older images: {{ images_to_remove | length }} (removal attempted)
-          when: images_to_remove | length > 0
-
+        # A wait that does not end well fails the block and starts the rollback. The old waits here ran shell syntax
+        # through the command module and checked nothing (see tasks/wait_container.yml). On a fresh volume the healthcheck
+        # of the postgres service needs up to start_period (30 s) plus one interval (10 s), so the gate gives it 90 s.
         - name: Wait for PostgreSQL to be healthy
-          ansible.builtin.command:
-            cmd: |
-              status=$(docker inspect --format='{% raw %}{{.State.Health.Status}}{% endraw %}' memocards-postgres-prod 2>/dev/null || echo "none")
-              if [ "$status" = "none" ]; then
-                # Container exists but no healthcheck - check container status
-                container_status=$(docker inspect --format='{% raw %}{{.State.Status}}{% endraw %}' memocards-postgres-prod 2>/dev/null || echo "missing")
-                echo "$container_status"
-              else
-                echo "$status"
-              fi
-          register: postgres_health
-          retries: 15
-          delay: 2
-          # PostgreSQL must be "healthy" (healthcheck passed), not just "starting" or "running"
-          until: postgres_health.stdout == "healthy"
-          changed_when: false
-          failed_when: false
+          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          vars:
+            wait_container: memocards-postgres-prod
+            wait_retries: 30
+            wait_delay: 3
+            wait_hint: Check the database, its logs show why the healthcheck fails.
 
+        # Stops early, with the likely causes, when the container does not run at all. The health wait below decides
+        # whether the application is up.
         - name: Wait for container to be running (not restarting)
-          ansible.builtin.command:
-            cmd: docker inspect --format='{% raw %}{{.State.Status}}{% endraw %}' memocards-app-prod 2>/dev/null || echo "missing"
-          register: container_status_raw
-          retries: 10
-          delay: 2
-          until: container_status_raw.stdout in ["running", "starting"]
-          changed_when: false
-          failed_when: false
-
-        - name: Fail if container is restarting
-          ansible.builtin.fail:
-            msg: |
-              ❌ Container is in restart loop!
-
-              Container status: {{ container_status_raw.stdout }}
-
-              This usually indicates:
-              - Application startup error
-              - Configuration issue
-              - Database connectivity problem
-              - Memory/resource limits exceeded
-
-              Check logs: docker logs memocards-app-prod
-          when: container_status_raw.stdout != "running" and container_status_raw.rc == 0
+          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          vars:
+            wait_container: memocards-app-prod
+            wait_field: status
+            wait_ok_states: [running]
+            wait_retries: 10
+            wait_delay: 2
+            wait_hint: >-
+              This usually indicates an application startup error, a configuration issue, a database connectivity
+              problem or exceeded memory or resource limits.
 
         - name: Check container status before health check
           ansible.builtin.command:
@@ -296,7 +256,7 @@
               Checking if container is running and healthy...
 
         - name: Check application logs (last 50 lines)
-          ansible.builtin.command:
+          ansible.builtin.shell:
             cmd: docker logs --tail 50 memocards-app-prod 2>&1 || echo "Could not retrieve logs"
           register: app_logs
           changed_when: false
@@ -341,16 +301,17 @@
           changed_when: false
           failed_when: false
 
+        # Informational: the HTTP check below goes through Traefik, but a missing Traefik does not fail the deploy here.
+        # The state of the container is checked, not HTTP, to avoid retries.
         - name: Wait for Traefik to be ready (required for HTTP health check)
-          ansible.builtin.command:
-            cmd: docker inspect --format='{% raw %}{{.State.Status}}{% endraw %}' memocards-traefik 2>/dev/null || echo "missing"
-          register: traefik_check
-          until: traefik_check.stdout == "running"
-          retries: 10
-          delay: 2
-          changed_when: false
-          failed_when: false
-          # Note: Check Traefik container status instead of HTTP to avoid retries
+          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          vars:
+            wait_container: memocards-traefik
+            wait_field: status
+            wait_ok_states: [running]
+            wait_retries: 10
+            wait_delay: 2
+            wait_required: false
 
         - name: Wait for application to be ready (HTTP check via Traefik)
           ansible.builtin.uri:
@@ -380,7 +341,7 @@
 
               Docker Health Status (from check): {{ docker_health_status.stdout | default('Unknown') }}
               Docker Health Status (from container status): {{ actual_docker_health | default('Unknown') }}
-              Traefik Status: {{ 'READY ✅' if (traefik_check is defined and traefik_check.stdout == 'running') else 'NOT READY ⚠️' }}
+              Traefik Status: {{ 'READY ✅' if ((wait_results | default({}))['memocards-traefik'].ok | default(false)) else 'NOT READY ⚠️' }}
               HTTP Health Status: {{ http_health.status | default('N/A') }}
               HTTP Response: {{ http_health.content | default('N/A') | truncate(500) }}
 
@@ -417,93 +378,11 @@
             (docker_health_status.stdout is not defined or docker_health_status.stdout.strip() not in ["healthy", "running"])
             and (actual_docker_health | default('unknown') != 'healthy')
 
-      # Rollback procedure if deployment fails
+      # Rollback procedure if deployment fails. tasks/rollback.yml restores .env and docker-compose.yml from their backups,
+      # starts the previous image by ID, checks it, and always ends with the failure that says how the rollback went.
       rescue:
-        - name: Log deployment failure
-          ansible.builtin.debug:
-            msg: |
-              ╔════════════════════════════════════════════╗
-              ║        ⚠️  DEPLOYMENT FAILED ⚠️            ║
-              ║    Initiating Automatic Rollback...        ║
-              ╚════════════════════════════════════════════╝
-
-        # The failed run wrote a new .env. Without the backup the compose command below would read it.
-        - name: Restore the previous environment file
-          ansible.builtin.copy:
-            src: "{{ env_file_result.backup_file }}"
-            dest: "{{ app_deploy_path }}/.env"
-            remote_src: true
-            mode: "0600"
-          when: env_file_result.backup_file is defined
-
-        # APP_IMAGE in the process environment outranks the .env file, so the old image starts by ID even if
-        # the restored .env is an old one that names only the repository. No --pull: an ID cannot be pulled.
-        - name: Rollback to previous image
-          ansible.builtin.command:
-            cmd: docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml -f docker-compose.prod.yml --profile prod up -d
-              --remove-orphans --force-recreate
-            chdir: "{{ app_deploy_path }}"
-          environment:
-            APP_IMAGE: "{{ current_image_id.stdout }}"
-          register: rollback_result
-          changed_when: >-
-            'Created' in rollback_result.stdout or
-            'Started' in rollback_result.stdout or
-            'Recreated' in rollback_result.stdout
-          when: (current_image_id.stdout | default('')) != ""
-
-        - name: Wait for rollback Docker health check
-          ansible.builtin.command:
-            cmd: |
-              status=$(docker inspect --format='{% raw %}{{.State.Health.Status}}{% endraw %}' memocards-app-prod 2>/dev/null || echo "none")
-              if [ "$status" = "none" ]; then
-                # Container exists but no healthcheck - check container status
-                container_status=$(docker inspect --format='{% raw %}{{.State.Status}}{% endraw %}' memocards-app-prod 2>/dev/null || echo "missing")
-                echo "$container_status"
-              else
-                echo "$status"
-              fi
-          register: rollback_docker_health
-          retries: 15
-          delay: 3
-          # Rollback must result in "healthy" status (healthcheck passed)
-          until: rollback_docker_health.stdout == "healthy"
-          changed_when: false
-          failed_when: false
-
-        - name: Wait for rollback HTTP health check (optional)
-          ansible.builtin.uri:
-            url: "http://localhost:{{ app_port }}/actuator/health"
-            method: GET
-            status_code: 200
-            headers:
-              Host: "{{ domain }}"
-            timeout: 5
-            return_content: true
-          register: rollback_http_health
-          until: rollback_http_health.status == 200
-          retries: 10
-          delay: 2
-          failed_when: false
-
-        - name: Fail playbook after rollback attempt
-          ansible.builtin.fail:
-            msg: |
-              Deployment failed and rollback
-              {{ 'completed' if (rollback_docker_health.stdout == 'healthy'
-              or rollback_http_health.status == 200) else 'FAILED' }}.
-
-              Docker Health: {{ rollback_docker_health.stdout | default('Unknown') }}
-              HTTP Health: {{ rollback_http_health.status | default('N/A') }}
-
-              Failed image: {{ app_image_ref }}
-              {% if rollback_docker_health.stdout == 'healthy' or rollback_http_health.status == 200 %}
-              Restored image: {{ current_image_backup.stdout | default('') }} ({{ current_image_id.stdout | default('') }})
-              {% else %}
-              MANUAL INTERVENTION REQUIRED!
-              {% endif %}
-
-              Check logs: docker logs memocards-app-prod
+        - name: Roll back to the previous image
+          ansible.builtin.import_tasks: ../tasks/rollback.yml
 
     # =============================================================================
     # Post-deployment verification - Verify all services are running
@@ -571,7 +450,7 @@
             %}{{ 'PASSED ✅' if http_health.status == 200
             else 'FAILED ❌ (may be blocked by Vaadin)'
             }}{% else %}NOT RUN ⏭️{% endif %}
-          - PostgreSQL: {% if postgres_health is defined %}{{ postgres_health.stdout }}{% else %}NOT CHECKED ⏭️{% endif %}
+          - PostgreSQL: {{ (wait_results | default({}))['memocards-postgres-prod'].state | default('NOT CHECKED ⏭️') }}
 
           🌐 Access:
           - URL: https://{{ domain }}
@@ -609,8 +488,8 @@
           deployment_method: "ansible"
           status: "success"
           health_check:
-            postgres: "{{ postgres_health.stdout.strip() | default('unknown') if (postgres_health is defined and postgres_health.stdout is defined) else 'unknown' }}"
-            docker_health: "{{ docker_health_status.stdout.strip() | default('unknown') if (docker_health_status is defined and docker_health_status.stdout is defined) else 'unknown' }}"
+            postgres: "{{ (wait_results | default({}))['memocards-postgres-prod'].state | default('unknown') }}"
+            docker_health: "{{ docker_health_status.stdout | default('unknown') | trim }}"
             http_health: "{{ 'healthy' if (http_health is defined and http_health.status == 200) else 'failed' if http_health is defined else 'unknown' }}"
           version_info: "{{ app_info.json | default({}) }}"
       tags: [always, history]

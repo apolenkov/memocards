@@ -43,7 +43,7 @@ jobs:
   docker-compose-validation:
     name: Docker Compose Validation
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,3 +91,22 @@ jobs:
       # The newest images by creation time and the image that ran before the deploy must stay.
       - name: Check which local images deploy removes
         run: scripts/check-image-trim.sh
+
+      # Runs the shared container wait of deploy.yml against a fake docker: healthy, still starting, unhealthy and
+      # missing containers must end the wait, or fail the deploy, as they should. No real docker is touched.
+      - name: Check the container waits of deploy
+        run: scripts/check-container-wait.sh
+
+      # Runs the rollback of deploy.yml against a fake docker and a local HTTP server: docker-compose.yml and .env come
+      # back before the previous image starts, and the summary says what really happened.
+      - name: Check the rollback of deploy
+        run: scripts/check-rollback.sh
+
+      # Runs the whole deploy.yml on a copy of the playbooks against a fake docker: a healthy deploy, a PostgreSQL that
+      # never gets healthy (with and without an image that ran before), and a restarting container.
+      - name: Check deploy.yml end to end against a fake docker
+        run: scripts/check-deploy-flow.sh
+
+      # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments.
+      - name: Check that command tasks carry no shell syntax
+        run: scripts/check-command-shell-syntax.sh
