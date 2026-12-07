@@ -56,9 +56,12 @@ ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-v
   override the rollback.
 - Afterwards, `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows the reference the container was
   created from.
-- The check above covers the template and the compose files. It was not run against a server: the pull from
-  `ghcr.io` and the start of an older image were not exercised. The order of the pull and the `.env` write is read
-  from the playbook, not run.
+- The check above covers the template and the compose files. A local stand on 2026-12-08 went further with two
+  published images: it rendered `env.prod.j2` with `app_version` and ran `docker compose up --pull always` for the app
+  service. The older tag started the older digest while `latest` pointed to the newer one, and a switch to the newer
+  tag, back and forth again gave the matching digest each time. The older image became healthy on a database that the
+  newer one had migrated; its features were not tested there. Not run: `deploy.yml` itself and a server. The order of
+  the pull and the `.env` write is read from the playbook, not run.
 
 ### The automatic rollback in `deploy.yml`
 
