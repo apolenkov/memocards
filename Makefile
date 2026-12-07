@@ -312,7 +312,14 @@ jib: ## Build Docker image with Jib (local)
 	@echo "Available tags:"
 	@docker images ghcr.io/apolenkov/memocards --format "  - {{.Repository}}:{{.Tag}} ({{.ID}}, {{.CreatedSince}})"
 
+# The image version comes from git describe --dirty: a changed tracked file would publish "<version>-dirty".
 jib-push: ## Build and push Docker image to registry
+	@changed="$$(git status --porcelain --untracked-files=no)" || exit 1; \
+	if [ -n "$$changed" ]; then \
+		echo "jib-push: tracked files have uncommitted changes, commit or restore them first:"; \
+		echo "$$changed"; \
+		exit 1; \
+	fi
 	@echo "Building and pushing Docker image..."
 	@if [ -f .env ]; then \
 		set -a && \
