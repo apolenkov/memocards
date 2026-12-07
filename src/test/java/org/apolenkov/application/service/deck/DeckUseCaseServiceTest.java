@@ -79,7 +79,7 @@ class DeckUseCaseServiceTest {
     @DisplayName("Should get own deck by id")
     void shouldGetOwnDeckById() {
         final Deck deck = new Deck(1L, OWNER_ID, "Test Deck", "Description");
-        when(deckRepository.findById(1L)).thenReturn(Optional.of(deck));
+        when(deckRepository.findByIdAndUserId(1L, OWNER_ID)).thenReturn(Optional.of(deck));
 
         assertThat(deckUseCaseService.getDeckById(1L)).contains(deck);
     }
@@ -87,7 +87,7 @@ class DeckUseCaseServiceTest {
     @Test
     @DisplayName("Should treat a deck of another user as missing")
     void shouldHideDeckOfAnotherUser() {
-        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
+        when(deckRepository.findByIdAndUserId(5L, OWNER_ID)).thenReturn(Optional.empty());
 
         assertThat(deckUseCaseService.getDeckById(5L)).isEmpty();
     }
@@ -95,7 +95,7 @@ class DeckUseCaseServiceTest {
     @Test
     @DisplayName("Should handle deck not found")
     void shouldHandleDeckNotFound() {
-        when(deckRepository.findById(999L)).thenReturn(Optional.empty());
+        when(deckRepository.findByIdAndUserId(999L, OWNER_ID)).thenReturn(Optional.empty());
 
         assertThat(deckUseCaseService.getDeckById(999L)).isEmpty();
     }
@@ -126,7 +126,7 @@ class DeckUseCaseServiceTest {
     @DisplayName("Should update own deck")
     void shouldUpdateOwnDeck() {
         final Deck existingDeck = new Deck(1L, OWNER_ID, "Updated Title", "Updated Description");
-        when(deckRepository.findById(1L)).thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Old", "")));
+        when(deckRepository.findByIdAndUserId(1L, OWNER_ID)).thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Old", "")));
         when(deckRepository.save(existingDeck)).thenReturn(existingDeck);
 
         final Deck result = deckUseCaseService.saveDeck(existingDeck);
@@ -139,7 +139,7 @@ class DeckUseCaseServiceTest {
     @DisplayName("Should refuse to take over a deck of another user")
     void shouldRefuseUpdateOfForeignDeck() {
         final Deck takeover = new Deck(5L, OWNER_ID, "Mine now", "");
-        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
+        when(deckRepository.findByIdAndUserId(5L, OWNER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> deckUseCaseService.saveDeck(takeover)).isInstanceOf(AccessDeniedException.class);
         verify(deckRepository, never()).save(any());
@@ -148,7 +148,8 @@ class DeckUseCaseServiceTest {
     @Test
     @DisplayName("Should delete own deck with its cards")
     void shouldDeleteOwnDeck() {
-        when(deckRepository.findById(1L)).thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Deck", "")));
+        when(deckRepository.findByIdAndUserId(1L, OWNER_ID))
+                .thenReturn(Optional.of(new Deck(1L, OWNER_ID, "Deck", "")));
 
         deckUseCaseService.deleteDeck(1L);
 
@@ -159,7 +160,7 @@ class DeckUseCaseServiceTest {
     @Test
     @DisplayName("Should refuse to delete a deck of another user")
     void shouldRefuseDeleteOfForeignDeck() {
-        when(deckRepository.findById(5L)).thenReturn(Optional.of(new Deck(5L, OTHER_USER_ID, "Foreign", "")));
+        when(deckRepository.findByIdAndUserId(5L, OWNER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> deckUseCaseService.deleteDeck(5L)).isInstanceOf(AccessDeniedException.class);
         verify(cardRepository, never()).deleteByDeckId(5L);
