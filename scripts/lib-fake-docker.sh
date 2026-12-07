@@ -15,10 +15,15 @@
 #   docker images ...                        prints state/images
 #   docker rmi -f ID                         exits with state/rmi.rc.ID (default 0)
 #   docker container prune -f                prints a reclaimed-space line
-#   docker logs, docker exec                 print a line and exit 0
+#   docker logs --tail N NAME                prints state/logs.NAME, or an error and rc 1 when there is no such file
+#   docker exec NAME env                     prints state/env.NAME, or an error and rc 1 when there is no such file
+#   docker exec NAME sh -c SCRIPT            exactly these five arguments: SCRIPT must arrive as one argument. Prints a
+#                                            line and logs the number of arguments. Any other exec exits 125.
 #   docker compose ...                       logs APP_IMAGE and the .env and docker-compose.yml found in the working
 #                                            directory at that moment; exits with state/compose.rc (default 0)
 #   df -BG PATH                              prints a table with 90G available
+#   netstat                                  is not installed: "command not found", rc 127, as on a minimal server
+#   ss -tlnp                                 prints a header and the lines of state/listen (none: only the header)
 # Every call is logged to state/calls.log. Nothing here reaches a real docker.
 make_fake_docker() {
   local dir="$1"
@@ -28,6 +33,18 @@ make_fake_docker() {
 printf 'Filesystem     1G-blocks  Used Available Use%% Mounted on\n/dev/fake           100G   10G       90G  10%% %s\n' "${2:-/}"
 FAKE
   chmod +x "$dir/bin/df"
+  cat >"$dir/bin/netstat" <<'FAKE'
+#!/usr/bin/env bash
+echo "netstat: command not found" >&2
+exit 127
+FAKE
+  cat >"$dir/bin/ss" <<'FAKE'
+#!/usr/bin/env bash
+if [ "$*" != "-tlnp" ]; then echo "fake ss: unsupported arguments: $*" >&2; exit 1; fi
+printf 'State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n'
+cat "$FAKE_DIR/listen" 2>/dev/null || true
+FAKE
+  chmod +x "$dir/bin/netstat" "$dir/bin/ss"
   cat >"$dir/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 set -u
@@ -83,8 +100,23 @@ case "${1:-}" in
     exit "$(cat "$FAKE_DIR/rmi.rc.$3" 2>/dev/null || echo 0)"
     ;;
   container) log "container $*"; echo "Total reclaimed space: 0B" ;;
-  logs) log "logs $*"; echo "fake log line" ;;
-  exec) log "exec $*" ;;
+  logs)
+    log "logs $*"
+    if [ "$#" -ne 4 ] || [ "$2" != "--tail" ]; then echo "fake docker: bad logs arguments: $*" >&2; exit 1; fi
+    if [ ! -f "$FAKE_DIR/logs.$4" ]; then echo "Error: No such container: $4" >&2; exit 1; fi
+    cat "$FAKE_DIR/logs.$4"
+    ;;
+  exec)
+    log "$* [argc=$#]"
+    if [ "$#" -eq 3 ] && [ "$3" = "env" ]; then
+      if [ ! -f "$FAKE_DIR/env.$2" ]; then echo "Error: No such container: $2" >&2; exit 1; fi
+      cat "$FAKE_DIR/env.$2"
+    elif [ "$#" -eq 5 ] && [ "$3" = "sh" ] && [ "$4" = "-c" ]; then
+      echo "fake sh -c output"
+    else
+      echo "fake docker: unsupported exec: $*" >&2; exit 125
+    fi
+    ;;
   compose)
     log "compose APP_IMAGE=${APP_IMAGE:-unset} $*"
     {
