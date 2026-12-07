@@ -87,6 +87,10 @@ jobs:
       - name: Check that the image tag reaches docker compose
         run: scripts/check-image-tag.sh
 
+      # make jib-push must refuse a working tree with changed tracked files, which would publish a "-dirty" tag.
+      - name: Check that jib-push refuses a changed working tree
+        run: scripts/check-jib-push.sh
+
       # Evaluates the choice of the local images that deploy.yml removes, for sample outputs of docker images.
       # The newest images by creation time and the image that ran before the deploy must stay.
       - name: Check which local images deploy removes

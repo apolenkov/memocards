@@ -24,9 +24,3 @@ runs:
       env:
         GRADLE_OPTS: ${{ inputs.gradle-opts }}
       run: ./gradlew spotlessCheck codeQuality lintCss verifyJibFrontend
-
-    # The image version comes from git describe --dirty. A build that rewrites a tracked file makes the next
-    # image build in the same working tree publish a "-dirty" tag instead of the version.
-    - name: Check that the build left tracked files unchanged
-      shell: bash
-      run: git diff --exit-code

@@ -95,7 +95,7 @@ RC=0
 # Variables of the case, set before run_case: PG (answers of the postgres healthcheck), APP_STATUS (answers of the app
 # container status), GRAFANA (answers of the Grafana healthcheck), GRAFANA_ENABLED (true or false, the playbook default
 # when empty), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags).
-PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="" GRAFANA="healthy" GRAFANA_ENABLED=""
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="" GRAFANA="healthy" GRAFANA_ENABLED="" APP_VERSION_ARG=""
 
 # Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
 # the play, off by the extra variable, the same PATH) must lead to the fake docker.
@@ -138,7 +138,7 @@ run_case() {
   OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini deploy.yml \
     -e ansible_become=false -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" -e wait_retries=1 -e wait_delay=0 \
     -e rollback_http_retries=1 -e rollback_http_delay=0 ${GRAFANA_ENABLED:+-e "{\"grafana_enabled\": $GRAFANA_ENABLED}"} \
-    ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
+    ${APP_VERSION_ARG:+-e "app_version=$APP_VERSION_ARG" -v} ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
   printf '%s\n' "$OUT" >"$WORK/last-run.log"
   OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
 }
@@ -233,6 +233,14 @@ GRAFANA_ENABLED="false" run_case
 expect_rc "the play succeeds" 0
 expect_text "the summary shows Grafana as disabled" "Grafana: DISABLED"
 expect_count "Grafana is not asked" 'memocards-grafana-prod' calls.log 0
+
+# A pinned version, which is also how a rollback by tag is run: the pull and the .env that compose reads carry the tag.
+echo "--- case 9: --extra-vars app_version"
+APP_VERSION_ARG="0.2" run_case
+expect_rc "the play succeeds" 0
+expect_text "the pinned tag is pulled" "stub pull of ghcr.io/apolenkov/memocards:0.2"
+expect_no_text "latest is not pulled" "stub pull of ghcr.io/apolenkov/memocards:latest"
+expect_log "compose reads the pinned tag from .env" "APP_IMAGE=ghcr.io/apolenkov/memocards:0.2" compose-files.log
 
 if [ "$failures" -ne 0 ]; then
   echo "check-deploy-flow: $failures check(s) failed" >&2
