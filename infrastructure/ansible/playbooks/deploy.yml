@@ -5,14 +5,18 @@
 # =============================================================================
 #
 # This playbook performs quick application-only deployment:
-# - Pull latest Docker image
+# - Pull the Docker image (app_image_ref, see inventory/group_vars/all.yml)
 # - Recreate containers
 # - Health check
 #
-# Usage:
+# Usage (app_image_ref resolves to ghcr.io/apolenkov/memocards:latest):
 #   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass
 #
-# With specific version:
+# With specific version, or to roll back to an earlier one (app_image stays the repository):
+#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
+#     --extra-vars "app_version=0.1"
+#
+# The same with the tag in app_image (a tag in app_image wins over app_version):
 #   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:0.1"
 #
@@ -30,25 +34,8 @@
     - ../secrets.yml
 
   tasks:
-    # Normalize app_image: add :latest if no tag specified
-    - name: Normalize app_image format
-      ansible.builtin.set_fact:
-        app_image_normalized: "{{ app_image | default('ghcr.io/apolenkov/memocards') }}"
-
-    - name: Check if app_image has tag
-      ansible.builtin.set_fact:
-        app_image_has_tag: "{{ app_image_normalized | regex_search(':') is not none }}"
-
-    - name: Add :latest tag if missing
-      ansible.builtin.set_fact:
-        app_image: "{{ app_image_normalized + ':latest' }}"
-      when: not app_image_has_tag | default(false)
-
-    - name: Use app_image as-is if tag present
-      ansible.builtin.set_fact:
-        app_image: "{{ app_image_normalized }}"
-      when: app_image_has_tag | default(false)
-
+    # The image comes from app_image_ref (inventory/group_vars/all.yml): the tag or digest in app_image,
+    # otherwise app_version, otherwise latest. Do not rewrite app_image with set_fact here: --extra-vars outrank it.
     - name: Display deployment information
       ansible.builtin.debug:
         msg: |
@@ -57,7 +44,7 @@
           ╚════════════════════════════════════════════════════════════╝
 
           🎯 Target: {{ inventory_hostname }}
-          🐳 Image: {{ app_image }}
+          🐳 Image: {{ app_image_ref }}
           🌐 Domain: {{ domain }}
       tags: [always]
 
@@ -67,24 +54,26 @@
           - app_image is defined
           - app_image != ""
           - app_image is string
-          - "'ghcr.io' in app_image"
-          - "':' in app_image"
+          - "'ghcr.io' in app_image_ref"
+          - "app_image_ref is regex('(:[^/:@]+|@[^/@]+)$')"
         fail_msg: |
           ❌ INVALID DEPLOYMENT CONFIGURATION!
 
           app_image: {{ app_image | default('UNDEFINED') }}
+          app_version: {{ app_version | default('UNDEFINED') }}
+          app_image_ref: {{ app_image_ref | default('UNDEFINED') }}
 
           Requirements:
-          - Must be defined and non-empty
-          - Must contain 'ghcr.io' registry
-          - Must have tag (format: image:tag)
+          - app_image must be defined and non-empty
+          - The image must come from the 'ghcr.io' registry
+          - app_image_ref must carry a tag or a digest (it is built from app_image and app_version)
 
-          Expected formats:
+          Expected formats of app_image_ref:
           - ghcr.io/apolenkov/memocards:latest (default)
           - ghcr.io/apolenkov/memocards:1.0.0 (version)
           - ghcr.io/apolenkov/memocards:abc1234 (commit SHA)
 
-        success_msg: "✅ Deployment configuration validated: {{ app_image }}"
+        success_msg: "✅ Deployment configuration validated: {{ app_image_ref }}"
       tags: [always, deploy]
 
     # =============================================================================
@@ -133,7 +122,14 @@
               ✅ Disk space: {{ available_space_gb }} GB available
               ✅ Docker daemon: Running
 
-              Ready to deploy: {{ app_image }}
+              Ready to deploy: {{ app_image_ref }}
+
+    # Pull before the environment file is written. A tag that does not exist (a typo in a rollback) must stop the
+    # play here, while .env still names the image that runs.
+    - name: Pull application image before the environment file changes
+      community.docker.docker_image_pull:
+        name: "{{ app_image_ref }}"
+      tags: [deploy]
 
     - name: Update Docker Compose configuration
       ansible.builtin.copy:
@@ -142,12 +138,14 @@
         mode: "0644"
       tags: [deploy, config]
 
+    # The result names the backup of the previous file when the content changed. The rescue block puts it back.
     - name: Update production environment file
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../roles/app/templates/env.prod.j2"
         dest: "{{ app_deploy_path }}/.env"
         mode: "0600"
         backup: true
+      register: env_file_result
       tags: [deploy, config]
 
     # =============================================================================
@@ -166,9 +164,20 @@
           failed_when: false
           changed_when: false
 
-        - name: Pull latest application image
+        # The tag of the running image may point to another image after the pull (latest does), so the rollback
+        # starts the image by ID. The output is empty when no container runs yet.
+        - name: Get ID of the current running image
+          ansible.builtin.command:
+            cmd: >
+              docker inspect memocards-app-prod
+              --format {% raw %}{{.Image}}{% endraw %}
+          register: current_image_id
+          failed_when: false
+          changed_when: false
+
+        - name: Pull application image
           community.docker.docker_image_pull:
-            name: "{{ app_image }}"
+            name: "{{ app_image_ref }}"
           register: pull_result
 
         - name: Clean up stopped containers (fixes cAdvisor duplicates)
@@ -196,23 +205,22 @@
             'Pulled' in compose_result.stdout
  # NOTE: Recreates containers if config/images changed
 
+        # docker images prints the newest first, but the order is not relied on: images_to_remove (group_vars)
+        # sorts by creation time. TZ=UTC makes the created column comparable as text.
         - name: Get list of memocards images
           ansible.builtin.command:
             cmd: >
               docker images ghcr.io/apolenkov/memocards
-              --format {% raw %}{{.ID}}|{{.Tag}}{% endraw %}
+              --format {% raw %}{{.CreatedAt}}|{{.ID}}|{{.Tag}}{% endraw %}
+          environment:
+            TZ: UTC
           register: docker_images_list
           changed_when: false
 
-        - name: Parse and sort images
-          ansible.builtin.set_fact:
-            sorted_images: "{{ docker_images_list.stdout_lines | default([]) }}"
-          when: docker_images_list.stdout_lines | length > 0
-
-        - name: Remove old images (keep 3 most recent)
-          ansible.builtin.command: docker rmi -f {{ item.split('|')[0] }}
-          loop: "{{ sorted_images[:-3] | default([]) }}"
-          when: sorted_images | length > 3
+        # rc 1 is expected for an image that a container still uses, for example the one that was just deployed.
+        - name: Remove old images (keep the newest {{ image_keep_count }})
+          ansible.builtin.command: docker rmi -f {{ item }}
+          loop: "{{ images_to_remove }}"
           register: cleanup_result
           failed_when: cleanup_result.rc not in [0, 1]
           changed_when: cleanup_result.rc == 0
@@ -221,10 +229,9 @@
           ansible.builtin.debug:
             msg: |
               Docker image cleanup completed:
-              - Total images: {{ sorted_images | length }}
-              - Kept: 3 most recent
-              - Removed: {{ sorted_images[:-3] | length if sorted_images | length > 3 else 0 }} old images
-          when: sorted_images | length > 3
+              - Kept: the newest {{ image_keep_count }} by creation time and the image that ran before this deploy
+              - Older images: {{ images_to_remove | length }} (removal attempted)
+          when: images_to_remove | length > 0
 
         - name: Wait for PostgreSQL to be healthy
           ansible.builtin.command:
@@ -420,17 +427,30 @@
               ║    Initiating Automatic Rollback...        ║
               ╚════════════════════════════════════════════╝
 
+        # The failed run wrote a new .env. Without the backup the compose command below would read it.
+        - name: Restore the previous environment file
+          ansible.builtin.copy:
+            src: "{{ env_file_result.backup_file }}"
+            dest: "{{ app_deploy_path }}/.env"
+            remote_src: true
+            mode: "0600"
+          when: env_file_result.backup_file is defined
+
+        # APP_IMAGE in the process environment outranks the .env file, so the old image starts by ID even if
+        # the restored .env is an old one that names only the repository. No --pull: an ID cannot be pulled.
         - name: Rollback to previous image
           ansible.builtin.command:
             cmd: docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml -f docker-compose.prod.yml --profile prod up -d
               --remove-orphans --force-recreate
             chdir: "{{ app_deploy_path }}"
+          environment:
+            APP_IMAGE: "{{ current_image_id.stdout }}"
           register: rollback_result
           changed_when: >-
             'Created' in rollback_result.stdout or
             'Started' in rollback_result.stdout or
             'Recreated' in rollback_result.stdout
-          when: current_image_backup.stdout != ""
+          when: (current_image_id.stdout | default('')) != ""
 
         - name: Wait for rollback Docker health check
           ansible.builtin.command:
@@ -476,9 +496,9 @@
               Docker Health: {{ rollback_docker_health.stdout | default('Unknown') }}
               HTTP Health: {{ rollback_http_health.status | default('N/A') }}
 
-              Failed image: {{ app_image }}
+              Failed image: {{ app_image_ref }}
               {% if rollback_docker_health.stdout == 'healthy' or rollback_http_health.status == 200 %}
-              Restored image: {{ current_image_backup.stdout }}
+              Restored image: {{ current_image_backup.stdout | default('') }} ({{ current_image_id.stdout | default('') }})
               {% else %}
               MANUAL INTERVENTION REQUIRED!
               {% endif %}
@@ -538,7 +558,7 @@
           ╚════════════════════════════════════════════════════════════╝
 
           ✅ Status:
-          - Image pulled: {{ app_image }}
+          - Image pulled: {{ app_image_ref }}
           - Containers recreated: ✅
           - Old images cleaned: ✅
           - Docker Health:
@@ -584,7 +604,7 @@
         deployment_metadata:
           timestamp: "{{ lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
           epoch: "{{ lookup('pipe', 'date +%s') }}"
-          image: "{{ app_image }}"
+          image: "{{ app_image_ref }}"
           deployed_by: "{{ remote_user_info.stdout }}@{{ inventory_hostname }}"
           deployment_method: "ansible"
           status: "success"

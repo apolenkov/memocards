@@ -1,6 +1,5 @@
 pluginManagement {
     val sonarlint = providers.gradleProperty("sonarlint").get()
-    val dependencycheck = providers.gradleProperty("dependencycheck").get()
     val spotbugsPluginVersion = providers.gradleProperty("spotbugsPluginVersion").get()
     val vaadinVersion = providers.gradleProperty("vaadinVersion").get()
     val dependencyManagement = providers.gradleProperty("dependencyManagement").get()
@@ -19,7 +18,6 @@ pluginManagement {
         id("name.remal.sonarlint") version sonarlint
         id("com.github.spotbugs") version spotbugsPluginVersion
 
-        id("org.owasp.dependencycheck") version dependencycheck
         id("io.spring.dependency-management") version dependencyManagement
 
         id("com.vaadin") version vaadinVersion

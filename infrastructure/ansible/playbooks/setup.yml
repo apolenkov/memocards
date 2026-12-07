@@ -383,7 +383,7 @@
         content: |
           Deployment completed: {{ ansible_date_time.iso8601 }}
           Deployed by: {{ ansible_user_id }}@{{ ansible_hostname }}
-          Version: {{ app_image }}
+          Version: {{ app_image_ref }}
         dest: "{{ app_deploy_path }}/.deployment_info"
         mode: "0644"
       tags: [always]

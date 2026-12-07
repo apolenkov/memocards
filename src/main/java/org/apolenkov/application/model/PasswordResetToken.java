@@ -13,6 +13,7 @@ public final class PasswordResetToken {
     private String token;
     private long userId;
     private LocalDateTime expiresAt;
+    private LocalDateTime createdAt;
     private boolean used;
 
     /**
@@ -31,6 +32,7 @@ public final class PasswordResetToken {
         this.token = tokenValue;
         this.userId = userIdValue;
         this.expiresAt = expiresAtValue;
+        this.createdAt = LocalDateTime.now(ZoneId.systemDefault());
         this.used = false;
     }
 
@@ -106,6 +108,24 @@ public final class PasswordResetToken {
      */
     public void setExpiresAt(final LocalDateTime expiresAtValue) {
         this.expiresAt = expiresAtValue;
+    }
+
+    /**
+     * Gets the date and time the token was issued.
+     *
+     * @return issue date and time
+     */
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Sets the date and time the token was issued.
+     *
+     * @param createdAtValue issue date and time to set
+     */
+    public void setCreatedAt(final LocalDateTime createdAtValue) {
+        this.createdAt = createdAtValue;
     }
 
     /**

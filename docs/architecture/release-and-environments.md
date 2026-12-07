@@ -17,14 +17,92 @@ There is no separate staging environment.
 - Jib tags the image `latest`, the project version (from `git describe` on the last `v*` tag) and, when
   `GITHUB_SHA` is set, the short commit id. `latest` moves with every push, so only the version and
   commit tags identify one build.
-- `deploy.yml` pulls the image and recreates the containers. `app_version` defaults to `latest`; set it to a
-  version tag for a production deploy that can be repeated.
+- `deploy.yml` pulls the image `app_image_ref` and recreates the containers. The variable is built in
+  `infrastructure/ansible/inventory/group_vars/all.yml`: the tag or digest in `app_image` if it has one, otherwise
+  `app_version`, otherwise `latest`. Without an override that is `ghcr.io/apolenkov/memocards:latest`.
+- To pin a release, pass `--extra-vars "app_version=<tag>"` or
+  `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"`. A tag in `app_image` wins over `app_version`.
+- `env.prod.j2` writes the whole reference into `APP_IMAGE` and `docker-compose.yml` runs it. The template no
+  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `env.sample` sets `APP_IMAGE`, so a
+  local run reads `APP_VERSION` only after that line is removed. An `.env` written by an earlier version of the
+  template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
+- `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
+  the template with Ansible and lets `docker compose` resolve the image of the app service. Seven combinations of
+  `app_image` and `app_version` are covered, among them a digest and a registry with a port. It also checks that
+  `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
+- `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
+  removes, for sample outputs of `docker images`. It also checks that `deploy.yml` lists the fields the choice reads,
+  in UTC, and removes the images of that variable. An `image_keep_count` below 1 or not a number never selects the newest
+  image.
 
 ## Rollback
 
-Deploy the previous version tag again with `app_version`. The earlier images stay in `ghcr.io`. Once `cleanup-docker.yml`
-has run, the server no longer has them and pulls them again. A rollback does not undo Flyway
-migrations: a release that changes the schema needs its own down script.
+Run `deploy.yml` again with the earlier tag, from `infrastructure/ansible/playbooks`:
+
+```bash
+ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-vars "app_version=<tag>"
+```
+
+- The tag must exist in `ghcr.io`. A full run and a run with `--tags deploy` pull the image before they write `.env`, so
+  a tag that does not exist stops the play with `.env` unchanged. A run with `--tags config` writes `.env` without
+  the pull.
+- `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"` does the same. A digest
+  (`ghcr.io/apolenkov/memocards@sha256:<hex>`) also works and cannot move, unlike a tag.
+- The rollback holds until the next run. A `deploy.yml` or `setup.yml` run without `app_version` deploys the value
+  from `group_vars/all.yml`, which is `latest`, and writes `.env` again. To keep a version, set `app_version` there
+  or pass it every time. Do not put a tag into `app_image` in that file: it wins over `app_version` and would
+  override the rollback.
+- Afterwards, `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows the reference the container was
+  created from.
+- The check above covers the template and the compose files. It was not run against a server: the pull from
+  `ghcr.io` and the start of an older image were not exercised. The order of the pull and the `.env` write is read
+  from the playbook, not run.
+
+### The automatic rollback in `deploy.yml`
+
+The play writes the new `.env` before the deploy block. The template task keeps a backup of the old file when the
+content changes. Before it pulls, the block saves the name and the ID of the image that the app container runs. When a
+later task fails, the `rescue` block does three things:
+
+1. It puts the backup of the old `.env` back. When the content did not change there is nothing to restore.
+2. It runs `docker compose up -d --force-recreate` with `APP_IMAGE` set to the saved ID in the process environment.
+   That variable outranks `.env`, so the old image starts even when `.env` still names the failed release. There is
+   no `--pull`: an ID cannot be pulled.
+3. It waits for the health check and fails the play. The message names the saved image as "Restored image".
+
+- The ID is used because a tag such as `latest` points to another image after the pull. After a rollback
+  `docker inspect --format '{{.Config.Image}}' memocards-app-prod` shows `sha256:...` instead of a tag. The next
+  normal deploy sets the tag again.
+- On a first deploy no container runs, so there is nothing to restore and the block does not roll back.
+- The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
+  variable wins over an env file that names another image (a throwaway project, two images).
+  The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files.
+
+### Images on the server and in `ghcr.io`
+
+- The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
+- Each `deploy.yml` run removes local images of `ghcr.io/apolenkov/memocards`. It keeps the three newest by creation
+  time (`image_keep_count`) and the image that ran before the run. An image ID with several tags counts once. The
+  choice is the variable `images_to_remove` in `group_vars/all.yml`; `scripts/check-image-trim.sh` checks it.
+- Docker refuses to remove an image that a running container uses. The playbook accepts that refusal (exit code 1),
+  so a rollback to an old tag keeps the image it just started.
+- A rollback target older than the three newest has to be pulled from `ghcr.io`.
+
+A rollback does not undo Flyway migrations: a release that changes the schema needs its own down script.
+
+## Cleaning a server: `cleanup-docker.yml`
+
+The playbook is run by hand before a first deployment; nothing in the repository calls it. It deletes, on the host:
+
+- every container and every network whose name contains `memocards`;
+- every Docker image that no container uses (`docker image prune -af`), not only this project's;
+- the build cache;
+- every volume whose name contains `memocards`. With the compose project `memocards-prod` that is the PostgreSQL data
+  (`postgres_data`) and the Prometheus, Alertmanager, Loki, Grafana and Promtail volumes.
+
+**The database is gone afterwards.** The dumps from the `backup` role are files in `backup_path`
+(`/opt/memocards/backups`) on the host, outside Docker, and the playbook does not touch them; restore as in
+[data-lifecycle.md](data-lifecycle.md). Do not run it on a live host without a fresh dump.
 
 ## Feature flags
 

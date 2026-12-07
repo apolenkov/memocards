@@ -4,8 +4,9 @@
 # Complete Docker cleanup for initial deployment
 # =============================================================================
 #
-# USE WITH CAUTION: This removes ALL containers and networks
-# Volumes are preserved (data safe)
+# USE WITH CAUTION: this deletes data. It removes every memocards container, network and volume
+# (the PostgreSQL data and the monitoring data included), every unused Docker image and the build cache.
+# Database dumps of the backup role are files in backup_path, outside Docker, and stay.
 #
 # Usage (manual run before initial deployment):
 #   ansible-playbook -i inventory/hosts.yml playbooks/cleanup-docker.yml --ask-vault-pass
