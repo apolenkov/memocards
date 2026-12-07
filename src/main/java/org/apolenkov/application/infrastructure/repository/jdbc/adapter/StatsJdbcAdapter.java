@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.port.StatsRepository;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.StatsRetrievalException;
@@ -68,13 +69,9 @@ public class StatsJdbcAdapter implements StatsRepository {
         // Update known cards if provided
         int knownCardsUpdated = 0;
         if (sessionStats.knownCardIdsDelta() != null) {
-            for (final Long cardId : sessionStats.knownCardIdsDelta()) {
-                jdbcTemplate.update(
-                        StatsSqlQueries.INSERT_KNOWN_CARD_IF_NOT_EXISTS,
-                        sessionStats.deckId(),
-                        cardId,
-                        sessionStats.deckId(),
-                        cardId);
+            // Ascending card id order: two sessions that share cards take their locks in the same order.
+            for (final Long cardId : new TreeSet<>(sessionStats.knownCardIdsDelta())) {
+                jdbcTemplate.update(StatsSqlQueries.INSERT_KNOWN_CARD_IF_NOT_EXISTS, sessionStats.deckId(), cardId);
                 knownCardsUpdated++;
             }
         }
@@ -170,7 +167,7 @@ public class StatsJdbcAdapter implements StatsRepository {
         LOGGER.debug("Setting card {} as {} for deck ID: {}", cardId, known ? "known" : "unknown", deckId);
 
         if (known) {
-            jdbcTemplate.update(StatsSqlQueries.INSERT_KNOWN_CARD_IF_NOT_EXISTS, deckId, cardId, deckId, cardId);
+            jdbcTemplate.update(StatsSqlQueries.INSERT_KNOWN_CARD_IF_NOT_EXISTS, deckId, cardId);
         } else {
             jdbcTemplate.update(StatsSqlQueries.DELETE_KNOWN_CARD, deckId, cardId);
         }

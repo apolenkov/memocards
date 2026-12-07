@@ -107,6 +107,9 @@ app:
     pagination-count:
       ttl-ms: ${CACHE_PAGINATION_COUNT_TTL:60000}  # 1 minute (dev/test default, prod uses 5 minutes)
       max-size: ${CACHE_PAGINATION_COUNT_MAX_SIZE:500}
+  practice:
+    max-due-per-session: ${PRACTICE_MAX_DUE_PER_SESSION:50}  # Due cards in one due session; the rest stay due
+    new-cards-per-day: ${PRACTICE_NEW_CARDS_PER_DAY:10}  # New cards per deck and day in a due session
   ui:
     search:
       debounce-ms: ${SEARCH_DEBOUNCE_MS:300}  # Debouncing timeout for search fields

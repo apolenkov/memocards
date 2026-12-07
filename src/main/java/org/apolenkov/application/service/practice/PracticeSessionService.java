@@ -209,6 +209,19 @@ public final class PracticeSessionService {
     }
 
     /**
+     * Records completed practice session from its statistics, including the cards answered hard.
+     *
+     * @param sessionData statistics of the session (non-null)
+     * @throws IllegalArgumentException if sessionData is null
+     */
+    public void recordSession(final SessionStatsDto sessionData) {
+        if (sessionData == null) {
+            throw new IllegalArgumentException("Session data cannot be null");
+        }
+        statsService.recordSession(sessionData);
+    }
+
+    /**
      * Starts a new practice session.
      * Creates and initializes a new practice session with the specified parameters.
      *

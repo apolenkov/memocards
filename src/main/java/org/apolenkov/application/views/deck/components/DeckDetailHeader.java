@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  *   <li>Back navigation to decks list</li>
  *   <li>Deck title and statistics display</li>
  *   <li>Deck description section</li>
- *   <li>Action buttons: Practice, Edit, Delete</li>
+ *   <li>Action buttons: Practice, Practice due cards, Edit, Delete</li>
  * </ul>
  */
 public final class DeckDetailHeader extends Composite<VerticalLayout> {
@@ -42,6 +42,7 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
 
     // Action buttons (desktop)
     private final Button practiceButtonDesktop;
+    private final Button duePracticeButtonDesktop;
     private final Button resetProgressButton;
     private final Button addCardButtonDesktop;
     private final Button editDeckButton;
@@ -55,6 +56,7 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
 
     // Action callbacks (stored for menu creation)
     private ComponentEventListener<ClickEvent<Button>> practiceListener;
+    private ComponentEventListener<ClickEvent<Button>> duePracticeListener;
     private ComponentEventListener<ClickEvent<Button>> editDeckListener;
     private ComponentEventListener<ClickEvent<Button>> deleteDeckListener;
     private ComponentEventListener<ClickEvent<Button>> resetProgressListener;
@@ -68,6 +70,7 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
         this.deckStats = new Span();
         // Action buttons (desktop)
         this.practiceButtonDesktop = new Button();
+        this.duePracticeButtonDesktop = new Button();
         this.resetProgressButton = new Button();
         this.addCardButtonDesktop = new Button();
         this.editDeckButton = new Button();
@@ -154,7 +157,7 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
 
     /**
      * Creates actions row with buttons.
-     * Desktop: [Filter, Practice, Reset] - centered (Edit/Delete moved to header)
+     * Desktop: [Filter, Practice, Practice due cards, Reset] - centered (Edit/Delete moved to header)
      * Mobile: [Filter, + Practice] - centered
      *
      * @return configured actions row
@@ -172,14 +175,15 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
         configureResetProgressButton();
         configureAddCardButton();
 
-        // Desktop: left buttons [Practice, Reset, Add] - visible on desktop
+        // Desktop: left buttons [Practice, Practice due cards, Reset, Add] - visible on desktop
         final HorizontalLayout desktopLeftButtons = new HorizontalLayout();
         desktopLeftButtons.setSpacing(true);
         desktopLeftButtons.setAlignItems(FlexComponent.Alignment.CENTER);
         desktopLeftButtons.addClassName("desktop-only");
-        desktopLeftButtons.add(practiceButtonDesktop, resetProgressButton, addCardButtonDesktop);
+        desktopLeftButtons.add(
+                practiceButtonDesktop, duePracticeButtonDesktop, resetProgressButton, addCardButtonDesktop);
 
-        // Mobile: only Add button visible, Practice and Reset in menu
+        // Mobile: only Add button visible, Practice, Practice due cards and Reset in menu
         final HorizontalLayout mobileButtons = new HorizontalLayout();
         mobileButtons.setSpacing(true);
         mobileButtons.setAlignItems(FlexComponent.Alignment.CENTER);
@@ -227,6 +231,11 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
         practiceButtonDesktop.setText(getTranslation(DeckConstants.DECK_START_SESSION));
         practiceButtonDesktop.setIcon(VaadinIcon.PLAY.create());
         practiceButtonDesktop.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
+
+        // Desktop due practice button
+        duePracticeButtonDesktop.setText(getTranslation(DeckConstants.DECK_START_DUE_SESSION));
+        duePracticeButtonDesktop.setIcon(VaadinIcon.CALENDAR_CLOCK.create());
+        duePracticeButtonDesktop.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
     }
 
     /**
@@ -286,6 +295,12 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
                         practiceListener.onComponentEvent(new ClickEvent<>(practiceButtonDesktop));
                     }
                 }),
+                MenuButton.MenuItem.of(
+                        getTranslation(DeckConstants.DECK_MENU_PRACTICE_DUE), VaadinIcon.CALENDAR_CLOCK, v -> {
+                            if (duePracticeListener != null) {
+                                duePracticeListener.onComponentEvent(new ClickEvent<>(duePracticeButtonDesktop));
+                            }
+                        }),
                 MenuButton.MenuItem.of(getTranslation(DeckConstants.DECK_MENU_RESET), VaadinIcon.ROTATE_LEFT, v -> {
                     if (resetProgressListener != null) {
                         resetProgressListener.onComponentEvent(new ClickEvent<>(resetProgressButton));
@@ -348,6 +363,29 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
         return () -> {
             reg1.remove();
             this.practiceListener = null;
+        };
+    }
+
+    /**
+     * Adds a listener for due practice button clicks (desktop button + mobile menu).
+     *
+     * @param listener the event listener for due practice button clicks
+     * @return registration for removing the listener
+     */
+    public Registration addDuePracticeClickListener(final ComponentEventListener<ClickEvent<Button>> listener) {
+        LOGGER.debug("Due practice listener registered");
+        this.duePracticeListener = listener;
+
+        // Desktop button
+        final Registration reg1 = duePracticeButtonDesktop.addClickListener(e -> {
+            LOGGER.debug("Due practice button (desktop) clicked");
+            listener.onComponentEvent(e);
+        });
+
+        // Return registration that cleans up both listener and registration
+        return () -> {
+            reg1.remove();
+            this.duePracticeListener = null;
         };
     }
 

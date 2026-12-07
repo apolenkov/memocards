@@ -3,6 +3,7 @@ package org.apolenkov.application.service.practice;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionData;
 import org.apolenkov.application.service.practice.PracticeSessionRecords.SessionState;
@@ -188,14 +189,16 @@ public final class PracticeSessionManager {
         final long durationMs =
                 clock.instant().toEpochMilli() - session.getSessionStart().toEpochMilli();
         final Duration duration = Duration.ofMillis(durationMs);
-        sessionService.recordSession(
-                session.getDeckId(),
-                session.getTotalViewed(),
-                session.getCorrectCount(),
-                session.getHardCount(),
-                duration,
-                session.getTotalAnswerDelayMs(),
-                session.getKnownCardIdsDelta());
+        sessionService.recordSession(SessionStatsDto.builder()
+                .deckId(session.getDeckId())
+                .viewed(session.getTotalViewed())
+                .correct(session.getCorrectCount())
+                .hard(session.getHardCount())
+                .sessionDurationMs(duration.toMillis())
+                .totalAnswerDelayMs(session.getTotalAnswerDelayMs())
+                .knownCardIdsDelta(session.getKnownCardIdsDelta())
+                .hardCardIds(session.getFailedCardIds())
+                .build());
     }
 
     /**

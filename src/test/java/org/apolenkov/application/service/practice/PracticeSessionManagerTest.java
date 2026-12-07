@@ -1,17 +1,16 @@
 package org.apolenkov.application.service.practice;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -223,7 +222,32 @@ class PracticeSessionManagerTest {
         sessionManager.recordAndPersist(completedSession, practiceSessionService);
 
         // Verify that the service was called with correct parameters
-        verify(practiceSessionService)
-                .recordSession(eq(1L), eq(1), eq(1), eq(0), any(Duration.class), eq(1000L), eq(List.of(1L)));
+        final ArgumentCaptor<SessionStatsDto> captor = ArgumentCaptor.forClass(SessionStatsDto.class);
+        verify(practiceSessionService).recordSession(captor.capture());
+        final SessionStatsDto recorded = captor.getValue();
+        assertThat(recorded.deckId()).isEqualTo(1L);
+        assertThat(recorded.viewed()).isEqualTo(1);
+        assertThat(recorded.correct()).isEqualTo(1);
+        assertThat(recorded.hard()).isZero();
+        assertThat(recorded.totalAnswerDelayMs()).isEqualTo(1000L);
+        assertThat(recorded.knownCardIdsDelta()).containsExactly(1L);
+        assertThat(recorded.hardCardIds()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should pass the cards marked hard to the session record")
+    void shouldPassHardCardIds() {
+        testCards = List.of(
+                new Card(1L, 1L, "Front 1", "Back 1", "Example 1"), new Card(2L, 1L, "Front 2", "Back 2", "Example 2"));
+        testSession = PracticeSession.create(1L, testCards, Instant.now());
+        PracticeSession session = sessionManager.markKnow(testSession);
+        session = sessionManager.markHard(session);
+
+        sessionManager.recordAndPersist(session, practiceSessionService);
+
+        final ArgumentCaptor<SessionStatsDto> captor = ArgumentCaptor.forClass(SessionStatsDto.class);
+        verify(practiceSessionService).recordSession(captor.capture());
+        assertThat(captor.getValue().knownCardIdsDelta()).containsExactly(1L);
+        assertThat(captor.getValue().hardCardIds()).containsExactly(2L);
     }
 }
