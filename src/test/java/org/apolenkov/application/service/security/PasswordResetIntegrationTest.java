@@ -91,6 +91,80 @@ class PasswordResetIntegrationTest extends BaseIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("A request right after a token was stored is throttled, whatever the token expiry")
+    void requestRightAfterIssueIsThrottled() {
+        final String email = newEmail();
+        createUserWithToken(email);
+
+        passwordResetUseCase.requestPasswordReset(email);
+
+        assertThat(tokenCount(email)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("A request after the cooldown issues a new token, whatever the token expiry")
+    void requestAfterCooldownIssuesNewToken() {
+        final String email = newEmail();
+        createUserWithToken(email);
+        jdbcTemplate.update(
+                "UPDATE password_reset_tokens SET created_at = ?, expires_at = ? WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+                LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(30),
+                LocalDateTime.now(ZoneId.systemDefault()).plusHours(24),
+                email);
+
+        passwordResetUseCase.requestPasswordReset(email);
+
+        assertThat(tokenCount(email)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("The issue time is stored with the token and read back")
+    void issueTimeIsStored() {
+        final String email = newEmail();
+        final String token = createUserWithToken(email);
+
+        final PasswordResetToken stored = tokenRepository
+                .findByToken(PasswordResetService.hashToken(token))
+                .orElseThrow();
+
+        assertThat(stored.getCreatedAt())
+                .isBetween(
+                        LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(1),
+                        LocalDateTime.now(ZoneId.systemDefault()).plusMinutes(1));
+    }
+
+    @Test
+    @DisplayName("Of two unused tokens the one issued last is found, whatever the token expiry")
+    void lastIssuedUnusedTokenIsFound() {
+        final String email = newEmail();
+        final String older = createUserWithToken(email);
+        final Long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+        jdbcTemplate.update(
+                "UPDATE password_reset_tokens SET created_at = ?, expires_at = ? WHERE user_id = ?",
+                LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(30),
+                LocalDateTime.now(ZoneId.systemDefault()).plusHours(48),
+                userId);
+        final String newer = UUID.randomUUID().toString();
+        tokenRepository.save(new PasswordResetToken(
+                PasswordResetService.hashToken(newer),
+                userId,
+                LocalDateTime.now(ZoneId.systemDefault()).plusHours(24)));
+
+        final PasswordResetToken found =
+                tokenRepository.findByUserIdAndNotUsed(userId).orElseThrow();
+
+        assertThat(found.getToken()).isEqualTo(PasswordResetService.hashToken(newer));
+        assertThat(found.getToken()).isNotEqualTo(PasswordResetService.hashToken(older));
+    }
+
+    private int tokenCount(final String email) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM password_reset_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+                Integer.class,
+                email);
+    }
+
     private static String newEmail() {
         return "reset-" + UUID.randomUUID() + "@example.com";
     }

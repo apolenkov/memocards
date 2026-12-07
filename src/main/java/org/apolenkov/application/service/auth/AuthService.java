@@ -6,6 +6,7 @@ import com.vaadin.flow.server.VaadinServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import org.apolenkov.application.config.security.TooManyLoginAttemptsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -116,6 +117,9 @@ public class AuthService {
         } catch (DisabledException e) {
             AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", username, e);
             throw new IllegalArgumentException("Account is disabled", e);
+        } catch (TooManyLoginAttemptsException e) {
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", username, e);
+            throw new IllegalArgumentException("Too many failed sign-ins", e);
         } catch (LockedException e) {
             AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", username, e);
             throw new IllegalArgumentException("Account is locked", e);

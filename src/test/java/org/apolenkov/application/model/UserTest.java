@@ -3,324 +3,274 @@ package org.apolenkov.application.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
+import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Set;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("User Domain Model Tests")
 class UserTest {
 
-    private User testUser;
+    private static final LocalDateTime PAST = LocalDateTime.of(2000, 1, 1, 12, 0);
 
-    @BeforeEach
-    void setUp() {
-        testUser = new User(1L, "test@example.com", "Test User");
+    private static User validUser() {
+        return new User(1L, "test@example.com", "Test User");
     }
 
     @Test
-    @DisplayName("Should create user with valid parameters")
-    void shouldCreateUserWithValidParameters() {
-        final User user = new User(1L, "user@example.com", "Full Name");
-
-        assertThat(user).isNotNull();
-        assertThat(user.getId()).isEqualTo(1L);
-        assertThat(user.getEmail()).isEqualTo("user@example.com");
-        assertThat(user.getName()).isEqualTo("Full Name");
-        assertThat(user.getCreatedAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("Should create user with minimal parameters")
-    void shouldCreateUserWithMinimalParameters() {
+    @DisplayName("Should start empty with creation time set to now and no roles")
+    void shouldStartEmptyWithCreationTimeSetToNow() {
+        final LocalDateTime before = LocalDateTime.now();
         final User user = new User();
-        user.setEmail("user@example.com");
-        user.setName("User Name");
+        final LocalDateTime after = LocalDateTime.now();
 
+        assertThat(user.getId()).isNull();
+        assertThat(user.getEmail()).isNull();
+        assertThat(user.getName()).isNull();
+        assertThat(user.getPasswordHash()).isNull();
+        assertThat(user.getRoles()).isEmpty();
+        assertThat(user.getCreatedAt()).isBetween(before, after);
+    }
+
+    @Test
+    @DisplayName("Should trim email and name but keep inner whitespace")
+    void shouldTrimEmailAndName() {
+        final User user = new User(3L, "  user@example.com\t", "\n Ann  Lee ");
+
+        assertThat(user.getId()).isEqualTo(3L);
         assertThat(user.getEmail()).isEqualTo("user@example.com");
-        assertThat(user.getName()).isEqualTo("User Name");
+        assertThat(user.getName()).isEqualTo("Ann  Lee");
+
+        user.setEmail("  other@example.com ");
+        user.setName("  Bob ");
+        assertThat(user.getEmail()).isEqualTo("other@example.com");
+        assertThat(user.getName()).isEqualTo("Bob");
+    }
+
+    @ParameterizedTest(name = "email [{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "   ", "\t", "\n \t"})
+    @DisplayName("Should reject missing email and keep the previous one")
+    void shouldRejectMissingEmail(final String email) {
+        final User user = validUser();
+
+        assertThatThrownBy(() -> new User(1L, email, "Name"))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("email is required");
+        assertThatThrownBy(() -> user.setEmail(email))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("email is required");
+        assertThat(user.getEmail()).isEqualTo("test@example.com");
+    }
+
+    @ParameterizedTest(name = "name [{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "   ", "\t", "\n \t"})
+    @DisplayName("Should reject missing name and keep the previous one")
+    void shouldRejectMissingName(final String name) {
+        final User user = validUser();
+
+        assertThatThrownBy(() -> new User(1L, "user@example.com", name))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("name is required");
+        assertThatThrownBy(() -> user.setName(name))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessage("name is required");
+        assertThat(user.getName()).isEqualTo("Test User");
     }
 
     @Test
-    @DisplayName("Should set and get id")
-    void shouldSetAndGetId() {
-        final Long newId = 999L;
-        testUser.setId(newId);
-
-        assertThat(testUser.getId()).isEqualTo(newId);
+    @DisplayName("Should check email before name when creating user")
+    void shouldCheckEmailBeforeName() {
+        assertThatThrownBy(() -> new User(1L, null, null)).hasMessage("email is required");
+        assertThatThrownBy(() -> new User(1L, "user@example.com", null)).hasMessage("name is required");
     }
 
     @Test
-    @DisplayName("Should set and get email")
-    void shouldSetAndGetEmail() {
-        final String newEmail = "newemail@example.com";
-        testUser.setEmail(newEmail);
+    @DisplayName("Should store password hash exactly as given and allow clearing it")
+    void shouldStorePasswordHashUnchanged() {
+        final User user = validUser();
 
-        assertThat(testUser.getEmail()).isEqualTo(newEmail);
+        user.setPasswordHash(" $2a$10$hash ");
+        assertThat(user.getPasswordHash()).isEqualTo(" $2a$10$hash ");
+
+        user.setPasswordHash(null);
+        assertThat(user.getPasswordHash()).isNull();
     }
 
     @Test
-    @DisplayName("Should set and get name")
-    void shouldSetAndGetName() {
-        final String newName = "New User Name";
-        testUser.setName(newName);
+    @DisplayName("Should prefix added roles with ROLE_ unless already prefixed")
+    void shouldPrefixAddedRoles() {
+        final User user = validUser();
 
-        assertThat(testUser.getName()).isEqualTo(newName);
+        user.addRole("USER");
+        user.addRole("ROLE_ADMIN");
+
+        assertThat(user.getRoles()).containsExactlyInAnyOrder("ROLE_USER", "ROLE_ADMIN");
     }
 
     @Test
-    @DisplayName("Should throw exception for null name")
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    void shouldThrowExceptionForNullName() {
-        assertThatThrownBy(() -> testUser.setName(null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("name is required");
+    @DisplayName("Should keep a single role when the same role is added with and without prefix")
+    void shouldCollapseDuplicateRoles() {
+        final User user = validUser();
+
+        user.addRole("USER");
+        user.addRole("USER");
+        user.addRole("ROLE_USER");
+
+        assertThat(user.getRoles()).containsExactly("ROLE_USER");
+    }
+
+    @ParameterizedTest(name = "role [{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "   ", "\t"})
+    @DisplayName("Should ignore null and blank roles")
+    void shouldIgnoreBlankRole(final String role) {
+        final User user = validUser();
+
+        user.addRole(role);
+
+        assertThat(user.getRoles()).isEmpty();
     }
 
     @Test
-    @DisplayName("Should throw exception for empty name")
-    void shouldThrowExceptionForEmptyName() {
-        assertThatThrownBy(() -> testUser.setName(""))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("name is required");
+    @DisplayName("Should return read-only live view of roles")
+    void shouldReturnReadOnlyLiveViewOfRoles() {
+        final User user = validUser();
+        final Set<String> view = user.getRoles();
 
-        assertThatThrownBy(() -> testUser.setName("   "))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("name is required");
+        assertThatThrownBy(() -> view.add("ROLE_HACKER")).isExactlyInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(view::clear).isExactlyInstanceOf(UnsupportedOperationException.class);
+        assertThat(user.getRoles()).isEmpty();
+
+        user.addRole("USER");
+        assertThat(view).containsExactly("ROLE_USER");
     }
 
     @Test
-    @DisplayName("Should throw exception for null email")
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    void shouldThrowExceptionForNullEmail() {
-        assertThatThrownBy(() -> testUser.setEmail(null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("email is required");
+    @DisplayName("Should replace roles with a copy of the given set and keep them as given")
+    void shouldReplaceRolesWithCopy() {
+        final User user = validUser();
+        user.addRole("OLD");
+        final Set<String> source = new HashSet<>(Set.of("USER", "ROLE_ADMIN"));
+
+        user.setRoles(source);
+        source.add("ROLE_LEAKED");
+
+        assertThat(user.getRoles()).containsExactlyInAnyOrder("USER", "ROLE_ADMIN");
     }
 
     @Test
-    @DisplayName("Should throw exception for empty email")
-    void shouldThrowExceptionForEmptyEmail() {
-        assertThatThrownBy(() -> testUser.setEmail(""))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("email is required");
+    @DisplayName("Should allow adding roles after setting an immutable set")
+    void shouldAllowAddingRolesAfterSettingImmutableSet() {
+        final User user = validUser();
+        user.setRoles(Set.of("ROLE_USER"));
 
-        assertThatThrownBy(() -> testUser.setEmail("   "))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("email is required");
+        user.addRole("ADMIN");
+
+        assertThat(user.getRoles()).containsExactlyInAnyOrder("ROLE_USER", "ROLE_ADMIN");
     }
 
     @Test
-    @DisplayName("Should trim email")
-    void shouldTrimEmail() {
-        testUser.setEmail("  email@example.com  ");
+    @DisplayName("Should treat null roles as empty")
+    void shouldTreatNullRolesAsEmpty() {
+        final User user = validUser();
+        user.addRole("USER");
 
-        assertThat(testUser.getEmail()).isEqualTo("email@example.com");
+        user.setRoles(null);
+
+        assertThat(user.getRoles()).isEmpty();
+        user.addRole("ADMIN");
+        assertThat(user.getRoles()).containsExactly("ROLE_ADMIN");
     }
 
     @Test
-    @DisplayName("Should set and get password hash")
-    void shouldSetAndGetPasswordHash() {
-        final String passwordHash = "hashedPassword123";
-        testUser.setPasswordHash(passwordHash);
+    @DisplayName("Should compare users by id only")
+    void shouldCompareById() {
+        final User user = new User(1L, "a@example.com", "A");
+        final User sameId = new User(1L, "b@example.com", "B");
+        final User otherId = new User(2L, "a@example.com", "A");
 
-        assertThat(testUser.getPasswordHash()).isEqualTo(passwordHash);
+        final User sameInstance = user;
+        final Object stranger = "1";
+        final Object nothing = null;
+
+        assertThat(user).isEqualTo(sameInstance).isEqualTo(sameId).hasSameHashCodeAs(sameId);
+        assertThat(sameId).isEqualTo(user);
+        assertThat(user).isNotEqualTo(otherId).isNotEqualTo(stranger).isNotEqualTo(nothing);
+        assertThat(user.hashCode()).isNotEqualTo(otherId.hashCode());
+
+        sameId.setId(3L);
+        assertThat(user).isNotEqualTo(sameId);
     }
 
     @Test
-    @DisplayName("Should handle null password hash")
-    void shouldHandleNullPasswordHash() {
-        testUser.setPasswordHash(null);
+    @DisplayName("Should print id, email, name and creation time but never password hash or roles")
+    void shouldPrintWithoutSecrets() {
+        final User user = validUser();
+        user.setPasswordHash("secret-hash");
+        user.addRole("ADMIN");
+        user.setCreatedAt(PAST);
 
-        assertThat((String) null).isNull();
+        assertThat(user)
+                .hasToString("User{id=1, email='test@example.com', name='Test User', createdAt=2000-01-01T12:00}");
     }
 
     @Test
-    @DisplayName("Should handle empty password hash")
-    void shouldHandleEmptyPasswordHash() {
-        testUser.setPasswordHash("");
-
-        assertThat(testUser.getPasswordHash()).isEmpty();
+    @DisplayName("Should pass bean validation when required fields are present")
+    void shouldPassBeanValidationForValidUser() {
+        assertThat(violationsOf(validUser())).isEmpty();
     }
 
     @Test
-    @DisplayName("Should set and get roles")
-    void shouldSetAndGetRoles() {
-        final Set<String> roles = Set.of("USER", "ADMIN");
-        testUser.setRoles(roles);
-
-        assertThat(testUser.getRoles()).hasSize(2);
-        assertThat(testUser.getRoles()).contains("USER", "ADMIN");
+    @DisplayName("Should fail bean validation for user created without email and name")
+    void shouldFailBeanValidationForEmptyUser() {
+        assertThat(violationsOf(new User()))
+                .extracting(v -> v.getPropertyPath().toString())
+                .containsExactlyInAnyOrder("email", "name");
     }
 
     @Test
-    @DisplayName("Should handle empty roles")
-    void shouldHandleEmptyRoles() {
-        testUser.setRoles(Set.of());
+    @DisplayName("Should fail bean validation for malformed email even though the setter accepts it")
+    void shouldLeaveEmailFormatToBeanValidation() {
+        final User user = validUser();
 
-        assertThat(testUser.getRoles()).isEmpty();
+        user.setEmail("not-an-email");
+
+        assertThat(user.getEmail()).isEqualTo("not-an-email");
+        assertThat(violationsOf(user))
+                .singleElement()
+                .satisfies(v -> assertThat(v.getPropertyPath()).hasToString("email"));
     }
 
     @Test
-    @DisplayName("Should handle null roles")
-    void shouldHandleNullRoles() {
-        testUser.setRoles(null);
+    @DisplayName("Should limit name to 120 and password hash to 255 characters in bean validation")
+    void shouldLimitNameAndPasswordHashInBeanValidation() {
+        final User atLimit = validUser();
+        atLimit.setName("A".repeat(120));
+        atLimit.setPasswordHash("h".repeat(255));
+        assertThat(violationsOf(atLimit)).isEmpty();
 
-        assertThat(testUser.getRoles()).isEmpty();
+        final User overLimit = validUser();
+        overLimit.setName("A".repeat(121));
+        overLimit.setPasswordHash("h".repeat(256));
+        assertThat(violationsOf(overLimit))
+                .extracting(ConstraintViolation::getPropertyPath)
+                .extracting(Object::toString)
+                .containsExactlyInAnyOrder("name", "passwordHash");
     }
 
-    @Test
-    @DisplayName("Should add role")
-    void shouldAddRole() {
-        testUser.addRole("USER");
-        testUser.addRole("ADMIN");
-
-        assertThat(testUser.getRoles()).hasSize(2);
-        assertThat(testUser.getRoles()).contains("ROLE_USER", "ROLE_ADMIN");
-    }
-
-    @Test
-    @DisplayName("Should handle adding null role")
-    void shouldHandleAddingNullRole() {
-        testUser.addRole(null);
-        assertThat(testUser.getRoles()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should handle adding empty role")
-    void shouldHandleAddingEmptyRole() {
-        testUser.addRole("");
-        testUser.addRole("   ");
-        assertThat(testUser.getRoles()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should automatically prefix role with ROLE_")
-    void shouldAutomaticallyPrefixRoleWithRole() {
-        testUser.addRole("USER");
-        testUser.addRole("ROLE_ADMIN");
-
-        assertThat(testUser.getRoles()).hasSize(2);
-        assertThat(testUser.getRoles()).contains("ROLE_USER", "ROLE_ADMIN");
-    }
-
-    @Test
-    @DisplayName("Should handle user with special characters")
-    void shouldHandleUserWithSpecialCharacters() {
-        final String specialName = "User @#$%^&*()_+-=[]{}|;':\",./<>?";
-        testUser.setName(specialName);
-
-        assertThat(testUser.getName()).isEqualTo(specialName);
-    }
-
-    @Test
-    @DisplayName("Should handle user with unicode characters")
-    void shouldHandleUserWithUnicodeCharacters() {
-        final String unicodeName = "User with unicode characters: 你好世界";
-        testUser.setName(unicodeName);
-
-        assertThat(testUser.getName()).isEqualTo(unicodeName);
-    }
-
-    @Test
-    @DisplayName("Should handle user constraints")
-    void shouldHandleUserConstraints() {
-        // Test email length constraint - @Size(max = 255) is JPA validation, not runtime
-        final String longEmail = "a".repeat(256) + "@example.com";
-        // This should not throw exception as @Size is JPA validation, not runtime validation
-        testUser.setEmail(longEmail);
-        assertThat(testUser.getEmail()).isEqualTo(longEmail);
-
-        // Test name length constraint - @Size(max = 120) is JPA validation, not runtime
-        final String longName = "a".repeat(121);
-        // This should not throw exception as @Size is JPA validation, not runtime validation
-        testUser.setName(longName);
-        assertThat(testUser.getName()).isEqualTo(longName);
-    }
-
-    @Test
-    @DisplayName("Should handle user equality and hash code")
-    void shouldHandleUserEqualityAndHashCode() {
-        final User user1 = new User(1L, "user@example.com", "User Name");
-        final User user2 = new User(1L, "user@example.com", "User Name");
-        final User user3 = new User(2L, "other@example.com", "Other Name");
-
-        assertThat(user1).isEqualTo(user2).isNotEqualTo(user3).hasSameHashCodeAs(user2);
-        assertThat(user1.hashCode()).isNotEqualTo(user3.hashCode());
-    }
-
-    @Test
-    @DisplayName("Should handle user string representation")
-    void shouldHandleUserStringRepresentation() {
-        final String userString = testUser.toString();
-
-        assertThat(userString).contains("test@example.com").contains("Test User");
-    }
-
-    @Test
-    @DisplayName("Should handle user with maximum allowed values")
-    void shouldHandleUserWithMaximumAllowedValues() {
-        final String maxName = "A".repeat(120); // Maximum allowed name length
-
-        testUser.setName(maxName);
-        assertThat(testUser.getName()).isEqualTo(maxName);
-    }
-
-    @Test
-    @DisplayName("Should handle user with minimum allowed values")
-    void shouldHandleUserWithMinimumAllowedValues() {
-        final String minName = "A"; // Minimum valid name length
-        testUser.setName(minName);
-
-        assertThat(testUser.getName()).isEqualTo(minName);
-    }
-
-    @Test
-    @DisplayName("Should handle user creation with null values")
-    void shouldHandleUserCreationWithNullValues() {
-        final User user = new User();
-        user.setId(1L);
-        user.setEmail("user@example.com");
-        // Cannot set null name as it throws exception
-        user.setName("Valid Name");
-
-        assertThat(user).satisfies(u -> {
-            assertThat(u.getId()).isEqualTo(1L);
-            assertThat(u.getEmail()).isEqualTo("user@example.com");
-            assertThat(u.getName()).isEqualTo("Valid Name");
-        });
-    }
-
-    @Test
-    @DisplayName("Should handle user with complex email formats")
-    void shouldHandleUserWithComplexEmailFormats() {
-        // Valid email formats
-        testUser.setEmail("user.name@domain.co.uk");
-        assertThat(testUser.getEmail()).isEqualTo("user.name@domain.co.uk");
-
-        testUser.setEmail("user+tag@example.com");
-        assertThat(testUser.getEmail()).isEqualTo("user+tag@example.com");
-
-        testUser.setEmail("user123@test-domain.org");
-        assertThat(testUser.getEmail()).isEqualTo("user123@test-domain.org");
-    }
-
-    @Test
-    @DisplayName("Should handle user roles operations")
-    void shouldHandleUserRolesOperations() {
-        // Test initial state
-        assertThat(testUser.getRoles()).isEmpty();
-
-        // Add roles
-        testUser.addRole("USER");
-        testUser.addRole("ADMIN");
-        testUser.addRole("MODERATOR");
-
-        assertThat(testUser.getRoles()).hasSize(3);
-        assertThat(testUser.getRoles()).contains("ROLE_USER", "ROLE_ADMIN", "ROLE_MODERATOR");
-
-        // Clear all roles
-        testUser.setRoles(Set.of());
-        assertThat(testUser.getRoles()).isEmpty();
+    // The factory is closed after the call; only the violations, which are plain objects, are used afterwards
+    private static <T> Set<ConstraintViolation<T>> violationsOf(final T bean) {
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            return factory.getValidator().validate(bean);
+        }
     }
 }
