@@ -85,9 +85,12 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 - The rollback counts as `completed` when `docker compose` started the previous image without an error and the container is
   healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
   The health is not asked then: the container that is up may be the one of the failed deploy.
-- The waits of `deploy.yml` use the shared `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
+- The container state waits of `deploy.yml` for PostgreSQL, Traefik and the application container use the shared
+  `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
   last state of the container in `wait_results` by container name, and fails the play when that state is not the
-  expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state.
+  expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state. The
+  Docker health wait of the application is a shell loop of its own; a task after it fails the deploy when the container is
+  neither healthy nor running. A failed HTTP check does not start the rollback.
 - The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck in `docker-compose.yml` has an
   interval of 10 seconds and a start period of 30 seconds by default (`POSTGRES_HEALTHCHECK_START`). The 90 seconds are a
   margin over those two numbers; the time to `healthy` was not measured on a server.
@@ -98,7 +101,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer while docker cannot tell the health). The cases start with the record that the failed deploy left in `wait_results`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
 - `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
   the image pull. Four cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
-  that ran before, and a restarting container. It also checks the backups and the files that the rescue block restores.
+  that ran before, and a restarting container; two more runs use `--tags config` and `--tags history`. It also checks the backups and the files that the rescue block restores.
 - `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&` and `2>` in a command task of `deploy.yml`, the
   shared tasks and the role `app`. The command module starts no shell, so such text reaches the program as arguments.
   Use the shell module when a task needs a shell. The other playbooks and the role `monitoring` are not checked yet.
