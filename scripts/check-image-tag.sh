@@ -84,6 +84,7 @@ for tag in v1.2.3-rc.1 sha-abc1234; do
   check_deploy "app_version=$tag"                     "{\"app_version\":\"$tag\"}"                                      "$REPO:$tag"
   check_deploy "app_image tag $tag"                   "{\"app_image\":\"$REPO:$tag\"}"                                  "$REPO:$tag"
   check_deploy "registry with a port, $tag"           "{\"app_image\":\"localhost:5000/memocards\",\"app_version\":\"$tag\"}" "localhost:5000/memocards:$tag"
+  check_deploy "registry with a port in app_image, $tag" "{\"app_image\":\"localhost:5000/memocards:$tag\"}"            "localhost:5000/memocards:$tag"
 done
 
 # The rollback (tasks/rollback.yml, imported by the rescue block of deploy.yml) starts the previous image with APP_IMAGE set
