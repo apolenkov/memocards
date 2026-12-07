@@ -12,6 +12,7 @@ import jakarta.validation.Validator;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.usecase.UserUseCase;
@@ -61,11 +62,11 @@ class CardUseCaseServiceTest {
     void setUp() {
         lenient().when(userUseCase.getCurrentUser()).thenReturn(new User(OWNER_ID, "owner@example.com", "Owner"));
         lenient()
-                .when(deckRepository.findById(OWN_DECK_ID))
+                .when(deckRepository.findByIdAndUserId(OWN_DECK_ID, OWNER_ID))
                 .thenReturn(Optional.of(new Deck(OWN_DECK_ID, OWNER_ID, "Own", "")));
         lenient()
-                .when(deckRepository.findById(FOREIGN_DECK_ID))
-                .thenReturn(Optional.of(new Deck(FOREIGN_DECK_ID, 2L, "Foreign", "")));
+                .when(deckRepository.findByIdAndUserId(FOREIGN_DECK_ID, OWNER_ID))
+                .thenReturn(Optional.empty());
         final DeckAccessGuard guard = new DeckAccessGuard(deckRepository, cardRepository, userUseCase);
         service = new CardUseCaseService(cardRepository, validator, paginationCountCache, eventPublisher, guard);
     }
@@ -128,9 +129,9 @@ class CardUseCaseServiceTest {
     @Test
     @DisplayName("Should refuse batch counts that include a foreign deck")
     void shouldRefuseBatchCountWithForeignDeck() {
-        when(deckRepository.findByUserId(OWNER_ID)).thenReturn(List.of(new Deck(OWN_DECK_ID, OWNER_ID, "Own", "")));
-
         final List<Long> deckIds = List.of(OWN_DECK_ID, FOREIGN_DECK_ID);
+        when(deckRepository.findOwnedIds(OWNER_ID, deckIds)).thenReturn(Set.of(OWN_DECK_ID));
+
         assertThatThrownBy(() -> service.countByDeckIds(deckIds)).isInstanceOf(AccessDeniedException.class);
         verify(cardRepository, never()).countByDeckIds(any());
     }
