@@ -34,15 +34,11 @@ public class PasswordResetService implements PasswordResetUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(PasswordResetService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final PasswordResetTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final UserUseCase userUseCase;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetNotifier notifier;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates PasswordResetService with required dependencies.
@@ -82,8 +78,6 @@ public class PasswordResetService implements PasswordResetUseCase {
         this.passwordEncoder = passwordEncoderValue;
         this.notifier = notifierValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Starts a password reset for the account with the given email address.

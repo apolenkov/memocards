@@ -52,8 +52,6 @@ class PaginationCountCacheTest {
         throw new AssertionError("Should be cached");
     }
 
-    // ========== BASIC CACHING TESTS ==========
-
     @Test
     @DisplayName("Should cache count on first access")
     void shouldCacheCountOnFirstAccess() {
@@ -135,8 +133,6 @@ class PaginationCountCacheTest {
         assertThat(stats.misses()).isEqualTo(3);
     }
 
-    // ========== SMART INVALIDATION TESTS ==========
-
     @Test
     @DisplayName("Smart invalidation: Should NOT invalidate FilterOption.ALL on progress change")
     void shouldNotInvalidateAllFilterOnProgressChange() {
@@ -197,8 +193,6 @@ class PaginationCountCacheTest {
         assertThat(loaderCallCount.get()).isEqualTo(2); // Both reloaded
     }
 
-    // ========== NO DROPPED INVALIDATIONS ==========
-
     @Test
     @DisplayName("Every progress event invalidates, even right after the previous one")
     void shouldInvalidateOnEveryProgressEvent() {
@@ -241,8 +235,6 @@ class PaginationCountCacheTest {
         assertThat(loaderCallCount.get()).isEqualTo(2);
     }
 
-    // ========== DECK MODIFIED EVENT TESTS ==========
-
     @Test
     @DisplayName("Should invalidate ALL filters on DeckModifiedEvent")
     void shouldInvalidateAllFiltersOnDeckModified() {
@@ -268,8 +260,6 @@ class PaginationCountCacheTest {
 
         assertThat(loaderCallCount.get()).isEqualTo(2); // Both reloaded
     }
-
-    // ========== CACHE STATS TESTS ==========
 
     @Test
     @DisplayName("Should track cache hits and misses correctly")
@@ -308,8 +298,6 @@ class PaginationCountCacheTest {
         final PaginationCountCache.CacheStats stats = cache.getStats();
         assertThat(stats.hitRate()).isEqualTo(0.9);
     }
-
-    // ========== EDGE CASES ==========
 
     @Test
     @DisplayName("Should handle null deck ID gracefully")
@@ -413,8 +401,6 @@ class PaginationCountCacheTest {
         assertThat(stats.hits()).isZero();
         assertThat(stats.misses()).isZero();
     }
-
-    // ========== LOGGING TESTS ==========
 
     @Test
     @DisplayName("Should log stats without exception")

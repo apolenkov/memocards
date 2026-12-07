@@ -47,8 +47,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PracticeView.class);
 
-    // ==================== Fields ====================
-
     // Dependencies
     private final transient PracticeSessionService sessionService;
     private final transient PracticeSessionManager sessionManager;
@@ -71,8 +69,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     // Reactive updates
     private final transient ProgressChangeWatcher progressWatcher = new ProgressChangeWatcher();
 
-    // ==================== Constructor ====================
-
     /**
      * Creates a new PracticeView with required dependencies.
      *
@@ -94,8 +90,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         this.dueSessionService = dueSessionServiceParam;
         this.applicationContext = applicationContextParam;
     }
-
-    // ==================== Lifecycle & Initialization ====================
 
     /**
      * Initializes the view components after dependency injection is complete.
@@ -150,8 +144,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         // Load practice direction from user settings
         sessionDirection = sessionService.defaultDirection();
     }
-
-    // ==================== Setup Methods ====================
 
     /**
      * Sets up action component handlers.
@@ -209,8 +201,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
                     getTranslation(PracticeConstants.PRACTICE_INVALID_ID_KEY));
         }
     }
-
-    // ==================== Practice Session Management ====================
 
     /**
      * Registers all practice components with the UI state manager.
@@ -453,8 +443,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         showCurrentCard();
     }
 
-    // ==================== Reactive Updates ====================
-
     /**
      * Subscribes to progress change events when view is attached.
      * Enables reactive UI updates when user marks all cards as known.
@@ -513,8 +501,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             session = null;
         }
     }
-
-    // ==================== Page Title ====================
 
     /**
      * Gets the page title for the practice view.

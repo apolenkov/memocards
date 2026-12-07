@@ -65,6 +65,8 @@ PostgreSQL (схема в db/migration, Flyway)
 - [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
   компоненты), схема БД, потоки аутентификации и инвалидации кэша, деплой
 - [ADR](docs/architecture/adr/README.md): архитектурные решения
+- [author-decisions.md](docs/architecture/author-decisions.md): решения, которые записаны в репозитории, и источник
+  каждого (страница на английском)
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),
@@ -128,7 +130,7 @@ make docker-stop
 - После пяти неудачных входов за 15 минут с одного адреса (IPv4 или сеть IPv6 /64) приложение пишет тревогу
   в лог и до конца этих 15 минут отклоняет входы с него, даже с верным паролем. Счётчик хранится в памяти,
   перезапуск его обнуляет.
-- Покрытие тестами неровное: порог 50% строк стоит на `domain`, `model` и `service`; у экранов Vaadin
+- Покрытие тестами неровное: порог 63% строк стоит на `domain`, `model` и `service`; у экранов Vaadin
   мало тестов, браузерных сквозных тестов нет.
 - Content-Security-Policy разрешает встроенные скрипты и `eval`: без них Vaadin Flow не работает.
 - Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `env.sample`

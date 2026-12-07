@@ -30,7 +30,7 @@ The pipeline does not build, push or deploy the image.
 ## Quality Gates
 
 - Unit and integration tests must pass
-- Coverage floor: domain, model and service packages ≥ 50% lines on unit tests (`jacocoTestCoverageVerification`)
+- Coverage floor: domain, model and service packages ≥ 63% lines on unit tests (`jacocoTestCoverageVerification`)
 - Lint: zero errors (Spotless, Checkstyle, PMD, SpotBugs, SonarLint)
 - Dependency scan: a known vulnerability in a library the application ships or in `package-lock.json` fails the Security Audit; the Trivy scan of the image runs only when started by hand, and its findings do not fail the run
 - Not in the pipeline: image signing, an image scan on pull requests, automatic deploy

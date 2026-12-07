@@ -46,8 +46,6 @@ public class StatsView extends BaseView implements AfterNavigationObserver {
     private static final String STATS_SECTION_CLASS = "stats-section";
     private static final String STATS_SECTION_TITLE_CLASS = "stats-section__title";
 
-    // ==================== Fields ====================
-
     // Services
     private final transient DeckUseCase deckUseCase;
     private final transient UserUseCase userUseCase;
@@ -63,8 +61,6 @@ public class StatsView extends BaseView implements AfterNavigationObserver {
 
     // UI Components (created in @PostConstruct)
     private VerticalLayout pageSection;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates a new StatsView with required dependencies.

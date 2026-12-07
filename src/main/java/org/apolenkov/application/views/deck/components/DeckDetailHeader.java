@@ -325,8 +325,6 @@ public final class DeckDetailHeader extends Composite<VerticalLayout> {
         deckActionsMenu.addClassName(DeckConstants.DECK_ACTIONS_MENU_CLASS);
     }
 
-    // ==================== Public API ====================
-
     /**
      * Updates the deck title with the provided text.
      *

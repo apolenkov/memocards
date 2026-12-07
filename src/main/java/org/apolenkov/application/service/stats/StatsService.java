@@ -39,16 +39,12 @@ public class StatsService implements StatsUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(StatsService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");
 
-    // ==================== Fields ====================
-
     private final StatsRepository statsRepository;
     private final DeckAccessGuard accessGuard;
     private final KnownCardsCache knownCardsCache;
     private final ApplicationEventPublisher eventPublisher;
     private final CardScheduleRepository cardScheduleRepository;
     private final Clock clock;
-
-    // ==================== Constructor ====================
 
     /**
      * Constructs StatsService with required dependencies.
@@ -74,8 +70,6 @@ public class StatsService implements StatsUseCase {
         this.cardScheduleRepository = cardScheduleRepositoryValue;
         this.clock = clockValue;
     }
-
-    // ==================== Public API ====================
 
     /**
      * Records practice session and updates daily statistics.

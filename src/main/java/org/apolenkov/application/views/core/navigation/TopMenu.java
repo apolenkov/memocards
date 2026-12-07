@@ -101,8 +101,6 @@ public class TopMenu extends HorizontalLayout implements LocaleChangeObserver {
         add(leftSection, buttonsSection);
     }
 
-    // ==================== Layout Creation ====================
-
     /**
      * Creates the left section of the menu containing title and user greeting.
      *
@@ -173,8 +171,6 @@ public class TopMenu extends HorizontalLayout implements LocaleChangeObserver {
 
         return buttonsLayout;
     }
-
-    // ==================== Button Creation ====================
 
     /**
      * Creates a decks navigation button.

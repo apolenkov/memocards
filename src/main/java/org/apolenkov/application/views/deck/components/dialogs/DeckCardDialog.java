@@ -38,8 +38,6 @@ public final class DeckCardDialog extends Dialog {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckCardDialog.class);
 
-    // ==================== Fields ====================
-
     // Dependencies
     private final transient CardUseCase cardUseCase;
     private final transient Deck currentDeck;
@@ -57,8 +55,6 @@ public final class DeckCardDialog extends Dialog {
     private TextArea exampleArea;
     private TextField imageUrlField;
 
-    // ==================== Constructor ====================
-
     /**
      * Creates a new DeckCardDialog with required dependencies.
      *
@@ -74,8 +70,6 @@ public final class DeckCardDialog extends Dialog {
         this.onCardSaved = onCardSavedParam;
         addClassName(DeckConstants.DIALOG_MD_CLASS);
     }
-
-    // ==================== Public API ====================
 
     /**
      * Opens the dialog for creating a new card.

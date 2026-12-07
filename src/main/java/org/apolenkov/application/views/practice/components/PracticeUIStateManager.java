@@ -15,14 +15,10 @@ public class PracticeUIStateManager {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PracticeUIStateManager.class);
 
-    // ==================== Fields ====================
-
     private PracticeActions practiceActions;
     private PracticeCard practiceCard;
     private PracticeDisplay practiceDisplay;
     private PracticeCongratulations practiceCongratulations;
-
-    // ==================== Constructor ====================
 
     /**
      * Creates PracticeUIStateManager with required dependencies.
@@ -30,8 +26,6 @@ public class PracticeUIStateManager {
     public PracticeUIStateManager() {
         LOGGER.debug("PracticeUIStateManager created");
     }
-
-    // ==================== Component Management ====================
 
     /**
      * Registers a practice component for state management.
@@ -112,8 +106,6 @@ public class PracticeUIStateManager {
                 && practiceDisplay != null
                 && practiceCongratulations != null;
     }
-
-    // ==================== Private Methods ====================
 
     /**
      * Safely sets component visibility.

@@ -344,25 +344,31 @@ sequenceDiagram
     Service->>Service: check the deck belongs to the user<br/>and every known and hard card is in that deck
     Service->>DB: INSERT/UPDATE deck_daily_stats, INSERT known_cards,<br/>INSERT/UPDATE card_schedules (one transaction)
     Service->>Events: publish ProgressChangedEvent(deckId)
-    Events->>Cache: onProgressChanged(event)
+    Service->>DB: commit
+    Events->>Cache: onProgressChanged(event), after the commit
     Cache->>Cache: drop the entries of this deck
     UI->>UI: refresh the visible page (UI.access, server push)
 ```
 
 **How it works:**
-1. **Immediate invalidation.** Every event drops the cached entries of its deck at once; nothing is skipped
-   or delayed. The listener runs before the transaction commits, so a page that loads the count between the
-   invalidation and the commit can cache the old number until the next event or the TTL.
+1. **Invalidation after the commit.** Every event drops the cached entries of its deck; nothing is skipped
+   or delayed. The listeners are `@TransactionalEventListener` methods with the phase `AFTER_COMMIT`, so a page
+   that loads the count after the invalidation reads the committed number. Without a running transaction
+   they run at once. A read that began before the commit and stores its result after the invalidation can
+   still cache the old number until the next event or the TTL. The card save and delete paths are the
+   exception: `CardUseCaseService` calls `PaginationCountCache.invalidate` itself, inside its transaction and
+   before the commit.
 2. **Smart invalidation.** A progress change leaves the `ALL` filter count alone and drops only the
    `KNOWN_ONLY` and `UNKNOWN_ONLY` counts. Deleting a deck drops all of its counts.
 3. **Server push.** The deck page refreshes through `UI.access()`; a pending flag merges repeated refreshes into one.
 4. **TTL as a fallback.** Entries also expire (`app.cache.*.ttl-ms`).
 
 **Known limits.** Both caches are scoped to a user session, and listeners run in the publishing thread
-before the transaction commits. An event reaches the caches of the session that caused it, not those of
-other open sessions of the same user, and a rollback after the event leaves the cache emptier than needed,
-never staler. Moving to an `AFTER_COMMIT` listener on a shared cache is the next step if the app grows past
-one instance.
+after the transaction commits. An event reaches the caches of the session that caused it, not those of
+other open sessions of the same user. A rolled-back transaction that published an event drops nothing, because the cached
+data is still true; the card save and delete paths, which invalidate directly, drop the count of the deck even
+when the transaction rolls back after the write, and the next page load counts again. Events stay inside one JVM, so several instances would need a shared invalidation
+channel; there is none.
 
 ---
 
@@ -557,6 +563,7 @@ labels:
 - Operations Runbooks: [operations-runbooks.md](./operations-runbooks.md)
 - UX/i18n/a11y: [ux-i18n-a11y.md](./ux-i18n-a11y.md)
 - ADRs: [adr/](./adr/)
+- Recorded decisions with their sources: [author-decisions.md](./author-decisions.md)
 - Glossary: [glossary.md](./glossary.md)
 - Config Matrix: [config-matrix.md](./config-matrix.md)
 

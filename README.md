@@ -64,6 +64,7 @@ Documents:
 - [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
   database schema, authentication and cache invalidation flows, deployment
 - [ADR](docs/architecture/adr/README.md): architecture decisions
+- [author-decisions.md](docs/architecture/author-decisions.md): decisions that the repository records, each with its source
 - [security.md](docs/architecture/security.md),
   [testing-strategy.md](docs/architecture/testing-strategy.md),
   [observability.md](docs/architecture/observability.md),
@@ -127,7 +128,7 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 - After five failed logins within 15 minutes from one address (an IPv4 address or an IPv6 /64) the application logs an
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
-- Test coverage is uneven: the gate covers `domain`, `model` and `service` (50% of lines);
+- Test coverage is uneven: the gate covers `domain`, `model` and `service` (63% of lines);
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
