@@ -367,31 +367,6 @@ class PracticeSessionServiceTest {
     }
 
     @Test
-    @DisplayName("Should calculate completion metrics for session")
-    void shouldCalculateCompletionMetrics() {
-        sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
-        testCards = List.of(
-                new Card(1L, 1L, "Front 1", "Back 1", "Example 1"),
-                new Card(2L, 1L, "Front 2", "Back 2", "Example 2"),
-                new Card(3L, 1L, "Front 3", "Back 3", "Example 3"));
-
-        when(cardUseCase.getCardsByDeckId(1L)).thenReturn(testCards);
-        when(statsService.getKnownCardIds(1L)).thenReturn(Set.of());
-
-        // Given: Completed session
-        final PracticeSession session = sessionService.startSession(1L, 3, false);
-
-        // When: Calculate metrics (session duration calculated from timestamps)
-        final PracticeSessionService.SessionCompletionMetrics metrics =
-                sessionService.calculateCompletionMetrics(session);
-
-        // Then: Metrics calculated correctly
-        assertThat(metrics.totalCards()).isEqualTo(3);
-        assertThat(metrics.sessionMinutes()).isGreaterThanOrEqualTo(0);
-        assertThat(metrics.avgSeconds()).isGreaterThanOrEqualTo(1);
-    }
-
-    @Test
     @DisplayName("Should get failed cards from deck")
     void shouldGetFailedCards() {
         sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);

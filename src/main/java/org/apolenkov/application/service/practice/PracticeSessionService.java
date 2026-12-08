@@ -1,12 +1,15 @@
 package org.apolenkov.application.service.practice;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.usecase.CardUseCase;
@@ -16,6 +19,7 @@ import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -26,14 +30,17 @@ import org.springframework.stereotype.Service;
 @Service
 public final class PracticeSessionService {
 
-    // Dependencies
+    private final Clock clock;
+    private final RandomGenerator cardOrder;
+
     private final DeckUseCase deckUseCase;
     private final CardUseCase cardUseCase;
     private final StatsUseCase statsService;
     private final PracticeSettingsService practiceSettingsService;
 
     /**
-     * Creates a new PracticeSessionService with required dependencies.
+     * Creates a standalone service with a UTC clock and its own card-order generator.
+     * Spring uses the constructor that accepts the application clock and generator.
      *
      * @param useCase service for deck operations (non-null)
      * @param cardUseCaseValue service for card operations (non-null)
@@ -45,7 +52,18 @@ public final class PracticeSessionService {
             final DeckUseCase useCase,
             final CardUseCase cardUseCaseValue,
             final StatsUseCase stats,
-            @Lazy final PracticeSettingsService practiceSettings) {
+            final PracticeSettingsService practiceSettings) {
+        this(useCase, cardUseCaseValue, stats, practiceSettings, Clock.systemUTC(), new Random());
+    }
+
+    @Autowired
+    PracticeSessionService(
+            final DeckUseCase useCase,
+            final CardUseCase cardUseCaseValue,
+            final StatsUseCase stats,
+            @Lazy final PracticeSettingsService practiceSettings,
+            final Clock clockValue,
+            final RandomGenerator cardOrderValue) {
 
         if (useCase == null) {
             throw new IllegalArgumentException("DeckUseCase cannot be null");
@@ -60,6 +78,8 @@ public final class PracticeSessionService {
             throw new IllegalArgumentException("PracticeSettingsService cannot be null");
         }
 
+        this.clock = Objects.requireNonNull(clockValue);
+        this.cardOrder = Objects.requireNonNull(cardOrderValue);
         this.deckUseCase = useCase;
         this.cardUseCase = cardUseCaseValue;
         this.statsService = stats;
@@ -159,22 +179,18 @@ public final class PracticeSessionService {
      * @return a list of cards prepared for the practice session
      */
     public List<Card> prepareSession(final long deckId, final int count, final boolean random) {
-        // Filter to only unknown cards for focused practice
-        final List<Card> filtered = new ArrayList<>(getNotKnownCards(deckId));
-        if (filtered.isEmpty()) {
-            return filtered;
-        }
+        return selectCards(getNotKnownCards(deckId), count, random);
+    }
 
-        // Randomize card order if requested for varied practice experience
+    private List<Card> selectCards(final List<Card> source, final int count, final boolean random) {
+        final List<Card> cards = new ArrayList<>(source);
+        if (cards.isEmpty()) {
+            return cards;
+        }
         if (random) {
-            Collections.shuffle(filtered);
+            Collections.shuffle(cards, cardOrder);
         }
-
-        // Limit session size to requested count or available cards
-        if (count < filtered.size()) {
-            return new ArrayList<>(filtered.subList(0, count));
-        }
-        return filtered;
+        return count < cards.size() ? new ArrayList<>(cards.subList(0, count)) : cards;
     }
 
     /**
@@ -232,7 +248,7 @@ public final class PracticeSessionService {
      */
     public PracticeSession startSession(final long deckId, final int count, final boolean random) {
         final List<Card> cards = prepareSession(deckId, count, random);
-        return PracticeSession.create(deckId, cards, Instant.now());
+        return PracticeSession.create(deckId, cards, clock.instant());
     }
 
     /**
@@ -255,22 +271,7 @@ public final class PracticeSessionService {
             throw new IllegalArgumentException("Preloaded cards cannot be null");
         }
 
-        List<Card> cards = new ArrayList<>(preloadedCards);
-        if (cards.isEmpty()) {
-            return PracticeSession.create(deckId, cards, Instant.now());
-        }
-
-        // Randomize card order if requested for varied practice experience
-        if (random) {
-            Collections.shuffle(cards);
-        }
-
-        // Limit session size to requested count or available cards
-        if (count < cards.size()) {
-            cards = new ArrayList<>(cards.subList(0, count));
-        }
-
-        return PracticeSession.create(deckId, cards, Instant.now());
+        return PracticeSession.create(deckId, selectCards(preloadedCards, count, random), clock.instant());
     }
 
     /**
@@ -282,7 +283,7 @@ public final class PracticeSessionService {
     public SessionCompletionMetrics calculateCompletionMetrics(final PracticeSession session) {
         final int totalCards = (session.getCards() != null) ? session.getCards().size() : session.getTotalViewed();
         final long sessionDurationSec =
-                Instant.now().getEpochSecond() - session.getSessionStart().getEpochSecond();
+                clock.instant().getEpochSecond() - session.getSessionStart().getEpochSecond();
         final long sessionMinutes =
                 Math.clamp(sessionDurationSec / BusinessConstants.MINUTE_SECONDS, 1L, Integer.MAX_VALUE);
 
@@ -322,8 +323,8 @@ public final class PracticeSessionService {
      */
     public PracticeSession startRepeatSession(final long deckId, final List<Card> failedCards) {
         final List<Card> cards = new ArrayList<>(failedCards);
-        Collections.shuffle(cards);
-        return PracticeSession.create(deckId, cards, Instant.now());
+        Collections.shuffle(cards, cardOrder);
+        return PracticeSession.create(deckId, cards, clock.instant());
     }
 
     /**

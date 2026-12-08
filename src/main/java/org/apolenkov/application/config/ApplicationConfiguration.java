@@ -1,6 +1,8 @@
 package org.apolenkov.application.config;
 
 import java.time.Clock;
+import java.util.Random;
+import java.util.random.RandomGenerator;
 import org.apolenkov.application.config.seed.SeedConfig;
 import org.apolenkov.application.config.ui.UIConfig;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,5 +29,10 @@ public class ApplicationConfiguration {
     @Bean
     public Clock clock() {
         return Clock.systemUTC();
+    }
+    /** Supplies non-security randomness for practice order. */
+    @Bean
+    public RandomGenerator practiceCardOrder() {
+        return new Random();
     }
 }
