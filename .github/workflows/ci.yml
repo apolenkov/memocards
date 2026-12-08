@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# One group per pushed head commit, so a newer push does not cancel the run of an older one.
+# A repeated run of the same commit still replaces the earlier run of that commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
