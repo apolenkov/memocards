@@ -1,0 +1,3 @@
+- [x] Carry the question timestamp through the practice view and preserve it in answered-card statistics.
+- [x] Calculate whole minutes using the elapsed duration.
+- [x] Verify a ten-second answered card and a 119.2-second session on the baseline and fixed code.

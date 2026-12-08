@@ -282,10 +282,8 @@ public final class PracticeSessionService {
      */
     public SessionCompletionMetrics calculateCompletionMetrics(final PracticeSession session) {
         final int totalCards = (session.getCards() != null) ? session.getCards().size() : session.getTotalViewed();
-        final long sessionDurationSec =
-                clock.instant().getEpochSecond() - session.getSessionStart().getEpochSecond();
-        final long sessionMinutes =
-                Math.clamp(sessionDurationSec / BusinessConstants.MINUTE_SECONDS, 1L, Integer.MAX_VALUE);
+        final long sessionMinutes = Math.clamp(
+                Duration.between(session.getSessionStart(), clock.instant()).toMinutes(), 1L, Integer.MAX_VALUE);
 
         final double denom = Math.clamp(session.getTotalViewed(), 1.0, Double.MAX_VALUE);
         final long avgSeconds = Math.clamp(
