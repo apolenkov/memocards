@@ -7,8 +7,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
@@ -39,7 +39,8 @@ public final class PracticeSessionService {
     private final PracticeSettingsService practiceSettingsService;
 
     /**
-     * Creates a new PracticeSessionService with required dependencies.
+     * Creates a standalone service with a UTC clock and its own card-order generator.
+     * Spring uses the constructor that accepts the application clock and generator.
      *
      * @param useCase service for deck operations (non-null)
      * @param cardUseCaseValue service for card operations (non-null)
@@ -52,7 +53,7 @@ public final class PracticeSessionService {
             final CardUseCase cardUseCaseValue,
             final StatsUseCase stats,
             final PracticeSettingsService practiceSettings) {
-        this(useCase, cardUseCaseValue, stats, practiceSettings, Clock.systemUTC(), ThreadLocalRandom.current());
+        this(useCase, cardUseCaseValue, stats, practiceSettings, Clock.systemUTC(), new Random());
     }
 
     @Autowired

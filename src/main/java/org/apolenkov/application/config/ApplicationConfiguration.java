@@ -1,7 +1,7 @@
 package org.apolenkov.application.config;
 
 import java.time.Clock;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.apolenkov.application.config.seed.SeedConfig;
 import org.apolenkov.application.config.ui.UIConfig;
@@ -33,6 +33,6 @@ public class ApplicationConfiguration {
     /** Supplies non-security randomness for practice order. */
     @Bean
     public RandomGenerator practiceCardOrder() {
-        return ThreadLocalRandom.current();
+        return new Random();
     }
 }
