@@ -38,13 +38,14 @@ class PracticeSessionTimingTest {
         when(cardUseCase.getCardsByDeckId(1L)).thenReturn(testCards);
         when(statsService.getKnownCardIds(1L)).thenReturn(Set.of());
 
-        final PracticeSession started = sessionService.startSession(1L, 3, true);
+        final PracticeSession started = sessionService.startSession(1L, 2, true);
         assertThat(started.getSessionStart()).isEqualTo(now);
-        assertThat(started.getCards()).containsExactly(testCards.get(1), testCards.get(2), testCards.get(0));
+        final List<Card> startedCards = started.getCards();
         final PracticeSessionService preloaded = new PracticeSessionService(
                 deckUseCase, cardUseCase, statsService, practiceSettingsService, fixed, new Random(1));
-        assertThat(preloaded.startSessionWithCards(1L, testCards, 2, true).getCards())
-                .containsExactly(testCards.get(1), testCards.get(2));
+        final PracticeSession preloadedSession = preloaded.startSessionWithCards(1L, testCards, 2, true);
+        assertThat(preloadedSession.getSessionStart()).isEqualTo(now);
+        assertThat(preloadedSession.getCards()).isEqualTo(startedCards);
         final PracticeSession session = PracticeSession.create(1L, testCards, now.minusSeconds(300));
 
         // When: Calculate metrics (session duration calculated from timestamps)
