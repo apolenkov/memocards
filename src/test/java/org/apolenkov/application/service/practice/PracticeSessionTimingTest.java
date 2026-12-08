@@ -63,14 +63,18 @@ class PracticeSessionTimingTest {
     @DisplayName("Should use the application clock when starting due practice from the view")
     void shouldStartDuePracticeWithApplicationClock() {
         final Instant now = Instant.parse("2026-01-12T10:05:00Z");
-        final PracticeDueViewFixture fixture = new PracticeDueViewFixture(now);
+        final List<Card> dueCards = List.of(
+                new Card(3L, 1L, "Front 3", "Back 3", "Example 3"),
+                new Card(1L, 1L, "Front 1", "Back 1", "Example 1"),
+                new Card(2L, 1L, "Front 2", "Back 2", "Example 2"));
+        final PracticeDueViewFixture fixture = new PracticeDueViewFixture(now, dueCards);
 
         fixture.openDueRoute();
 
-        final PracticeSession started = fixture.startedSession();
+        final PracticeSession started = fixture.getStartedSession();
         assertThat(started).isNotNull();
         assertThat(started.getSessionStart()).isEqualTo(now);
-        assertThat(started.getCards()).isEqualTo(fixture.dueCards());
+        assertThat(started.getCards()).isEqualTo(dueCards);
     }
 
     @Test

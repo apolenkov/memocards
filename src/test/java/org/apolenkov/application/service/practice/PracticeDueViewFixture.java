@@ -31,17 +31,14 @@ final class PracticeDueViewFixture {
     private static final long DECK_ID = 1L;
 
     private final AtomicReference<Instant> currentInstant;
-    private final Clock clock;
     private final StatsUseCase statsUseCase;
-    private final PracticeSessionManager sessionManager;
     private final PracticeView view;
     private final PracticeCard practiceCard;
-    private final List<Card> dueCards;
     private PracticeSession startedSession;
 
-    PracticeDueViewFixture(final Instant start) {
+    PracticeDueViewFixture(final Instant start, final List<Card> dueCards) {
         currentInstant = new AtomicReference<>(start);
-        clock = mock(Clock.class);
+        final Clock clock = mock(Clock.class);
         when(clock.instant()).thenAnswer(invocation -> currentInstant.get());
 
         final Deck deck = new Deck(DECK_ID, 1L, "Deck 1", "");
@@ -54,7 +51,7 @@ final class PracticeDueViewFixture {
         final PracticeSessionService sessionService = new PracticeSessionService(
                 deckUseCase, mock(CardUseCase.class), statsUseCase, settingsService, clock, new java.util.Random(1));
 
-        sessionManager = spy(new PracticeSessionManager(clock));
+        final PracticeSessionManager sessionManager = spy(new PracticeSessionManager(clock));
         doAnswer(invocation -> {
                     startedSession = invocation.getArgument(0);
                     return invocation.callRealMethod();
@@ -62,10 +59,6 @@ final class PracticeDueViewFixture {
                 .when(sessionManager)
                 .isComplete(any(PracticeSession.class));
 
-        dueCards = List.of(
-                new Card(3L, 1L, "Front 3", "Back 3", "Example 3"),
-                new Card(1L, 1L, "Front 1", "Back 1", "Example 1"),
-                new Card(2L, 1L, "Front 2", "Back 2", "Example 2"));
         final DueSessionService dueSessionService = mock(DueSessionService.class);
         when(dueSessionService.prepareDueCards(DECK_ID)).thenReturn(dueCards);
 
@@ -80,23 +73,19 @@ final class PracticeDueViewFixture {
         ReflectionTestUtils.setField(view, "practiceCard", practiceCard);
     }
 
-    PracticeView view() {
+    PracticeView getView() {
         return view;
     }
 
-    StatsUseCase statsUseCase() {
+    StatsUseCase getStatsUseCase() {
         return statsUseCase;
     }
 
-    PracticeCard practiceCard() {
+    PracticeCard getPracticeCard() {
         return practiceCard;
     }
 
-    List<Card> dueCards() {
-        return dueCards;
-    }
-
-    PracticeSession startedSession() {
+    PracticeSession getStartedSession() {
         return startedSession;
     }
 
