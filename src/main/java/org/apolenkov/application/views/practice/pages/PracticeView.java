@@ -311,7 +311,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
 
         updateProgress();
         final Card currentCard = sessionManager.currentCard(session);
-        sessionManager.startQuestion(session);
+        session = sessionManager.startQuestion(session);
 
         practiceCard.displayQuestionCard(currentCard, sessionDirection);
         practiceActions.showQuestionState();

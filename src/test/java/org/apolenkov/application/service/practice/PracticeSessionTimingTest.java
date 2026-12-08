@@ -3,11 +3,13 @@ package org.apolenkov.application.service.practice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.Location;
 import com.vaadin.flow.router.QueryParameters;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,16 +19,21 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
+import org.apolenkov.application.model.PracticeDirection;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
+import org.apolenkov.application.views.practice.components.PracticeCard;
 import org.apolenkov.application.views.practice.components.PracticeUIStateManager;
+import org.apolenkov.application.views.practice.constants.PracticeConstants;
 import org.apolenkov.application.views.practice.pages.PracticeView;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationContext;
 
 class PracticeSessionTimingTest {
@@ -118,5 +125,97 @@ class PracticeSessionTimingTest {
         assertThat(started.get()).isNotNull();
         assertThat(started.get().getSessionStart()).isEqualTo(now);
         assertThat(started.get().getCards()).isEqualTo(dueCards);
+    }
+
+    @Test
+    @DisplayName("Should measure answer time from question display to reveal in the view")
+    void shouldMeasureAnswerTimeFromQuestionDisplayToRevealInView() throws Exception {
+        final Instant start = Instant.parse("2026-01-12T10:00:00Z");
+        final AtomicReference<Instant> currentInstant = new AtomicReference<>(start);
+        final Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> currentInstant.get());
+
+        final Deck deck = new Deck(1L, 1L, "Deck 1", "");
+        final DeckUseCase deckUseCase = mock(DeckUseCase.class);
+        when(deckUseCase.getDeckById(1L)).thenReturn(Optional.of(deck));
+
+        final CardUseCase cardUseCase = mock(CardUseCase.class);
+        final StatsUseCase statsUseCase = mock(StatsUseCase.class);
+        final PracticeSettingsService settingsService = mock(PracticeSettingsService.class);
+        when(settingsService.getDefaultDirection()).thenReturn(PracticeDirection.FRONT_TO_BACK);
+        final PracticeSessionService sessionService = new PracticeSessionService(
+                deckUseCase, cardUseCase, statsUseCase, settingsService, clock, new Random(1));
+        final PracticeSessionManager sessionManager = new PracticeSessionManager(clock);
+
+        final List<Card> dueCards = List.of(new Card(1L, 1L, "Front 1", "Back 1", "Example 1"));
+        final DueSessionService dueSessionService = mock(DueSessionService.class);
+        when(dueSessionService.prepareDueCards(1L)).thenReturn(dueCards);
+
+        final PracticeUIStateManager uiStateManager = mock(PracticeUIStateManager.class);
+        final ApplicationContext applicationContext = mock(ApplicationContext.class);
+        final PracticeView view =
+                new PracticeView(sessionService, sessionManager, uiStateManager, dueSessionService, applicationContext);
+        final Method init = PracticeView.class.getDeclaredMethod("init");
+        init.setAccessible(true);
+        init.invoke(view);
+
+        final PracticeCard practiceCard = mock(PracticeCard.class);
+        final Field practiceCardField = PracticeView.class.getDeclaredField("practiceCard");
+        practiceCardField.setAccessible(true);
+        practiceCardField.set(view, practiceCard);
+
+        final BeforeEvent event = mock(BeforeEvent.class);
+        final Location location = mock(Location.class);
+        when(event.getLocation()).thenReturn(location);
+        when(location.getQueryParameters()).thenReturn(QueryParameters.of("mode", "due"));
+
+        view.setParameter(event, "1");
+
+        currentInstant.set(start.plusSeconds(10));
+
+        final Method showAnswer = PracticeView.class.getDeclaredMethod("showAnswer");
+        showAnswer.setAccessible(true);
+        showAnswer.invoke(view);
+
+        final Method markLabeled = PracticeView.class.getDeclaredMethod("markLabeled", String.class);
+        markLabeled.setAccessible(true);
+        markLabeled.invoke(view, PracticeConstants.KNOW_LABEL);
+
+        final ArgumentCaptor<SessionStatsDto> statsCaptor = ArgumentCaptor.forClass(SessionStatsDto.class);
+        verify(statsUseCase).recordSession(statsCaptor.capture());
+        final SessionStatsDto stats = statsCaptor.getValue();
+        assertThat(stats.viewed()).isEqualTo(1);
+        assertThat(stats.correct()).isEqualTo(1);
+        assertThat(stats.hard()).isZero();
+        assertThat(stats.sessionDurationMs()).isEqualTo(10_000L);
+        assertThat(stats.totalAnswerDelayMs()).isEqualTo(10_000L);
+
+        verify(practiceCard).displayCompletion("Deck 1", 1, 1, 0, 1L, 10L);
+    }
+
+    @Test
+    @DisplayName("Should truncate whole session minutes using exact instants")
+    void shouldTruncateWholeSessionMinutesUsingExactInstants() {
+        final Instant start = Instant.parse("2026-01-12T10:00:00.900Z");
+        final AtomicReference<Instant> currentInstant = new AtomicReference<>(start);
+        final Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> currentInstant.get());
+
+        final PracticeSessionService sessionService = new PracticeSessionService(
+                mock(DeckUseCase.class),
+                mock(CardUseCase.class),
+                mock(StatsUseCase.class),
+                mock(PracticeSettingsService.class),
+                clock,
+                new Random(1));
+        final PracticeSession session =
+                PracticeSession.create(1L, List.of(new Card(1L, 1L, "Front 1", "Back 1", "Example 1")), start);
+
+        currentInstant.set(Instant.parse("2026-01-12T10:02:00.100Z"));
+
+        final PracticeSessionService.SessionCompletionMetrics metrics =
+                sessionService.calculateCompletionMetrics(session);
+
+        assertThat(metrics.sessionMinutes()).isEqualTo(1L);
     }
 }
