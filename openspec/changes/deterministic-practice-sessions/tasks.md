@@ -1,0 +1,1 @@
+- [x] Verify seeded card order and session timestamps with a fixed clock.
