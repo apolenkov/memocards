@@ -27,7 +27,6 @@ import org.apolenkov.application.views.practice.components.PracticeUIStateManage
 import org.apolenkov.application.views.practice.pages.PracticeView;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Answers;
 import org.springframework.context.ApplicationContext;
 
 class PracticeSessionTimingTest {
@@ -58,6 +57,7 @@ class PracticeSessionTimingTest {
         final PracticeSession preloadedSession = preloaded.startSessionWithCards(1L, testCards, 2, true);
         assertThat(preloadedSession.getSessionStart()).isEqualTo(now);
         assertThat(preloadedSession.getCards()).isEqualTo(startedCards);
+        assertThat(startedCards).containsExactly(testCards.get(1), testCards.get(2));
         final PracticeSession session = PracticeSession.create(1L, testCards, now.minusSeconds(300));
 
         // When: Calculate metrics (session duration calculated from timestamps)
@@ -76,20 +76,9 @@ class PracticeSessionTimingTest {
         final Instant now = Instant.parse("2026-01-12T10:05:00Z");
         final Clock fixed = Clock.fixed(now, ZoneOffset.UTC);
 
-        final Deck deck = mock(Deck.class);
-        when(deck.getId()).thenReturn(1L);
-        when(deck.getTitle()).thenReturn("Deck 1");
-
-        final DeckUseCase deckUseCase = mock(DeckUseCase.class, invocation -> {
-            final Class<?> returnType = invocation.getMethod().getReturnType();
-            if (Optional.class.isAssignableFrom(returnType)) {
-                return Optional.of(deck);
-            }
-            if (Deck.class.isAssignableFrom(returnType)) {
-                return deck;
-            }
-            return Answers.RETURNS_DEFAULTS.answer(invocation);
-        });
+        final Deck deck = new Deck(1L, 1L, "Deck 1", "");
+        final DeckUseCase deckUseCase = mock(DeckUseCase.class);
+        when(deckUseCase.getDeckById(1L)).thenReturn(Optional.of(deck));
         final CardUseCase cardUseCase = mock(CardUseCase.class);
         final StatsUseCase statsUseCase = mock(StatsUseCase.class);
         final PracticeSettingsService settingsService = mock(PracticeSettingsService.class);
