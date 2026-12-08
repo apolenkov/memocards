@@ -140,6 +140,22 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 - One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
   sessions, which are not configured.
 
+## How this project is built
+
+The repository starts on 2025-08-12 as the graduation project of the OTUS course
+"Java Developer. Professional". The 558 commits up to release `v0.9.1` carry no
+co-author trailer, which says nothing about the tools used.
+Of the 47 commits after that release, up to `ae00a3d` (2026-12-08), 28 carry a
+Claude co-author trailer. A trailer shows participation, not a share of the
+code. All 37 pull requests merged since this GitHub repository was created on
+2026-11-18, up to that commit, were merged from the author's account.
+Decisions:
+[Vaadin 25 and JdbcTemplate with explicit SQL](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md),
+[Nginx at the edge, Traefik inside](docs/architecture/adr/ADR-0002-nginx-plus-traefik-hybrid.md).
+The graduation release has security flaws, fixed later: do not deploy it.
+More: [how it was built](docs/how-it-was-built.md),
+[recorded decisions](docs/architecture/author-decisions.md).
+
 ## History and releases
 
 Graduation project of the OTUS course "Java Developer. Professional", 2025. The
