@@ -297,7 +297,7 @@ public class StatsService implements StatsUseCase {
             return Map.of();
         }
         accessGuard.requireOwnedDecks(deckIds);
-        return statsRepository.getAggregatesForDecks(deckIds, LocalDate.now(ZoneId.systemDefault()));
+        return statsRepository.getAggregatesForDecks(deckIds, LocalDate.now(clock.withZone(ZoneId.systemDefault())));
     }
 
     /**
