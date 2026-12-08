@@ -132,6 +132,15 @@ class StatsServiceScheduleTest {
     }
 
     @Test
+    @DisplayName("Deck aggregates receive the date from the clock bean in the server zone")
+    void deckAggregatesDateComesFromClockInServerZone() {
+        service.getDeckAggregates(List.of(DECK_ID));
+
+        verify(accessGuard).requireOwnedDecks(List.of(DECK_ID));
+        verify(statsRepository).getAggregatesForDecks(List.of(DECK_ID), TODAY);
+    }
+
+    @Test
     @DisplayName(
             "A card whose placeholder this transaction inserted gets no state: know goes to box 1, introduced today")
     void insertedPlaceholderMeansNoState() {
