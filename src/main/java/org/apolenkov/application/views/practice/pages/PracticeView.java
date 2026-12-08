@@ -11,7 +11,6 @@ import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.RolesAllowed;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
@@ -261,7 +260,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             return;
         }
 
-        session = PracticeSession.create(currentDeck.getId(), dueCards, Instant.now());
+        session = sessionService.startSessionWithCards(currentDeck.getId(), dueCards, dueCards.size(), false);
         showCurrentCard();
     }
 
