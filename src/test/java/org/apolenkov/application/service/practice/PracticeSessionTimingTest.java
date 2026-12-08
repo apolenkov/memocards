@@ -102,8 +102,8 @@ class PracticeSessionTimingTest {
 
         final PracticeUIStateManager uiStateManager = mock(PracticeUIStateManager.class);
         final ApplicationContext applicationContext = mock(ApplicationContext.class);
-        final PracticeView view = new PracticeView(
-                sessionService, sessionManager, uiStateManager, dueSessionService, applicationContext);
+        final PracticeView view =
+                new PracticeView(sessionService, sessionManager, uiStateManager, dueSessionService, applicationContext);
         final Method init = PracticeView.class.getDeclaredMethod("init");
         init.setAccessible(true);
         init.invoke(view);
