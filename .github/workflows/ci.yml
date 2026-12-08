@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# One group per commit: a newer push neither cancels the run of an older commit nor takes its place
+# in the queue, so every commit of master gets its own result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
