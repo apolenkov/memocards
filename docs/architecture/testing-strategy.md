@@ -2,11 +2,11 @@
 
 ## Layers
 
-| Layer | What it checks | Tools | Runs in |
-|-------|----------------|-------|---------|
-| Unit | Services, domain rules, caches, practice sessions, some view helpers | JUnit Jupiter, Mockito, AssertJ | `./gradlew test`, no Docker |
-| Integration | SQL adapters, dynamic card filters, batch operations, cache wiring, deck ownership, actuator access | Spring Boot test context, Testcontainers PostgreSQL | `./gradlew integrationTest`, needs Docker |
-| Static analysis | Formatting, style, bug patterns | Spotless, Checkstyle, PMD, SpotBugs, SonarLint | `./gradlew spotlessCheck codeQuality` |
+| Layer           | What it checks                                                                                      | Tools                                               | Runs in                                   |
+| --------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| Unit            | Services, domain rules, caches, practice sessions, some view helpers                                | JUnit Jupiter, Mockito, AssertJ                     | `./gradlew test`, no Docker               |
+| Integration     | SQL adapters, dynamic card filters, batch operations, cache wiring, deck ownership, actuator access | Spring Boot test context, Testcontainers PostgreSQL | `./gradlew integrationTest`, needs Docker |
+| Static analysis | Formatting, style, bug patterns                                                                     | Spotless, Checkstyle, PMD, SpotBugs, SonarLint      | `./gradlew spotlessCheck codeQuality`     |
 
 There are no browser (end-to-end) tests yet. UI flows are checked by hand on `make demo`.
 
@@ -26,9 +26,10 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 
 ## Manual end-to-end run on 2026-12-09
 
-One run of `make demo` (jar `0.9.1-53-gc6cbdc78`) walked the learner flow in a browser: headless
-Chromium driven by `agent-browser`, whose text snapshots were the source for the steps below and whose
-screenshots are in `docs/media/e2e-2026-12-09-*.jpg`.
+One run of `make demo` (jar `0.9.1-55-g51dd6f38`) walked the learner flow in a browser: headless
+Chromium driven by `agent-browser`. The steps below come from its text snapshots; five screenshots of
+the run are committed in `docs/media/e2e-2026-12-09-*.jpg` and show the start and the summary of the
+five-card session, the nothing-due answer, the summary that offers "Repeat hard", and the statistics.
 
 - Sign-in as `user@example.com`; the four seeded decks appear, each at 0% progress.
 - "English Basics" → "Practice due cards" listed the five new cards in id order. The progress line
@@ -36,7 +37,7 @@ screenshots are in `docs/media/e2e-2026-12-09-*.jpg`.
   "Correct: 5/5".
 - The deck screen then said "All cards learned!"; the deck list showed 100% and "5 learned of 5".
 - A second "Practice due cards" answered with `No cards in "English Basics" are due and no new
-  cards are left for today` and a way back, instead of an empty card.
+cards are left for today` and a way back, instead of an empty card.
 - "IT - terms": the first card was answered hard, the summary offered "Repeat hard", and that button
   started a one-card session with the same card. The statistics page then showed 2 sessions,
   11 viewed, 10 correct and 1 hard over both decks.
