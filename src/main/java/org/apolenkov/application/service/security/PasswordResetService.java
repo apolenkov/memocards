@@ -21,6 +21,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Service implementation for password reset use cases.
@@ -120,7 +122,7 @@ public class PasswordResetService implements PasswordResetUseCase {
         final LocalDateTime expiresAt = now.plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
 
         tokenRepository.save(new PasswordResetToken(hashToken(token), user.getId(), expiresAt));
-        notifier.sendResetLink(user.getEmail(), token);
+        sendLinkAfterCommit(user.getEmail(), token);
 
         AUDIT_LOGGER.info("Password reset token created: userId={}, expiresAt={}", user.getId(), expiresAt);
     }
@@ -222,6 +224,28 @@ public class PasswordResetService implements PasswordResetUseCase {
         }
 
         return isValid;
+    }
+
+    /**
+     * Sends the reset link after the surrounding transaction commits. A link sent from inside the
+     * transaction can reach the owner for a token that a later rollback never stored, and a slow mail
+     * server would keep the database connection of the transaction busy. Without a transaction the link
+     * is sent directly.
+     *
+     * @param email address of the account owner
+     * @param token plain reset token
+     */
+    private void sendLinkAfterCommit(final String email, final String token) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            notifier.sendResetLink(email, token);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                notifier.sendResetLink(email, token);
+            }
+        });
     }
 
     /**
