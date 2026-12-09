@@ -20,6 +20,7 @@ import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.PasswordResetToken;
 import org.apolenkov.application.model.User;
+import org.apolenkov.application.testsupport.AfterCommitHarness;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,35 @@ class PasswordResetServiceTest {
                 .isEqualTo(PasswordResetService.hashToken(sentToken.getValue()))
                 .hasSize(64);
         assertThat(stored.getValue().getUserId()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("Should send the reset link only after the transaction commits")
+    void shouldSendLinkOnlyAfterCommit() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(USER_ID, EMAIL, "User")));
+        when(tokenRepository.findByUserIdAndNotUsed(USER_ID)).thenReturn(Optional.empty());
+
+        try (AfterCommitHarness harness = new AfterCommitHarness()) {
+            harness.inTransaction(() -> {
+                service.requestPasswordReset(EMAIL);
+                verify(notifier, never()).sendResetLink(anyString(), anyString());
+            });
+        }
+
+        verify(notifier).sendResetLink(eq(EMAIL), anyString());
+    }
+
+    @Test
+    @DisplayName("Should not send a reset link when the transaction rolls back")
+    void shouldNotSendLinkWhenTransactionRollsBack() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(USER_ID, EMAIL, "User")));
+        when(tokenRepository.findByUserIdAndNotUsed(USER_ID)).thenReturn(Optional.empty());
+
+        try (AfterCommitHarness harness = new AfterCommitHarness()) {
+            harness.inTransactionThatRollsBack(() -> service.requestPasswordReset(EMAIL));
+        }
+
+        verify(notifier, never()).sendResetLink(anyString(), anyString());
     }
 
     @Test
