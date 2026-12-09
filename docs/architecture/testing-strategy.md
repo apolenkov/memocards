@@ -26,7 +26,9 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 
 ## Manual end-to-end run on 2026-12-09
 
-One run of `make demo` (jar `0.9.1-53-gc6cbdc78`) walked the learner flow in a browser:
+One run of `make demo` (jar `0.9.1-53-gc6cbdc78`) walked the learner flow in a browser: headless
+Chromium driven by `agent-browser`, whose text snapshots were the source for the steps below and whose
+screenshots are in `docs/media/e2e-2026-12-09-*.jpg`.
 
 - Sign-in as `user@example.com`; the four seeded decks appear, each at 0% progress.
 - "English Basics" → "Practice due cards" listed the five new cards in id order. The progress line
@@ -36,8 +38,14 @@ One run of `make demo` (jar `0.9.1-53-gc6cbdc78`) walked the learner flow in a b
 - A second "Practice due cards" answered with `No cards in "English Basics" are due and no new
   cards are left for today` and a way back, instead of an empty card.
 - "IT - terms": the first card was answered hard, the summary offered "Repeat hard", and that button
-  started a one-card session with the same card. The statistics page counted one session and five
-  correct answers for "English Basics".
+  started a one-card session with the same card. The statistics page then showed 2 sessions,
+  11 viewed, 10 correct and 1 hard over both decks.
+
+![The due session starts with the first of five new cards](../media/e2e-2026-12-09-due-session.jpg)
+![The summary of the five-card session](../media/e2e-2026-12-09-summary.jpg)
+![The nothing-due answer of the second due session](../media/e2e-2026-12-09-nothing-due.jpg)
+![The summary that offers "Repeat hard"](../media/e2e-2026-12-09-repeat-hard.jpg)
+![Statistics after both sessions](../media/e2e-2026-12-09-statistics.jpg)
 
 Not covered by this run: a narrow screen, the other two languages, and the admin pages.
 
