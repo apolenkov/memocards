@@ -125,11 +125,11 @@ class LearningCycleIntegrationTest extends BaseIntegrationTest {
         answer(List.of(first), null);
         assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(2, DAY.plusDays(4), 0, 2, DAY, DAY.plusDays(1)));
 
-        // A is not offered before its due date.
+        // A is not offered before its due date; B (due since D) and the still new C are.
         clock.setDate(DAY.plusDays(2));
-        assertThat(prepareDueCardIds()).doesNotContain(first);
+        assertThat(prepareDueCardIds()).containsExactly(second, third);
         clock.setDate(DAY.plusDays(3));
-        assertThat(prepareDueCardIds()).doesNotContain(first);
+        assertThat(prepareDueCardIds()).containsExactly(second, third);
 
         // On its due date A comes back.
         clock.setDate(DAY.plusDays(4));
@@ -138,6 +138,12 @@ class LearningCycleIntegrationTest extends BaseIntegrationTest {
         // A final know on every card makes the whole deck known.
         answer(List.of(first, second, third), null);
         assertThat(statsUseCase.getDeckProgressPercent(deck.getId(), 3)).isEqualTo(100);
+
+        // A climbs from box 2 to box 3 (7 days); B climbs from box 0 and the new C enters at box 1 (1 day).
+        assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(3, DAY.plusDays(11), 0, 3, DAY, DAY.plusDays(4)));
+        assertThat(scheduleOf(second)).isEqualTo(new CardSchedule(1, DAY.plusDays(5), 0, 2, DAY, DAY.plusDays(4)));
+        assertThat(scheduleOf(third))
+                .isEqualTo(new CardSchedule(1, DAY.plusDays(5), 0, 1, DAY.plusDays(4), DAY.plusDays(4)));
     }
 
     private List<Long> prepareDueCardIds() {

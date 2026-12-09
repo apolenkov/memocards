@@ -38,7 +38,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  *
  * <p>The services commit their own transactions, so the test deletes the users it creates.</p>
  */
-@SuppressWarnings("PMD.ExcessiveImports") // A test of the whole path touches many collaborators
 @Import(MutableClockConfiguration.class)
 @TestPropertySource(properties = "app.practice.new-cards-per-day=2")
 @DisplayName("New cards daily limit integration tests")
