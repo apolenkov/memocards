@@ -24,6 +24,23 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 - Failed sign-ins are counted once each, from `POST /login` and from the login page
   (`FailedLoginMonitorIntegrationTest`); the counting window is unit-tested in `FailedAttemptTrackerTest`.
 
+## Manual end-to-end run on 2026-12-09
+
+One run of `make demo` (jar `0.9.1-53-gc6cbdc78`) walked the learner flow in a browser:
+
+- Sign-in as `user@example.com`; the four seeded decks appear, each at 0% progress.
+- "English Basics" → "Practice due cards" listed the five new cards in id order. The progress line
+  moved 0 → 20 → 40 → 60 → 80 → 100% as every card was answered know, and the summary reported
+  "Correct: 5/5".
+- The deck screen then said "All cards learned!"; the deck list showed 100% and "5 learned of 5".
+- A second "Practice due cards" answered with `No cards in "English Basics" are due and no new
+  cards are left for today` and a way back, instead of an empty card.
+- "IT - terms": the first card was answered hard, the summary offered "Repeat hard", and that button
+  started a one-card session with the same card. The statistics page counted one session and five
+  correct answers for "English Basics".
+
+Not covered by this run: a narrow screen, the other two languages, and the admin pages.
+
 ## Coverage gate
 
 `jacocoTestCoverageVerification` fails the build when line coverage of the `domain`, `model` and
