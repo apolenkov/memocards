@@ -133,7 +133,7 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
-  are `admin` and `user`; the production template takes them from Ansible Vault.
+  are `admin` and `user`; the production template takes them from the age-encrypted deployment secrets.
 - Resetting a password does not end the user's other sessions.
 - The practice defaults (cards per session, order, direction) are kept in the browser session and return to
   the defaults after sign-out.

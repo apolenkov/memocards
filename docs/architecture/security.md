@@ -25,7 +25,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
   flag off later does not delete users that already exist. The production env template turns seeding on for the
-  public demo stand and takes the passwords from Ansible Vault.
+  public demo stand and takes the passwords from the age-encrypted deployment secrets.
 
 ## Authorization
 
@@ -109,7 +109,9 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Secrets
 
-- No secrets in the repository. The app reads them from environment variables; `env.sample` lists the names.
+- No plaintext secrets in the repository. The deployment secrets are encrypted with age in
+  `infrastructure/ansible/secrets.yml.age`; the private identity stays outside the repository. The app reads the values
+  from environment variables; `env.sample` lists the names.
 
 ## Dependencies
 

@@ -10,6 +10,35 @@
 
 There is no separate staging environment.
 
+## Secrets and the server address
+
+Production secrets live in `infrastructure/ansible/secrets.yml.age`, encrypted with [age](https://age-encryption.org/)
+to the public recipients in `infrastructure/ansible/age-recipients.txt`. The inventory with the server address lives in
+`inventory/hosts.yml.age`. Both files are tracked; the plaintext variants are ignored. The private age identity stays
+outside the repository, in the private dotfiles.
+
+Run every playbook through the wrapper, from the repository root:
+
+```bash
+scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
+scripts/ansible-playbook.sh playbooks/diagnostics.yml
+```
+
+The wrapper decrypts the secrets and the inventory into a private temporary directory, passes them to `ansible-playbook`
+and removes them on exit. A raw `ansible-playbook` run no longer reads a `secrets.yml`: the playbooks expect the
+`secret_*` extra vars and fail on an undefined value. `-vvv` prints extra vars, so do not use it with real secrets.
+
+Create or change a secret without printing it:
+
+```bash
+scripts/ansible-secrets.sh edit
+scripts/ansible-secrets.sh check
+```
+
+`edit` opens a private temporary copy, validates the YAML and encrypts it atomically. `check` names missing keys and
+placeholder values, never their values. The one-time migration from the old Vault and the live server values is in
+[infrastructure/ansible/README.md](../../infrastructure/ansible/README.md).
+
 ## Release flow
 
 - `make jib-push` builds the image with Jib and pushes it to `ghcr.io/apolenkov/memocards`. The pipeline does not
@@ -41,10 +70,10 @@ There is no separate staging environment.
 
 ## Rollback
 
-Run `deploy.yml` again with the earlier tag, from `infrastructure/ansible/playbooks`:
+Run `deploy.yml` again with the earlier tag, from the repository root:
 
 ```bash
-ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass --extra-vars "app_version=<tag>"
+scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=<tag>"
 ```
 
 - The tag must exist in `ghcr.io`. A full run and a run with `--tags deploy` pull the image before they write `.env`, so

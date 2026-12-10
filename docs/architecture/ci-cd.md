@@ -25,7 +25,7 @@ The actions in the workflows are pinned to commit SHAs.
 The pipeline does not build, push or deploy the image.
 
 - **Image:** `make jib` builds it locally and `make jib-push` pushes it to `ghcr.io/apolenkov/memocards` with Jib.
-- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand.
+- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand through `scripts/ansible-playbook.sh`, which decrypts the age-encrypted secrets and inventory for that run.
 
 ## Quality Gates
 
