@@ -465,8 +465,8 @@
           {% if ansible_check_mode
           %}✅ Checked:
           - Connection, secrets and inventory: OK
-          - Disk space: {{ available_space_gb }} GB available
-          - Docker daemon: running
+          - Disk space: {% if available_space_gb is defined %}{{ available_space_gb }} GB available{% else %}NOT CHECKED ⏭️{% endif %}
+          - Docker daemon: {% if docker_status is defined %}running{% else %}NOT CHECKED ⏭️{% endif %}
           - Deploy block: skipped (no image pull, no container changes)
 
           {% else
@@ -527,8 +527,8 @@
             postgres: "{{ (wait_results | default({}))['memocards-postgres-prod'].state | default('unknown') }}"
             docker_health: "{{ (docker_health_status | default({})).stdout | default('unknown') | trim }}"
             http_health: >-
-              {{ 'unknown' if (http_health | default({})).skipped | default(false)
-                 else 'healthy' if (http_health | default({})).status | default(0) == 200
+              {{ 'unknown' if http_health is not defined or http_health.skipped | default(false)
+                 else 'healthy' if http_health.status | default(0) == 200
                  else 'failed' }}
           version_info: "{{ app_info.json | default({}) }}"
       tags: [always, history]

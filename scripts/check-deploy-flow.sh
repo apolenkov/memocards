@@ -181,6 +181,7 @@ expect_count "Grafana is asked once, by its healthcheck state" 'inspect health m
 expect_count "only the oldest image is removed (the previous one stays)" '^rmi ' calls.log 1
 expect_log "the oldest image is removed" "rmi eeeeeeeeeeee" calls.log
 if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "healthy" ]; then ok "the deployment history records the PostgreSQL state"; else bad "the deployment history records the PostgreSQL state"; fi
+if [ "$(jq -r .health_check.http_health "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "healthy" ]; then ok "the deployment history records the HTTP health"; else bad "the deployment history records the HTTP health ($(jq -r .health_check.http_health "$DEPLOY/deployments/latest.json" 2>/dev/null))"; fi
 
 echo "--- case 2: PostgreSQL never gets healthy, an image ran before"
 PG="starting" APP_STATUS="running" PREV="$PREV_ID" run_case
@@ -227,7 +228,8 @@ expect_file "docker-compose.yml is replaced" "$DEPLOY/docker-compose.yml" "$(cat
 echo "--- case 6: ansible-playbook --tags history"
 PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="history" run_case
 expect_rc "the play succeeds" 0
-if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "unknown" ]; then ok "the deployment history says unknown"; else bad "the deployment history says unknown"; fi
+if [ "$(jq -r .health_check.postgres "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "unknown" ]; then ok "the deployment history says the PostgreSQL state is unknown"; else bad "the deployment history says the PostgreSQL state is unknown"; fi
+if [ "$(jq -r .health_check.http_health "$DEPLOY/deployments/latest.json" 2>/dev/null)" = "unknown" ]; then ok "the deployment history says the HTTP check did not run"; else bad "the deployment history says the HTTP check did not run ($(jq -r .health_check.http_health "$DEPLOY/deployments/latest.json" 2>/dev/null))"; fi
 
 # The Grafana check only informs: the play goes on, the summary tells what was seen.
 echo "--- case 7: Grafana never gets healthy"
@@ -266,6 +268,15 @@ expect_no_text "the deploy summary is not printed" "Application Deployed Success
 expect_count "docker compose is not started" '^compose ' calls.log 0
 expect_file ".env is not rewritten" "$DEPLOY/.env" "OLD-ENV"
 expect_file "docker-compose.yml is not rewritten" "$DEPLOY/docker-compose.yml" "OLD-COMPOSE"
+
+# The summary is tagged always, so it also runs when the tags skip the preflight that sets its values: a check run
+# limited to history must print what was not checked instead of failing on an undefined variable.
+echo "--- case 11: --check --tags history"
+TAGS="history" CHECK="--check" run_case
+TAGS="" CHECK=""
+expect_rc "the check run with --tags history succeeds" 0
+expect_text "the check summary says the disk space was not checked" "Disk space: NOT CHECKED"
+expect_no_text "the deploy summary is not printed" "Application Deployed Successfully"
 
 if [ "$failures" -ne 0 ]; then
 	echo "check-deploy-flow: $failures check(s) failed" >&2
