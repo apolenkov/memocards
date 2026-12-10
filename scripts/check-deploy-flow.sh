@@ -96,8 +96,9 @@ RC=0
 
 # Variables of the case, set before run_case: PG (answers of the postgres healthcheck), APP_STATUS (answers of the app
 # container status), GRAFANA (answers of the Grafana healthcheck), GRAFANA_ENABLED (true or false, the playbook default
-# when empty), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags).
-PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="" GRAFANA="healthy" GRAFANA_ENABLED="" APP_VERSION_ARG=""
+# when empty), PREV (id of the image that ran before, empty for a first deploy), TAGS (ansible-playbook --tags),
+# CHECK (--check for a dry run).
+PG="healthy" APP_STATUS="running" PREV="$PREV_ID" TAGS="" GRAFANA="healthy" GRAFANA_ENABLED="" APP_VERSION_ARG="" CHECK=""
 
 # Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
 # the play, off by the extra variable, the same PATH) must lead to the fake docker.
@@ -140,7 +141,7 @@ run_case() {
 	OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini deploy.yml \
 		-e "@$ANS/secrets.yml" -e ansible_become=false -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" -e wait_retries=1 -e wait_delay=0 \
 		-e rollback_http_retries=1 -e rollback_http_delay=0 ${GRAFANA_ENABLED:+-e "{\"grafana_enabled\": $GRAFANA_ENABLED}"} \
-		${APP_VERSION_ARG:+-e "app_version=$APP_VERSION_ARG" -v} ${TAGS:+--tags "$TAGS"} 2>&1)" && RC=0 || RC=$?
+		${APP_VERSION_ARG:+-e "app_version=$APP_VERSION_ARG" -v} ${TAGS:+--tags "$TAGS"} ${CHECK:+--check} 2>&1)" && RC=0 || RC=$?
 	printf '%s\n' "$OUT" >"$WORK/last-run.log"
 	OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
 }
@@ -249,6 +250,22 @@ expect_rc "the play succeeds" 0
 expect_text "the pinned tag is pulled" "stub pull of ghcr.io/apolenkov/memocards:0.2"
 expect_no_text "latest is not pulled" "stub pull of ghcr.io/apolenkov/memocards:latest"
 expect_log "compose reads the pinned tag from .env" "APP_IMAGE=ghcr.io/apolenkov/memocards:0.2" compose-files.log
+
+# The documented dry run from infrastructure/ansible/README.md. The preflight probes are read-only and must run in check
+# mode (a command is skipped there by default, and the disk parse then fails on an empty stdout_lines); the deploy block
+# must not run at all. Nothing on the server may change: no compose call, the same .env and docker-compose.yml.
+echo "--- case 10: --check (the documented dry run)"
+CHECK="--check" run_case
+CHECK=""
+expect_rc "the check run succeeds" 0
+expect_text "the preflight passes in check mode" "Pre-Deployment Checks - PASSED"
+expect_text "the check reads the disk space" "Disk space: 90 GB available"
+expect_text "Grafana is reported as not checked" "Grafana: NOT CHECKED"
+expect_text "the check reports that nothing changed" "Check Mode: No Changes Were Made"
+expect_no_text "the deploy summary is not printed" "Application Deployed Successfully"
+expect_count "docker compose is not started" '^compose ' calls.log 0
+expect_file ".env is not rewritten" "$DEPLOY/.env" "OLD-ENV"
+expect_file "docker-compose.yml is not rewritten" "$DEPLOY/docker-compose.yml" "OLD-COMPOSE"
 
 if [ "$failures" -ne 0 ]; then
 	echo "check-deploy-flow: $failures check(s) failed" >&2

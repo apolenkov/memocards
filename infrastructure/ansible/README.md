@@ -113,8 +113,10 @@ scripts/ansible-secrets.sh check
 scripts/ansible-playbook.sh playbooks/deploy.yml --check --extra-vars "app_version=0.10.0"
 ```
 
-`--check` reads the server state and does not recreate containers. A connection or variable error stops here, before
-anything changes.
+`--check` checks the connection, the secrets, the inventory and the preflight for real: `df` and `docker info` still
+run, because they only read state. The deploy block is skipped, so no image is pulled and no container, file or
+symlink is touched. A connection or variable error stops here, before anything changes. The summary says
+`Check Mode: No Changes Were Made` instead of the deployment report.
 
 ### 5. Deploy
 

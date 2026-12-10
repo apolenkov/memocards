@@ -98,10 +98,13 @@
     - name: Pre-deployment checks
       tags: [deploy, preflight]
       block:
+        # The probes are read-only, so they run in --check too. A command is skipped in check mode by default, and the
+        # next task would take the last element of an empty stdout_lines; that made the documented --check always fail.
         - name: Check disk space
           ansible.builtin.command: df -BG /opt
           register: disk_space_check
           changed_when: false
+          check_mode: false
 
         - name: Parse available disk space
           ansible.builtin.set_fact:
@@ -122,6 +125,7 @@
           register: docker_status
           changed_when: false
           failed_when: false
+          check_mode: false
 
         - name: Fail if Docker is not running
           ansible.builtin.fail:
@@ -171,7 +175,11 @@
     # =============================================================================
     # Deployment with automatic rollback on failure
     # =============================================================================
+    # --check stops before this block. The commands here only read the server (docker inspect, docker logs) and the
+    # waits below cannot work in check mode: a command would report "would have run" with an empty stdout, and with it
+    # the state. The preflight above has already checked the connection, the secrets, the inventory and the disk.
     - name: Deploy application with rollback capability
+      when: not ansible_check_mode
       tags: [deploy]
       block:
         # Save current state for potential rollback
@@ -414,14 +422,16 @@
             wait_retries: 30
             wait_delay: 2
             wait_required: false
-          when: grafana_enabled
+          when: grafana_enabled and not ansible_check_mode
 
         - name: Display monitoring verification results
           ansible.builtin.debug:
             msg: |
               📊 Monitoring Services Verification:
               - Grafana: {%
-                if not grafana_enabled
+                if ansible_check_mode
+              %}NOT CHECKED (--check){%
+                elif not grafana_enabled
               %}DISABLED{%
                 elif (wait_results | default({}))['memocards-grafana-prod'].ok | default(false)
               %}READY ✅{%
@@ -445,10 +455,22 @@
       ansible.builtin.debug:
         msg: |
           ╔════════════════════════════════════════════════════════════╗
-          ║      🚀 Application Deployed Successfully!                ║
-          ╚════════════════════════════════════════════════════════════╝
+          {% if ansible_check_mode
+          %}║      🔍 Check Mode: No Changes Were Made                   ║
+          {% else
+          %}║      🚀 Application Deployed Successfully!                ║
+          {% endif
+          %}╚════════════════════════════════════════════════════════════╝
 
-          ✅ Status:
+          {% if ansible_check_mode
+          %}✅ Checked:
+          - Connection, secrets and inventory: OK
+          - Disk space: {{ available_space_gb }} GB available
+          - Docker daemon: running
+          - Deploy block: skipped (no image pull, no container changes)
+
+          {% else
+          %}✅ Status:
           - Image pulled: {{ app_image_ref }}
           - Containers recreated: ✅
           - Old images cleaned: ✅
@@ -464,7 +486,8 @@
             }}{% else %}NOT RUN ⏭️{% endif %}
           - PostgreSQL: {{ (wait_results | default({}))['memocards-postgres-prod'].state | default('NOT CHECKED ⏭️') }}
 
-          🌐 Access:
+          {% endif
+          %}🌐 Access:
           - URL: https://{{ domain }}
           - Health: https://{{ domain }}/actuator/health
 
@@ -488,6 +511,7 @@
       ansible.builtin.command: whoami
       register: remote_user_info
       changed_when: false
+      check_mode: false
       tags: [always, history]
 
     - name: Generate deployment metadata
@@ -501,8 +525,11 @@
           status: "success"
           health_check:
             postgres: "{{ (wait_results | default({}))['memocards-postgres-prod'].state | default('unknown') }}"
-            docker_health: "{{ docker_health_status.stdout | default('unknown') | trim }}"
-            http_health: "{{ 'healthy' if (http_health is defined and http_health.status == 200) else 'failed' if http_health is defined else 'unknown' }}"
+            docker_health: "{{ (docker_health_status | default({})).stdout | default('unknown') | trim }}"
+            http_health: >-
+              {{ 'unknown' if (http_health | default({})).skipped | default(false)
+                 else 'healthy' if (http_health | default({})).status | default(0) == 200
+                 else 'failed' }}
           version_info: "{{ app_info.json | default({}) }}"
       tags: [always, history]
 

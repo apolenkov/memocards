@@ -132,8 +132,8 @@ identity, the real secrets or a server.
 1. The owner or an agent with the owner's identity creates the inventory and the secrets file with the runbook in
    `infrastructure/ansible/README.md`.
 2. `scripts/ansible-secrets.sh check` passes.
-3. `scripts/ansible-playbook.sh playbooks/deploy.yml --check` reads the current server state without changing it. The
-   existing `.env` and containers stay as they are.
+3. `scripts/ansible-playbook.sh playbooks/deploy.yml --check` checks the connection, the secrets, the inventory and the
+   free disk space without changing anything. The existing `.env` and containers stay as they are.
 4. A real deploy with `--extra-vars "app_version=0.10.0"` recreates the containers. If it fails, the existing
    automatic rollback restores the previous image and files.
 5. Remove the old local `secrets.yml`, `.vault_pass` and `hosts.yml` from every machine that still has them; they are
