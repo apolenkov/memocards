@@ -141,9 +141,9 @@
   community.docker.docker_login:
     registry: ghcr.io
     username: "{{ github_actor }}"
-    password: "{{ vault_github_token }}"
+    password: "{{ secret_github_token }}"
     reauthorize: true
-  when: vault_github_token is defined and vault_github_token != ""
+  when: secret_github_token is defined and secret_github_token != ""
   tags: [docker, ghcr]
 
 - name: Verify Docker installation
@@ -207,8 +207,8 @@
       - Docker Compose: {{ docker_compose_version_output.stdout }}
       - Docker service: running and enabled
       - User {{ ansible_user }} added to docker group
-      - GHCR login: {{ 'configured' if (vault_github_token is defined and
-        vault_github_token != '') else 'skipped (no token)' }}
+      - GHCR login: {{ 'configured' if (secret_github_token is defined and
+        secret_github_token != '') else 'skipped (no token)' }}
       - Network: will be created by docker-compose.yml on first run
       - Cleanup: weekly cron job (Sundays at 3:00 AM)
   tags: [docker]

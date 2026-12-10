@@ -71,7 +71,7 @@
 - name: Create DuckDNS credentials file for Certbot
   ansible.builtin.copy:
     content: |
-      dns_duckdns_token = {{ vault_duckdns_token }}
+      dns_duckdns_token = {{ secret_duckdns_token }}
     dest: /root/.duckdns_credentials.ini
     mode: "0600"
     owner: root

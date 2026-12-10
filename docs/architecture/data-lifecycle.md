@@ -27,7 +27,7 @@ variables: database `memocards`, user `memocards_user`, dumps in `/opt/memocards
    ```bash
    docker run -d --name memocards-postgres-restore \
      -e POSTGRES_DB=memocards -e POSTGRES_USER=memocards_user \
-     -e POSTGRES_PASSWORD='<db password from the vault>' \
+     -e POSTGRES_PASSWORD='<db password from secrets.yml.age>' \
      -v memocards_restore:/var/lib/postgresql/data postgres:16-alpine
    ```
 

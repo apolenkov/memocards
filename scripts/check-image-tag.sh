@@ -47,7 +47,7 @@ report() { # $1 name, $2 expected, $3 actual
 
 # Renders env.prod.j2 with the real group_vars; $1 is a JSON object of extra variables (--extra-vars outrank group_vars).
 render_env() {
-  local dummies='{"vault_demo_admin_password":"x","vault_demo_user_password":"x","vault_test_user_password":"x"}'
+  local dummies='{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}'
   (cd "$WORK" && "${ANSIBLE[@]}" localhost -i localhost, -c local -m ansible.builtin.template \
     -a "src=$ANSIBLE_DIR/roles/app/templates/env.prod.j2 dest=$WORK/app/.env mode=0600" \
     -e "@$ANSIBLE_DIR/inventory/group_vars/all.yml" -e "$dummies" -e "$1" \

@@ -1,0 +1,24 @@
+---
+# =============================================================================
+# INVENTORY EXAMPLE - copy to hosts.yml, fill the real values, then encrypt:
+#   scripts/ansible-secrets.sh encrypt infrastructure/ansible/inventory/hosts.yml \
+#     infrastructure/ansible/inventory/hosts.yml.age
+# Move the plaintext hosts.yml to the Trash afterwards. The age file is tracked; the plaintext one is ignored.
+#
+# The values below are reserved example values, not a real host.
+# =============================================================================
+
+all:
+  vars:
+    ansible_user: root
+    # The key that the private dotfiles hold for the stand. Do not put a key body in this file.
+    ansible_ssh_private_key_file: ~/.ssh/vps_key
+  children:
+    vps:
+      hosts:
+        memocards:
+          ansible_host: 203.0.113.10
+      vars:
+        # Real values that override inventory/group_vars/all.yml.
+        domain: memocards.example.com
+        ssl_email: admin@example.com

@@ -11,20 +11,18 @@
 # - Application deployment (app)
 #
 # Usage:
-#   ansible-playbook -i ../inventory/hosts.yml setup.yml --ask-vault-pass
+#   scripts/ansible-playbook.sh playbooks/setup.yml
 #
 # Or with dry run (check without changes):
-#   ansible-playbook -i ../inventory/hosts.yml setup.yml --ask-vault-pass --check
+#   scripts/ansible-playbook.sh playbooks/setup.yml --check
+#
+# The wrapper decrypts secrets.yml.age and inventory/hosts.yml.age for this run and removes the plaintext on exit.
 # =============================================================================
 
 - name: Deploy Memocards Infrastructure on VPS
   hosts: vps
   become: true
   gather_facts: true
-
-  vars_files:
-    - ../inventory/group_vars/all.yml
-    - ../secrets.yml
 
   pre_tasks:
     - name: Display deployment information
@@ -155,52 +153,33 @@
         success_msg: "✅ Inventory configuration valid: {{ ansible_host }} (user: {{ ansible_user }})"
       tags: [always, prerequisites]
 
-    - name: Validate secrets file exists
-      ansible.builtin.stat:
-        path: "{{ playbook_dir }}/../secrets.yml"
-      register: secrets_file
-      delegate_to: localhost
-      run_once: true
-      become: false
-      tags: [always, prerequisites]
-
-    - name: Fail if secrets file missing
-      ansible.builtin.fail:
-        msg: |
-          ❌ secrets.yml not found!
-
-          To fix:
-          1. Copy template: cp secrets.yml.example secrets.yml
-          2. Edit with: ansible-vault edit secrets.yml
-          3. Fill in required secrets
-      when: not secrets_file.stat.exists
-      delegate_to: localhost
-      run_once: true
-      become: false
-      tags: [always, prerequisites]
-
     - name: Validate required secrets are defined
       ansible.builtin.assert:
         that:
-          - vault_db_password is defined
-          - vault_github_token is defined
-          - vault_grafana_admin_password is defined
-          - vault_duckdns_token is defined
-          - vault_traefik_dashboard_password_hash is defined
+          - secret_db_password is defined
+          - secret_grafana_admin_password is defined
+          - secret_duckdns_token is defined
+          - secret_demo_admin_password is defined
+          - secret_demo_user_password is defined
+          - secret_test_user_password is defined
         fail_msg: |
-          ❌ Missing required secrets in secrets.yml!
+          ❌ Missing required secrets!
 
           Required secrets:
-          - vault_db_password
-          - vault_github_token
-          - vault_grafana_admin_password
-          - vault_duckdns_token
-          - vault_traefik_dashboard_password_hash
+          - secret_db_password
+          - secret_grafana_admin_password
+          - secret_duckdns_token
+          - secret_demo_admin_password
+          - secret_demo_user_password
+          - secret_test_user_password
 
-          To fix: ansible-vault edit secrets.yml
+          The values come from infrastructure/ansible/secrets.yml.age. To fix:
+            scripts/ansible-secrets.sh edit
+            scripts/ansible-secrets.sh check
+
+          Run the playbook through scripts/ansible-playbook.sh, which decrypts the age file for one run.
         success_msg: "✅ All required secrets are defined"
       tags: [always, prerequisites]
-      when: secrets_file.stat.exists | default(false)
 
     - name: Install Ansible collections (if missing)
       ansible.builtin.command: ansible-galaxy collection install -r {{ playbook_dir }}/../requirements.yml
@@ -369,7 +348,7 @@
           1. Test application: curl -I https://{{ domain }}
           2. Test Grafana: curl -I https://{{ domain }}/grafana
           3. Check logs: docker logs -f memocards-app-prod
-          4. For updates: ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass
+          4. For updates: scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=<tag>"
 
           📚 Documentation: ../README.md
           🔧 Architecture: Hybrid (Nginx SSL + Traefik routing)

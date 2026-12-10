@@ -9,7 +9,7 @@
 # Database dumps of the backup role are files in backup_path, outside Docker, and stay.
 #
 # Usage (manual run before initial deployment):
-#   ansible-playbook -i inventory/hosts.yml playbooks/cleanup-docker.yml --ask-vault-pass
+#   scripts/ansible-playbook.sh playbooks/cleanup-docker.yml
 #
 # WARNING: Only use on fresh setup or when you need to clean everything
 # =============================================================================
@@ -18,10 +18,6 @@
   hosts: vps
   become: true
   gather_facts: false
-
-  vars_files:
-    - ../inventory/group_vars/all.yml
-    - ../secrets.yml
 
   tasks:
     - name: Stop and remove all memocards containers

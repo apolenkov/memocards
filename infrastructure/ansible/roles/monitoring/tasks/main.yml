@@ -22,7 +22,7 @@
     - "{{ app_deploy_path }}/infrastructure/alertmanager"
   tags: [monitoring, config]
 
-- name: Write Traefik .htpasswd from pre-hashed Vault line (preferred)
+- name: Write Traefik .htpasswd from a pre-hashed line (preferred)
   ansible.builtin.copy:
     dest: "{{ app_deploy_path }}/infrastructure/traefik/.htpasswd"
     mode: "0644"

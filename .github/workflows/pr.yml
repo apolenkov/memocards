@@ -52,7 +52,15 @@ jobs:
       
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      
+
+      # scripts/check-ansible-age.sh proves the age round trip with a throwaway key; it does not need the real
+      # identity or the real secrets.
+      - name: Install age and PyYAML
+        run: sudo apt-get update && sudo apt-get install -y age python3-yaml
+
+      - name: Check the age-encrypted deployment path
+        run: scripts/check-ansible-age.sh
+
       - name: Validate docker-compose.yml
         run: |
           docker compose --env-file env.sample -f docker-compose.yml config > /dev/null || {
