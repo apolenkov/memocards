@@ -1,11 +1,17 @@
 # Ansible
 *.retry
+# Legacy files from the Ansible Vault era. Kept ignored so a stray copy cannot be committed; nothing reads them.
 .vault_pass
 .vault_password
 
-# Secrets (encrypted file is tracked, decrypted is ignored)
+# Plaintext secrets and inventory. The age-encrypted files are tracked:
+#   secrets.yml.age
+#   inventory/hosts.yml.age
+secrets.yml
 secrets.yml.decrypted
 secrets.yml.bak
+inventory/hosts.yml
+inventory/hosts.yml.bak
 
 # Temporary files
 *.log
@@ -23,4 +29,3 @@ __pycache__/
 *.swp
 *.swo
 *~
-

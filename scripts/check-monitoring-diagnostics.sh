@@ -22,11 +22,12 @@ find_ansible check-monitoring-diagnostics
 
 WORK="$(mktemp -d)"
 cleanup() {
-  if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
+	if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
 }
 trap cleanup EXIT
 
-# A copy of what the plays need, with the files that a real run has and the repository does not: secrets.yml and an inventory.
+# A copy of what the plays need and a local inventory. The example values arrive as extra vars, as they do from
+# scripts/ansible-playbook.sh with the real age file.
 ANS="$WORK/repo/infrastructure/ansible"
 mkdir -p "$ANS/roles"
 cp -R "$ROOT/infrastructure/ansible/playbooks" "$ROOT/infrastructure/ansible/tasks" "$ROOT/infrastructure/ansible/inventory" "$ANS/"
@@ -39,8 +40,6 @@ cat >"$ANS/playbooks/monitoring-flow.yml" <<'YML'
   hosts: vps
   become: false
   gather_facts: false
-  vars_files:
-    - ../secrets.yml
   roles:
     - monitoring
 YML
@@ -74,36 +73,42 @@ RC=0
 # same PATH) must lead to the fake docker.
 mkdir -p "$FAKE_DIR"
 if ! (cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini gate.yml -e ansible_become=false >"$WORK/gate.out" 2>&1); then
-  echo "check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run" >&2
-  tail -15 "$WORK/gate.out" >&2
-  exit 2
+	echo "check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run" >&2
+	tail -15 "$WORK/gate.out" >&2
+	exit 2
 fi
 
 # play PLAYBOOK [ansible-playbook options]: runs a playbook of the copy against the fake docker; OUT is its output on one line.
 play() {
-  local playbook="$1"
-  shift
-  OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini "$playbook" \
-    -e ansible_become=false -e ansible_host=localhost -e domain=example.test -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" \
-    -e wait_retries=1 -e wait_delay=0 "$@" 2>&1)" && RC=0 || RC=$?
-  printf '%s\n' "$OUT" >"$WORK/last-run.log"
-  OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
+	local playbook="$1"
+	shift
+	OUT="$(cd "$ANS/playbooks" && PATH="$WORK/bin:$PATH" "${ANSIBLE_PLAYBOOK[@]}" -i ../inventory/flow-hosts.ini "$playbook" \
+		-e "@$ANS/secrets.yml" -e ansible_become=false -e ansible_host=localhost -e domain=example.test -e "app_deploy_path=$DEPLOY" -e "app_port=$PORT" \
+		-e wait_retries=1 -e wait_delay=0 "$@" 2>&1)" && RC=0 || RC=$?
+	printf '%s\n' "$OUT" >"$WORK/last-run.log"
+	OUT="$(printf '%s' "$OUT" | sed 's/\\n/ /g' | tr -s ' \n' ' ')"
 }
 fresh() {
-  rm -rf -- "$DEPLOY" "$FAKE_DIR"
-  mkdir -p "$DEPLOY" "$FAKE_DIR"
+	rm -rf -- "$DEPLOY" "$FAKE_DIR"
+	mkdir -p "$DEPLOY" "$FAKE_DIR"
 }
 
 ok() { printf 'ok    %s\n' "$1"; }
-bad() { printf 'FAIL  %s\n' "$1"; failures=$((failures + 1)); }
-expect_rc() { if { [ "$2" = 0 ] && [ "$RC" -eq 0 ]; } || { [ "$2" != 0 ] && [ "$RC" -ne 0 ]; }; then ok "$1"; else bad "$1 (play rc $RC, wanted $2)"; tail -25 "$WORK/last-run.log" >&2; fi; }
+bad() {
+	printf 'FAIL  %s\n' "$1"
+	failures=$((failures + 1))
+}
+expect_rc() { if { [ "$2" = 0 ] && [ "$RC" -eq 0 ]; } || { [ "$2" != 0 ] && [ "$RC" -ne 0 ]; }; then ok "$1"; else
+	bad "$1 (play rc $RC, wanted $2)"
+	tail -25 "$WORK/last-run.log" >&2
+fi; }
 expect_text() { if grep -qF -- "$2" <<<"$OUT"; then ok "$1"; else bad "$1 (no \"$2\" in the output)"; fi; }
 expect_no_text() { if grep -qF -- "$2" <<<"$OUT"; then bad "$1 (found \"$2\")"; else ok "$1"; fi; }
 expect_log() { if grep -qF -- "$2" "$FAKE_DIR/$3" 2>/dev/null; then ok "$1"; else bad "$1 (no \"$2\" in $3)"; fi; }
 expect_count() { # $1 name, $2 pattern, $3 file in FAKE_DIR, $4 expected number of matching lines
-  local n=0
-  if [ -f "$FAKE_DIR/$3" ]; then n="$(grep -c -- "$2" "$FAKE_DIR/$3" || true)"; fi
-  if [ "$n" = "$4" ]; then ok "$1"; else bad "$1 ($n lines match \"$2\" in $3, expected $4)"; fi
+	local n=0
+	if [ -f "$FAKE_DIR/$3" ]; then n="$(grep -c -- "$2" "$FAKE_DIR/$3" || true)"; fi
+	if [ "$n" = "$4" ]; then ok "$1"; else bad "$1 ($n lines match \"$2\" in $3, expected $4)"; fi
 }
 
 # The waits of the role and the summary. The role runs with the tags of its verification part: the route check is skipped
@@ -187,7 +192,7 @@ expect_text "the port fallback is shown" "Port $PORT not listening"
 expect_text "the summary says the port is not listening" "Port Listening: No"
 
 if [ "$failures" -ne 0 ]; then
-  echo "check-monitoring-diagnostics: $failures check(s) failed" >&2
-  exit 1
+	echo "check-monitoring-diagnostics: $failures check(s) failed" >&2
+	exit 1
 fi
 echo "check-monitoring-diagnostics: all checks passed"

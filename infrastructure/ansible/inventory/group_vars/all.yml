@@ -52,13 +52,13 @@ app_deploy_path: "/opt/memocards"
 # =============================================================================
 db_name: "memocards"
 db_user: "memocards_user"
-# db_password stored in secrets.yml (vault)
+# db_password is secret_db_password in secrets.yml.age (age-encrypted, read by scripts/ansible-playbook.sh)
 
 # =============================================================================
 # SSL CONFIGURATION
 # =============================================================================
 ssl_email: "you@example.com"
-# duckdns_token stored in secrets.yml (vault)
+# duckdns_token is secret_duckdns_token in secrets.yml.age
 
 # =============================================================================
 # DOCKER CONFIGURATION
@@ -71,7 +71,7 @@ network_subnet: "172.20.0.0/16"
 # GITHUB CONFIGURATION (for private GHCR)
 # =============================================================================
 github_actor: "apolenkov"
-# github_token stored in secrets.yml (vault)
+# github_token is the optional secret_github_token in secrets.yml.age; the GHCR package is public
 
 # =============================================================================
 # RESOURCE LIMITS (for VPS with 2GB RAM)
@@ -89,7 +89,7 @@ grafana_enabled: true
 grafana_port: 3000
 grafana_admin_user: "admin"
 grafana_domain: "grafana.example.com"
-# grafana_admin_password stored in secrets.yml (vault)
+# grafana_admin_password is secret_grafana_admin_password in secrets.yml.age
 
 # Prometheus settings
 prometheus_enabled: true
@@ -114,14 +114,9 @@ promtail_container_name: "memocards-promtail-prod"
 
 # Traefik dashboard settings
 traefik_dashboard_user: "admin"
-# traefik_dashboard_password_hash stored in secrets.yml (vault)
-# Generate hash: htpasswd -nb admin YOUR_PASSWORD | cut -d: -f2
-# Or: echo -n "YOUR_PASSWORD" | openssl passwd -apr1 -stdin
-
-# Basic authentication for Traefik/Prometheus (via vault secrets.yml)
-# monitoring_basicauth_user stored in secrets.yml (vault)
-# monitoring_basicauth_password stored in secrets.yml (vault)
-# Alternative: monitoring_basicauth_htpasswd (pre-hashed) in secrets.yml
+# Basic authentication for Traefik, Prometheus and Alertmanager is optional. To enable it, add
+# monitoring_basicauth_user and monitoring_basicauth_password (or monitoring_basicauth_htpasswd) to secrets.yml.age.
+# The role writes /opt/memocards/infrastructure/traefik/.htpasswd only when one of those pairs is set.
 
 # =============================================================================
 # FIREWALL CONFIGURATION
@@ -140,4 +135,4 @@ firewall_allowed_ports:
 backup_path: "/opt/memocards/backups"
 backup_retention_days: 30
 # restic_repository: "s3:https://s3.example.com/bucket"  # Optional: remote backup
-# restic_password stored in secrets.yml (vault)
+# restic_password is an optional key in secrets.yml.age

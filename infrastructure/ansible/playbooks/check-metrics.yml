@@ -2,9 +2,6 @@
 - name: Check metrics availability
   hosts: vps
   gather_facts: false
-  vars:
-    prometheus_user: "{{ vault_monitoring_basicauth_user }}"
-    prometheus_password: "{{ vault_monitoring_basicauth_password }}"
 
   tasks:
     - name: Check running containers

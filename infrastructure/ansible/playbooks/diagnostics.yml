@@ -12,16 +12,13 @@
 # - Resource usage
 #
 # Usage:
-#   ansible-playbook -i ../inventory/hosts.yml diagnostics.yml --ask-vault-pass
+#   scripts/ansible-playbook.sh playbooks/diagnostics.yml
 # =============================================================================
 
 - name: Diagnostics - Application Health Check
   hosts: vps
   become: true
   gather_facts: false
-
-  vars_files:
-    - ../secrets.yml
 
   tasks:
     - name: Display diagnostic information

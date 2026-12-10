@@ -10,19 +10,20 @@
 # - Health check
 #
 # Usage (app_image_ref resolves to ghcr.io/apolenkov/memocards:latest):
-#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass
+#   scripts/ansible-playbook.sh playbooks/deploy.yml
 #
 # With specific version, or to roll back to an earlier one (app_image stays the repository):
-#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
-#     --extra-vars "app_version=0.1"
+#   scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.1"
 #
 # The same with the tag in app_image (a tag in app_image wins over app_version):
-#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
+#   scripts/ansible-playbook.sh playbooks/deploy.yml \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:0.1"
 #
 # With specific commit (from CI/CD):
-#   ansible-playbook -i ../inventory/hosts.yml deploy.yml --ask-vault-pass \
+#   scripts/ansible-playbook.sh playbooks/deploy.yml \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:abc1234"
+#
+# The wrapper decrypts secrets.yml.age and inventory/hosts.yml.age for this run and removes the plaintext on exit.
 # =============================================================================
 
 - name: Deploy Memocards Application Update
@@ -30,8 +31,23 @@
   become: true
   gather_facts: false
 
-  vars_files:
-    - ../secrets.yml
+  pre_tasks:
+    - name: Validate required secrets are defined
+      ansible.builtin.assert:
+        that:
+          - secret_db_password is defined
+          - secret_grafana_admin_password is defined
+          - secret_duckdns_token is defined
+          - secret_demo_admin_password is defined
+          - secret_demo_user_password is defined
+          - secret_test_user_password is defined
+        fail_msg: |
+          ❌ Missing required secrets. Run the playbook through scripts/ansible-playbook.sh, which decrypts
+          infrastructure/ansible/secrets.yml.age. To inspect or fix the file:
+            scripts/ansible-secrets.sh check
+            scripts/ansible-secrets.sh edit
+        success_msg: "✅ Required secrets are defined"
+      tags: [always, config, deploy]
 
   tasks:
     # The image comes from app_image_ref (inventory/group_vars/all.yml): the tag or digest in app_image,

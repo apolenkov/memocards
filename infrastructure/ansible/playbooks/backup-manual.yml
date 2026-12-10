@@ -5,21 +5,16 @@
 # =============================================================================
 #
 # Usage:
-#   ansible-playbook -i ../inventory/hosts.yml backup-manual.yml --ask-vault-pass
+#   scripts/ansible-playbook.sh playbooks/backup-manual.yml
 #
 # With specific backup type:
-#   ansible-playbook -i ../inventory/hosts.yml backup-manual.yml --ask-vault-pass \
-#     --extra-vars "backup_type=weekly"
+#   scripts/ansible-playbook.sh playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
 # =============================================================================
 
 - name: Manual Database Backup
   hosts: vps
   become: true
   gather_facts: true
-
-  vars_files:
-    - ../inventory/group_vars/all.yml
-    - ../secrets.yml
 
   vars:
     backup_type_var: "{{ backup_type | default('daily') }}"
