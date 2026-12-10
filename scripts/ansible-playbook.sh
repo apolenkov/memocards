@@ -15,6 +15,9 @@
 #
 # Environment overrides, used by the check script:
 #   MEMOCARDS_SECRETS_AGE, MEMOCARDS_INVENTORY_AGE, MEMOCARDS_INVENTORY, AGE_IDENTITY.
+# An explicit inventory override wins over the default of the other kind: MEMOCARDS_INVENTORY_AGE over the plain
+# file, MEMOCARDS_INVENTORY over the default age file. The check script relies on that when a real hosts.yml.age sits
+# next to its throwaway plain inventory.
 #
 # Do not pass -vvv or --diff with real secrets: Ansible prints extra vars at that verbosity and the rendered .env in a
 # diff.
@@ -23,8 +26,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANSIBLE_DIR="$ROOT/infrastructure/ansible"
 SECRETS="${MEMOCARDS_SECRETS_AGE:-$ANSIBLE_DIR/secrets.yml.age}"
-INVENTORY_AGE="${MEMOCARDS_INVENTORY_AGE:-$ANSIBLE_DIR/inventory/hosts.yml.age}"
-INVENTORY_PLAIN="${MEMOCARDS_INVENTORY:-$ANSIBLE_DIR/inventory/hosts.yml}"
+if [ -n "${MEMOCARDS_INVENTORY_AGE:-}" ]; then
+	INVENTORY_AGE="$MEMOCARDS_INVENTORY_AGE"
+	INVENTORY_PLAIN=""
+elif [ -n "${MEMOCARDS_INVENTORY:-}" ]; then
+	INVENTORY_AGE=""
+	INVENTORY_PLAIN="$MEMOCARDS_INVENTORY"
+else
+	INVENTORY_AGE="$ANSIBLE_DIR/inventory/hosts.yml.age"
+	INVENTORY_PLAIN="$ANSIBLE_DIR/inventory/hosts.yml"
+fi
 
 # shellcheck source=scripts/lib-age.sh
 . "$ROOT/scripts/lib-age.sh"
@@ -67,7 +78,7 @@ if [ -r "$INVENTORY_AGE" ]; then
 elif [ -r "$INVENTORY_PLAIN" ]; then
 	inventory="$INVENTORY_PLAIN"
 else
-	age_die "no inventory at $INVENTORY_AGE or $INVENTORY_PLAIN; create the age inventory from inventory/hosts.yml.example"
+	age_die "no inventory at ${INVENTORY_AGE:-<unset>} or ${INVENTORY_PLAIN:-<unset>}; create the age inventory from inventory/hosts.yml.example"
 fi
 
 for argument in "$@"; do

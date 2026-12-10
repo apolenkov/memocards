@@ -173,6 +173,30 @@ OUT="$(AGE_IDENTITY="$WORK/key.txt" MEMOCARDS_SECRETS_AGE="$WORK/secrets.yml.age
 expect_ok "the wrapper decrypts an age inventory"
 expect_no_text "the age-inventory output has no secret" "changed-db-password"
 
+# An explicit plain inventory must win over the default age inventory next to the real scripts. Otherwise, once the
+# owner adds the tracked inventory/hosts.yml.age, this check would pick it instead of the throwaway hosts.ini and try to
+# decrypt it with the one-time key. The copy below has that default file, encrypted for a key the wrapper does not use.
+age-keygen -o "$WORK/default-key.txt" 2>/dev/null
+chmod 600 "$WORK/default-key.txt"
+age-keygen -y "$WORK/default-key.txt" >"$WORK/default-recipients.txt"
+RC=0 OUT=""
+OUT="$(AGE_IDENTITY="$WORK/default-key.txt" MEMOCARDS_AGE_RECIPIENTS="$WORK/default-recipients.txt" \
+	"$SECRETS_TOOL" encrypt "$WORK/hosts.yml" "$WORK/default-hosts.yml.age" 2>&1)" || RC=$?
+expect_ok "the default inventory can be encrypted for another key"
+COPY="$WORK/copy"
+mkdir -p "$COPY/scripts" "$COPY/infrastructure/ansible/inventory"
+cp "$ROOT/scripts/ansible-playbook.sh" "$ROOT/scripts/lib-age.sh" "$ROOT/scripts/lib-ansible.sh" "$COPY/scripts/"
+cp "$ROOT/infrastructure/ansible/ansible.cfg" "$COPY/infrastructure/ansible/"
+cp -R "$ROOT/infrastructure/ansible/inventory/group_vars" "$COPY/infrastructure/ansible/inventory/group_vars"
+cp "$WORK/default-hosts.yml.age" "$COPY/infrastructure/ansible/inventory/hosts.yml.age"
+printf '[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n' >"$WORK/hosts-plain.ini"
+RC=0 OUT=""
+OUT="$(AGE_IDENTITY="$WORK/key.txt" MEMOCARDS_SECRETS_AGE="$WORK/secrets.yml.age" MEMOCARDS_INVENTORY="$WORK/hosts-plain.ini" \
+	"$COPY/scripts/ansible-playbook.sh" "$WORK/play.yml" 2>&1)" || RC=$?
+expect_ok "an explicit plain inventory wins over the default age inventory"
+expect_no_text "the default age inventory is not decrypted" "cannot decrypt"
+expect_no_text "the explicit-inventory output has no secret" "changed-db-password"
+
 # A missing identity fails before ansible-playbook starts.
 RC=0 OUT=""
 OUT="$(AGE_IDENTITY="$WORK/no-such-key.txt" MEMOCARDS_SECRETS_AGE="$WORK/secrets.yml.age" MEMOCARDS_INVENTORY="$WORK/hosts.ini" \
