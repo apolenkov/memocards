@@ -26,7 +26,8 @@ scripts/ansible-playbook.sh playbooks/diagnostics.yml
 
 The wrapper decrypts the secrets and the inventory into a private temporary directory, passes them to `ansible-playbook`
 and removes them on exit. A raw `ansible-playbook` run no longer reads a `secrets.yml`: the playbooks expect the
-`secret_*` extra vars and fail on an undefined value. `-vvv` prints extra vars, so do not use it with real secrets.
+`secret_*` extra vars and fail on an undefined value. `-vvv` prints extra vars and `--diff` prints the rendered `.env`,
+so do not use either with real secrets.
 
 Create or change a secret without printing it:
 

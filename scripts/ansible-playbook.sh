@@ -16,7 +16,8 @@
 # Environment overrides, used by the check script:
 #   MEMOCARDS_SECRETS_AGE, MEMOCARDS_INVENTORY_AGE, MEMOCARDS_INVENTORY, AGE_IDENTITY.
 #
-# Do not pass -vvv with real secrets: Ansible prints extra vars at that verbosity.
+# Do not pass -vvv or --diff with real secrets: Ansible prints extra vars at that verbosity and the rendered .env in a
+# diff.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -71,8 +72,8 @@ fi
 
 for argument in "$@"; do
 	case "$argument" in
-	-vvv | -vvvv*)
-		printf 'warning: %s can print decrypted extra vars; do not use it with real secrets\n' "$argument" >&2
+	-vvv | -vvvv* | --diff | -D)
+		printf 'warning: %s can print decrypted values; do not use it with real secrets\n' "$argument" >&2
 		;;
 	esac
 done

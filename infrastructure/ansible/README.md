@@ -33,7 +33,8 @@ The wrapper decrypts both files into a private temporary directory, runs `ansibl
 them on exit or on a signal. It refuses to start when the identity, the secrets file or the inventory is missing.
 
 Do not run `ansible-playbook` directly. The playbooks no longer read a secrets file; they expect the `secret_*`
-variables from the wrapper. Do not pass `-vvv` with real values: Ansible prints extra vars at that verbosity.
+variables from the wrapper. Do not pass `-vvv` or `--diff` with real values: Ansible prints extra vars at that
+verbosity and the rendered `.env` (with passwords) in a diff.
 
 ## Edit a secret
 
