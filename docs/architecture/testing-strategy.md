@@ -28,8 +28,8 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 
 One run of `make demo` (jar `0.9.1-55-g51dd6f38`) walked the learner flow in a browser: headless
 Chromium driven by `agent-browser`. The steps below come from its text snapshots; five screenshots of
-the run are committed in `docs/media/e2e-2026-12-09-*.jpg` and show the start and the summary of the
-five-card session, the nothing-due answer, the summary that offers "Repeat hard", and the statistics.
+the run are attached to the `task-1338-media` release. They show the start and summary of the five-card
+session, the nothing-due answer, the summary that offers "Repeat hard", and the statistics.
 
 - Sign-in as `user@example.com`; the four seeded decks appear, each at 0% progress.
 - "English Basics" → "Practice due cards" listed the five new cards in id order. The progress line
@@ -42,11 +42,11 @@ cards are left for today` and a way back, instead of an empty card.
   started a one-card session with the same card. The statistics page then showed 2 sessions,
   11 viewed, 10 correct and 1 hard over both decks.
 
-![The due session starts with the first of five new cards](../media/e2e-2026-12-09-due-session.jpg)
-![The summary of the five-card session](../media/e2e-2026-12-09-summary.jpg)
-![The nothing-due answer of the second due session](../media/e2e-2026-12-09-nothing-due.jpg)
-![The summary that offers "Repeat hard"](../media/e2e-2026-12-09-repeat-hard.jpg)
-![Statistics after both sessions](../media/e2e-2026-12-09-statistics.jpg)
+![The due session starts with the first of five new cards](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-due-session.jpg)
+![The summary of the five-card session](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-summary.jpg)
+![The nothing-due answer of the second due session](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-nothing-due.jpg)
+![The summary that offers "Repeat hard"](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-repeat-hard.jpg)
+![Statistics after both sessions](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-statistics.jpg)
 
 Not covered by this run: a narrow screen, the other two languages, and the admin pages.
 

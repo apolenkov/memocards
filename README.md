@@ -13,7 +13,7 @@ a news admin page, and a UI in three languages (en, ru, es).
 Spaced repetition gives every answered card a due date: after "Know" it returns after 1, 3, 7, 14, 30, 60 and 120 days in turn, after "Hard" the same day.
 On the deck screen the "Practice due cards" button next to "Practice" (an item of the actions menu on a narrow screen) starts a session of the cards that are due, followed by up to 10 new cards a day.
 
-![Practice in Memocards: a study deck, a word, its translation and the session summary](docs/media/demo.gif)
+![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/task-1338-media/demo.gif)
 
 ## Stack
 
