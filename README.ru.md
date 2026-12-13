@@ -78,6 +78,7 @@ PostgreSQL (схема в db/migration, Flyway)
 ## Локальный запуск
 
 Демо-стенд выключен. Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
+Скриптам из `scripts/` нужен также Node.js (версия в `.nvmrc`).
 
 ### Демо одной командой
 
