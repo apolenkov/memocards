@@ -1,0 +1,80 @@
+---
+# =============================================================================
+# Deployment History - Structured logging for tracking
+# =============================================================================
+- name: Create deployments history directory
+  ansible.builtin.file:
+    path: "{{ app_deploy_path }}/deployments"
+    state: directory
+    mode: "0755"
+  tags: [always, history]
+
+- name: Get remote user info
+  ansible.builtin.command: whoami
+  register: remote_user_info
+  changed_when: false
+  check_mode: false
+  tags: [always, history]
+
+- name: Generate deployment metadata
+  ansible.builtin.set_fact:
+    deployment_metadata:
+      timestamp: "{{ lookup('pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
+      epoch: "{{ lookup('pipe', 'date +%s') }}"
+      image: "{{ app_image_ref }}"
+      deployed_by: "{{ remote_user_info.stdout }}@{{ inventory_hostname }}"
+      deployment_method: "ansible"
+      status: "success"
+      health_check:
+        postgres: "{{ (wait_results | default({}))['memocards-postgres-prod'].state | default('unknown') }}"
+        docker_health: "{{ (docker_health_status | default({})).stdout | default('unknown') | trim }}"
+        http_health: >-
+          {{ 'unknown' if http_health is not defined or http_health.skipped | default(false)
+             else 'healthy' if http_health.status | default(0) == 200
+             else 'failed' }}
+      version_info: "{{ app_info.json | default({}) }}"
+  tags: [always, history]
+
+- name: Save deployment history (JSON)
+  ansible.builtin.copy:
+    content: "{{ deployment_metadata | to_nice_json }}"
+    dest: "{{ app_deploy_path }}/deployments/{{ deployment_metadata.epoch }}.json"
+    mode: "0644"
+  tags: [always, history]
+
+- name: Update latest deployment symlink
+  ansible.builtin.file:
+    src: "{{ app_deploy_path }}/deployments/{{ deployment_metadata.epoch }}.json"
+    dest: "{{ app_deploy_path }}/deployments/latest.json"
+    state: link
+    force: true
+  tags: [always, history]
+
+- name: Get recent deployments count
+  ansible.builtin.find:
+    paths: "{{ app_deploy_path }}/deployments"
+    patterns: "*.json"
+    excludes: "latest.json"
+  register: deployment_files
+  tags: [always, history]
+
+- name: Cleanup old deployment logs (keep last 50)
+  ansible.builtin.shell: |
+    cd {{ app_deploy_path }}/deployments
+    set -o pipefail
+    ls -1t *.json | grep -v latest.json | tail -n +51 | xargs -r rm -f
+  args:
+    executable: /bin/bash
+  when: deployment_files.matched > 50
+  changed_when: false
+  tags: [always, history, cleanup]
+
+- name: Display deployment history summary
+  ansible.builtin.debug:
+    msg: |
+      📊 Deployment History:
+      - Current deployment: {{ deployment_metadata.timestamp }}
+      - Total deployments: {{ deployment_files.matched }}
+      - History location: {{ app_deploy_path }}/deployments/
+      - Latest: {{ app_deploy_path }}/deployments/latest.json
+  tags: [always, history]
