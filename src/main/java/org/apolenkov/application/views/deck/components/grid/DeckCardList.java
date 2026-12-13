@@ -1,15 +1,9 @@
 package org.apolenkov.application.views.deck.components.grid;
 
 import com.vaadin.flow.component.AttachEvent;
-import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.shared.Registration;
 import java.util.List;
@@ -21,7 +15,6 @@ import org.apolenkov.application.domain.model.FilterOption;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.service.stats.StatsService;
-import org.apolenkov.application.views.deck.constants.DeckConstants;
 import org.springframework.data.domain.PageRequest;
 
 /**
@@ -46,12 +39,8 @@ public final class DeckCardList extends VerticalLayout {
     private Div cardsContainer;
     private Span topPaginationInfo;
     private Span bottomPaginationInfo;
-    private Button topPrevButton;
-    private Button topNextButton;
-    private Span topPageInfo;
-    private Button bottomPrevButton;
-    private Button bottomNextButton;
-    private Span bottomPageInfo;
+    private DeckPaginationBar topPagination;
+    private DeckPaginationBar bottomPagination;
 
     // Callbacks (stored for rendering)
     private transient Consumer<Card> editCardCallback;
@@ -117,28 +106,8 @@ public final class DeckCardList extends VerticalLayout {
         topPaginationInfo.addClassName("deck-pagination-info");
 
         // Top pagination controls
-        final HorizontalLayout topPagination = new HorizontalLayout();
-        topPagination.setWidthFull();
-        topPagination.setJustifyContentMode(JustifyContentMode.CENTER);
-        topPagination.setAlignItems(Alignment.CENTER);
-        topPagination.setSpacing(true);
-        topPagination.setPadding(true);
+        topPagination = new DeckPaginationBar(this::goToPreviousPage, this::goToNextPage);
         topPagination.addClassName("deck-pagination-top");
-
-        topPrevButton = new Button(getTranslation("deck.pagination.previous"), VaadinIcon.ANGLE_LEFT.create());
-        topPrevButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        topPrevButton.addClickListener(e -> goToPreviousPage());
-
-        topPageInfo = new Span();
-        topPageInfo.addClassName("pagination-page-info");
-        topPageInfo.getStyle().set("margin", "0 var(--lumo-space-m)");
-
-        topNextButton = new Button(getTranslation("deck.pagination.next"), VaadinIcon.ANGLE_RIGHT.create());
-        topNextButton.setIconAfterText(true);
-        topNextButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        topNextButton.addClickListener(e -> goToNextPage());
-
-        topPagination.add(topPrevButton, topPageInfo, topNextButton);
 
         // Cards container
         cardsContainer = new Div();
@@ -146,28 +115,8 @@ public final class DeckCardList extends VerticalLayout {
         cardsContainer.setWidthFull();
 
         // Bottom pagination controls
-        final HorizontalLayout bottomPagination = new HorizontalLayout();
-        bottomPagination.setWidthFull();
-        bottomPagination.setJustifyContentMode(JustifyContentMode.CENTER);
-        bottomPagination.setAlignItems(Alignment.CENTER);
-        bottomPagination.setSpacing(true);
-        bottomPagination.setPadding(true);
+        bottomPagination = new DeckPaginationBar(this::goToPreviousPage, this::goToNextPage);
         bottomPagination.addClassName("deck-pagination-bottom");
-
-        bottomPrevButton = new Button(getTranslation("deck.pagination.previous"), VaadinIcon.ANGLE_LEFT.create());
-        bottomPrevButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        bottomPrevButton.addClickListener(e -> goToPreviousPage());
-
-        bottomPageInfo = new Span();
-        bottomPageInfo.addClassName("pagination-page-info");
-        bottomPageInfo.getStyle().set("margin", "0 var(--lumo-space-m)");
-
-        bottomNextButton = new Button(getTranslation("deck.pagination.next"), VaadinIcon.ANGLE_RIGHT.create());
-        bottomNextButton.setIconAfterText(true);
-        bottomNextButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-        bottomNextButton.addClickListener(e -> goToNextPage());
-
-        bottomPagination.add(bottomPrevButton, bottomPageInfo, bottomNextButton);
 
         // Bottom pagination info
         bottomPaginationInfo = new Span();
@@ -246,10 +195,12 @@ public final class DeckCardList extends VerticalLayout {
 
         // Clear existing cards and render mnew ones
         cardsContainer.removeAll();
-        cards.forEach(card -> {
-            final Div cardDiv = createCardComponent(card, knownCardIds);
-            cardsContainer.add(cardDiv);
-        });
+        final DeckCardItemFactory cardFactory = new DeckCardItemFactory(
+                this::getTranslation,
+                card -> accept(editCardCallback, card),
+                card -> accept(toggleKnownCallback, card),
+                card -> accept(deleteCardCallback, card));
+        cards.forEach(card -> cardsContainer.add(cardFactory.create(card, knownCardIds)));
 
         // Update pagination info
         updatePaginationInfo();
@@ -399,86 +350,22 @@ public final class DeckCardList extends VerticalLayout {
     }
 
     /**
-     * Updates pagination button states.
-     *
-     * @param canGoPrevious whether previous button should be enabled
-     * @param canGoNext whether next button should be enabled
-     */
-    private void updatePaginationButtons(final boolean canGoPrevious, final boolean canGoNext) {
-        if (topPrevButton != null) {
-            topPrevButton.setEnabled(canGoPrevious);
-        }
-        if (topNextButton != null) {
-            topNextButton.setEnabled(canGoNext);
-        }
-        if (bottomPrevButton != null) {
-            bottomPrevButton.setEnabled(canGoPrevious);
-        }
-        if (bottomNextButton != null) {
-            bottomNextButton.setEnabled(canGoNext);
-        }
-    }
-
-    /**
-     * Updates page info labels in pagination controls.
-     *
-     * @param text the page info text
-     */
-    private void updatePageInfoLabels(final String text) {
-        if (topPageInfo != null) {
-            topPageInfo.setText(text);
-        }
-        if (bottomPageInfo != null) {
-            bottomPageInfo.setText(text);
-        }
-    }
-
-    /**
      * Hides pagination controls when no items are available.
      */
     private void hidePaginationControls() {
-        // Hide top pagination
-        if (getComponentCount() > 1) {
-            final Component topPagination = getComponentAt(1);
-            if (topPagination != null) {
-                topPagination.setVisible(false);
-            }
-        }
-
-        // Hide bottom pagination
-        if (getComponentCount() > 3) {
-            final Component bottomPagination = getComponentAt(3);
-            if (bottomPagination != null) {
-                bottomPagination.setVisible(false);
-            }
-        }
+        topPagination.setVisible(false);
+        bottomPagination.setVisible(false);
     }
 
     /**
-     * Shows pagination controls when items are available.
+     * Shows pagination controls with the current button states and page number.
      */
     private void showPaginationControls() {
-        // Show top pagination
-        if (getComponentCount() > 1) {
-            final Component topPagination = getComponentAt(1);
-            if (topPagination != null) {
-                topPagination.setVisible(true);
-            }
-        }
-
-        // Show bottom pagination
-        if (getComponentCount() > 3) {
-            final Component bottomPagination = getComponentAt(3);
-            if (bottomPagination != null) {
-                bottomPagination.setVisible(true);
-            }
-        }
-
-        // Update button states and page info
-        updatePaginationButtons(currentPage > 0, currentPage < totalPages - 1);
-
         final String pageInfoText = (currentPage + 1) + " / " + Math.max(1, totalPages);
-        updatePageInfoLabels(pageInfoText);
+        for (final DeckPaginationBar bar : List.of(topPagination, bottomPagination)) {
+            bar.setVisible(true);
+            bar.update(currentPage > 0, currentPage < totalPages - 1, pageInfoText);
+        }
     }
 
     /**
@@ -522,153 +409,10 @@ public final class DeckCardList extends VerticalLayout {
         loadCurrentPage();
     }
 
-    /**
-     * Creates a card component for a single card.
-     * Called for each visible item in the current page.
-     *
-     * @param card the card to create a card for
-     * @param knownCardIds set of known card IDs (pre-loaded to avoid N cache hits)
-     * @return the card component
-     */
-    private Div createCardComponent(final Card card, final Set<Long> knownCardIds) {
-        final Div cardDiv = new Div();
-        cardDiv.addClassName("card-card");
-
-        // Check known status from pre-loaded set (prevents N+50 cache hits per render)
-        final boolean isKnown = knownCardIds.contains(card.getId());
-
-        // Note: Filter logic is handled in DataProvider to avoid breaking VirtualList scroll
-        // Hiding items in the renderer breaks VirtualList's virtual scrolling
-
-        // Add known/unknown class for styling (green/blue left border)
-        if (isKnown) {
-            cardDiv.addClassName("card-card--known");
-        } else {
-            cardDiv.addClassName("card-card--unknown");
+    private static void accept(final Consumer<Card> callback, final Card card) {
+        if (callback != null) {
+            callback.accept(card);
         }
-
-        cardDiv.getStyle().set("width", "100%");
-        cardDiv.getStyle().set("max-width", "100%");
-        cardDiv.getStyle().set("cursor", "pointer"); // Indicate double-clickable
-
-        // Add double-click listener to open edit dialog
-        cardDiv.getElement().addEventListener("dblclick", e -> {
-            if (editCardCallback != null) {
-                editCardCallback.accept(card);
-            }
-        });
-
-        // Card content (clickable area)
-        final VerticalLayout cardContent = new VerticalLayout();
-        cardContent.setPadding(true);
-        cardContent.setSpacing(true);
-        cardContent.setWidthFull();
-
-        // Header row: Front text + Known indicator + Actions
-        final HorizontalLayout headerRow = new HorizontalLayout();
-        headerRow.setWidthFull();
-        headerRow.setAlignItems(FlexComponent.Alignment.CENTER);
-        headerRow.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
-
-        // Front text (grows to fill space)
-        final Span frontText = new Span(card.getFrontText());
-        frontText.addClassName("card-front");
-        frontText.getStyle().set("flex-grow", "1");
-
-        // Right section: Known indicator + Actions
-        final HorizontalLayout rightSection = new HorizontalLayout();
-        rightSection.setSpacing(true);
-        rightSection.setAlignItems(FlexComponent.Alignment.CENTER);
-
-        // Known indicator (checkmark if card is known) - hidden via CSS, replaced with border
-        if (isKnown) {
-            final Span knownIndicator = new Span("✓");
-            knownIndicator.addClassName("card-known-indicator");
-            rightSection.add(knownIndicator);
-        }
-
-        // Desktop: action buttons (visible only on desktop via CSS)
-        final HorizontalLayout desktopActions = createDesktopActionButtons(card, isKnown);
-        desktopActions.addClassName("desktop-only");
-
-        // Mobile: same action buttons (visible only on mobile via CSS)
-        final HorizontalLayout mobileActions = createDesktopActionButtons(card, isKnown);
-        mobileActions.addClassName("mobile-only");
-
-        rightSection.add(desktopActions, mobileActions);
-        headerRow.add(frontText, rightSection);
-
-        // Example row (if exists)
-        if (card.getExample() != null && !card.getExample().isBlank()) {
-            final Span exampleText = new Span(card.getExample());
-            exampleText.addClassName("card-example");
-            cardContent.add(headerRow, exampleText);
-        } else {
-            cardContent.add(headerRow);
-        }
-
-        cardDiv.add(cardContent);
-        return cardDiv;
-    }
-
-    /**
-     * Creates desktop action buttons (icon buttons without text).
-     *
-     * @param card the card to create actions for
-     * @param isKnown whether the card is known (affects button styling)
-     * @return the actions buttons layout
-     */
-    private HorizontalLayout createDesktopActionButtons(final Card card, final boolean isKnown) {
-        final HorizontalLayout buttonsLayout = new HorizontalLayout();
-        buttonsLayout.setSpacing(false);
-        buttonsLayout.setPadding(false);
-        buttonsLayout.addClassName("card-desktop-actions");
-
-        // Edit button
-        final Button editButton = new Button();
-        editButton.setIcon(VaadinIcon.EDIT.create());
-        editButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
-        editButton.getElement().setProperty(DeckConstants.TITLE_PROPERTY, getTranslation(DeckConstants.CARD_MENU_EDIT));
-        editButton.addClickListener(e -> {
-            if (editCardCallback != null) {
-                editCardCallback.accept(card);
-            }
-        });
-
-        // Toggle known button
-        final Button toggleButton = new Button();
-        toggleButton.setIcon(VaadinIcon.CHECK.create());
-        toggleButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
-
-        // Green color for known cards, default for unknown
-        if (isKnown) {
-            toggleButton.addThemeVariants(ButtonVariant.LUMO_SUCCESS);
-        }
-
-        toggleButton
-                .getElement()
-                .setProperty(DeckConstants.TITLE_PROPERTY, getTranslation(DeckConstants.CARD_MENU_TOGGLE));
-        toggleButton.addClickListener(e -> {
-            if (toggleKnownCallback != null) {
-                toggleKnownCallback.accept(card);
-            }
-        });
-
-        // Delete button
-        final Button deleteButton = new Button();
-        deleteButton.setIcon(VaadinIcon.TRASH.create());
-        deleteButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_ICON);
-        deleteButton
-                .getElement()
-                .setProperty(DeckConstants.TITLE_PROPERTY, getTranslation(DeckConstants.CARD_MENU_DELETE));
-        deleteButton.addClickListener(e -> {
-            if (deleteCardCallback != null) {
-                deleteCardCallback.accept(card);
-            }
-        });
-
-        buttonsLayout.add(editButton, toggleButton, deleteButton);
-        return buttonsLayout;
     }
 
     /**
