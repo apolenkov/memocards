@@ -203,7 +203,7 @@ tasks.withType<com.github.spotbugs.snom.SpotBugsTask>().configureEach {
 
 pmd {
     toolVersion = providers.gradleProperty("pmdVersion").get()
-    ruleSetFiles = files("config/pmd/ruleset.xml")
+    ruleSetFiles = files("config/pmd/ruleset.xml", "config/pmd/ruleset-design.xml")
     ruleSets = emptyList()
 }
 

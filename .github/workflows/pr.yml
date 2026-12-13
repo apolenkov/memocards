@@ -53,6 +53,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # The scripts below are thin bash entry points that run TypeScript files with Node.js (type stripping, no build).
+      - name: Set up Node.js for the check scripts
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
       # scripts/check-ansible-age.sh proves the age round trip with a throwaway key; it does not need the real
       # identity or the real secrets.
       - name: Install age and PyYAML

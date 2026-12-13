@@ -22,6 +22,8 @@ The public recipients are in `age-recipients.txt`. Anyone may read them; nobody 
 
 From the repository root:
 
+The scripts run TypeScript files with Node.js (version in `.nvmrc`), so `node` must be on PATH.
+
 ```bash
 scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
 scripts/ansible-playbook.sh playbooks/deploy.yml --check
