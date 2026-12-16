@@ -11,23 +11,29 @@
 // Needs: ansible-core (found on PATH, or run through uvx or pipx). No docker, no host, no network.
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { err, exit, lines, makeWork, out, readOr, ROOT, runMerged, squeeze, tailToStderr } from "./lib-check.ts";
-import { findAnsible } from "./lib-ansible.ts";
-import { makeFakeDocker } from "./lib-fake-docker.ts";
+import {
+  err,
+  exit,
+  lines,
+  makeWork,
+  out,
+  readOr,
+  ROOT,
+  runMerged,
+  squeeze,
+  tailToStderr,
+} from "./lib-check.ts";
+import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 
 const TASKS = join(ROOT, "infrastructure/ansible/tasks/wait_container.yml");
 const { playbook } = await findAnsible("check-container-wait");
 
 const work = makeWork();
-makeFakeDocker(work);
-const fakeDir = join(work, "state");
-Object.assign(process.env, {
-  FAKE_DIR: fakeDir, ANSIBLE_HOME: join(work, ".ansible"), ANSIBLE_NOCOLOR: "1", ANSIBLE_LOCALHOST_WARNING: "False",
-  ANSIBLE_INVENTORY_UNPARSED_WARNING: "False", ANSIBLE_RETRY_FILES_ENABLED: "False", ANSIBLE_CONFIG: join(work, "ansible.cfg"),
-});
-writeFileSync(join(work, "ansible.cfg"), "[defaults]\n");
+const fakeDir = setupFakeDocker(work);
 
-writeFileSync(join(work, "test.yml"), `---
+writeFileSync(
+  join(work, "test.yml"),
+  `---
 - name: wait_container.yml against a fake docker
   hosts: localhost
   connection: local
@@ -46,27 +52,48 @@ writeFileSync(join(work, "test.yml"), `---
     - name: Result
       ansible.builtin.debug:
         msg: "RESULT state={{ wait_results[wait_container].state }} ok={{ wait_results[wait_container].ok }}"
-`);
+`,
+);
 
 let failures = 0;
 
 // name, field (health or status), answers of docker separated by spaces, expected result of the play (0 or fail), text
 // that the output must contain, expected number of docker calls, extra variables as JSON
 async function checkWait(
-  name: string, field: string, answers: string, want: string, text: string, calls: string, extra: string,
+  name: string,
+  field: string,
+  answers: string,
+  want: string,
+  text: string,
+  calls: string,
+  extra: string,
 ): Promise<void> {
   for (const entry of readdirSync(fakeDir)) {
-    if (entry.startsWith("seq.") || entry.startsWith("n.") || entry === "calls.log") rmSync(join(fakeDir, entry), { force: true });
+    if (entry.startsWith("seq.") || entry.startsWith("n.") || entry === "calls.log")
+      rmSync(join(fakeDir, entry), { force: true });
   }
   writeFileSync(join(fakeDir, `seq.${field}.memocards-test`), answers.replaceAll(" ", "\n") + "\n");
   const { rc, out: output } = await runMerged(
-    [...playbook, "test.yml", "-e", extra, "-e", "wait_container=memocards-test", "-e", `wait_field=${field}`, "-e", "wait_delay=0"],
-    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${process.env.PATH}` } },
+    [
+      ...playbook,
+      "test.yml",
+      "-e",
+      extra,
+      "-e",
+      "wait_container=memocards-test",
+      "-e",
+      `wait_field=${field}`,
+      "-e",
+      "wait_delay=0",
+    ],
+    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` } },
   );
   // grep -c "^inspect FIELD memocards-test$" calls.log 2>/dev/null || true: empty when there is no log.
   const log = join(fakeDir, "calls.log");
   const callsLine = `inspect ${field} memocards-test`;
-  const got = existsSync(log) ? String(lines(readOr(log)).filter((line) => line === callsLine).length) : "";
+  const got = existsSync(log)
+    ? String(lines(readOr(log)).filter((line) => line === callsLine).length)
+    : "";
   if ((want === "0") === (rc === 0)) {
     if (squeeze(output).includes(text) && got === calls) {
       out(`ok    ${name.padEnd(52)} docker calls: ${got}`);
@@ -76,29 +103,117 @@ async function checkWait(
       failures++;
     }
   } else {
-    out(`FAIL  ${name.padEnd(52)} play rc ${rc}, wanted ${want}`);
+    out(`FAIL  ${name.padEnd(52)} play rc ${String(rc)}, wanted ${want}`);
     tailToStderr(output, 12);
     failures++;
   }
 }
 
 const checks: [string, string, string, string, string, string, string][] = [
-  ["healthy at once", "health", "healthy", "0", "state=healthy ok=True", "1", '{"wait_retries": 5}'],
-  ["starting, starting, healthy", "health", "starting starting healthy", "0", "state=healthy ok=True", "3", '{"wait_retries": 5}'],
-  ["unhealthy to the end, required", "health", "unhealthy", "fail", "is unhealthy after 3 retries", "4", '{"wait_retries": 3}'],
-  ["the hint reaches the failure message", "health", "unhealthy", "fail", "HINT-TEXT", "2", '{"wait_retries": 1, "wait_hint": "HINT-TEXT"}'],
-  ["unhealthy to the end, only recorded", "health", "unhealthy", "0", "state=unhealthy ok=False", "4", '{"wait_retries": 3, "wait_required": false}'],
-  ["container missing, required", "health", "ERROR", "fail", "is unavailable after 2 retries", "3", '{"wait_retries": 2}'],
-  ["container missing, only recorded", "health", "ERROR", "0", "state=unavailable ok=False", "3", '{"wait_retries": 2, "wait_required": false}'],
-  ["status running at once", "status", "running", "0", "state=running ok=True", "1", '{"wait_ok_states": ["running"], "wait_retries": 4}'],
-  ["status restarting to the end, recorded", "status", "restarting", "0", "state=restarting ok=False", "3", '{"wait_ok_states": ["running"], "wait_retries": 2, "wait_required": false}'],
-  ["status restarting to the end, required", "status", "restarting", "fail", "is restarting after 2 retries", "3", '{"wait_ok_states": ["running"], "wait_retries": 2}'],
-  ["two states accepted", "health", "starting running", "0", "state=running ok=True", "2", '{"wait_ok_states": ["healthy", "running"], "wait_retries": 4}'],
+  [
+    "healthy at once",
+    "health",
+    "healthy",
+    "0",
+    "state=healthy ok=True",
+    "1",
+    '{"wait_retries": 5}',
+  ],
+  [
+    "starting, starting, healthy",
+    "health",
+    "starting starting healthy",
+    "0",
+    "state=healthy ok=True",
+    "3",
+    '{"wait_retries": 5}',
+  ],
+  [
+    "unhealthy to the end, required",
+    "health",
+    "unhealthy",
+    "fail",
+    "is unhealthy after 3 retries",
+    "4",
+    '{"wait_retries": 3}',
+  ],
+  [
+    "the hint reaches the failure message",
+    "health",
+    "unhealthy",
+    "fail",
+    "HINT-TEXT",
+    "2",
+    '{"wait_retries": 1, "wait_hint": "HINT-TEXT"}',
+  ],
+  [
+    "unhealthy to the end, only recorded",
+    "health",
+    "unhealthy",
+    "0",
+    "state=unhealthy ok=False",
+    "4",
+    '{"wait_retries": 3, "wait_required": false}',
+  ],
+  [
+    "container missing, required",
+    "health",
+    "ERROR",
+    "fail",
+    "is unavailable after 2 retries",
+    "3",
+    '{"wait_retries": 2}',
+  ],
+  [
+    "container missing, only recorded",
+    "health",
+    "ERROR",
+    "0",
+    "state=unavailable ok=False",
+    "3",
+    '{"wait_retries": 2, "wait_required": false}',
+  ],
+  [
+    "status running at once",
+    "status",
+    "running",
+    "0",
+    "state=running ok=True",
+    "1",
+    '{"wait_ok_states": ["running"], "wait_retries": 4}',
+  ],
+  [
+    "status restarting to the end, recorded",
+    "status",
+    "restarting",
+    "0",
+    "state=restarting ok=False",
+    "3",
+    '{"wait_ok_states": ["running"], "wait_retries": 2, "wait_required": false}',
+  ],
+  [
+    "status restarting to the end, required",
+    "status",
+    "restarting",
+    "fail",
+    "is restarting after 2 retries",
+    "3",
+    '{"wait_ok_states": ["running"], "wait_retries": 2}',
+  ],
+  [
+    "two states accepted",
+    "health",
+    "starting running",
+    "0",
+    "state=running ok=True",
+    "2",
+    '{"wait_ok_states": ["healthy", "running"], "wait_retries": 4}',
+  ],
 ];
 for (const args of checks) await checkWait(...args);
 
 if (failures !== 0) {
-  err(`check-container-wait: ${failures} check(s) failed`);
+  err(`check-container-wait: ${String(failures)} check(s) failed`);
   exit(1);
 }
 out("check-container-wait: all checks passed");

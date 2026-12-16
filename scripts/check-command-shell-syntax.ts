@@ -144,7 +144,7 @@ const shellSample = `- name: bad, pipefail under sh
 function scanFiles(files: string[], scan: Scan, advisory: string): boolean {
   const diagnostics = files.flatMap((file) => {
     const input = readFileSync(file === "-" ? 0 : file, "utf8");
-    return scan(input.split("\n")).map(({ line, text }) => `${file}:${line}: ${text}`);
+    return scan(input.split("\n")).map(({ line, text }) => `${file}:${String(line)}: ${text}`);
   });
   if (diagnostics.length === 0) return false;
 
@@ -156,12 +156,16 @@ function scanFiles(files: string[], scan: Scan, advisory: string): boolean {
 function main(files: string[]): number {
   const commandCount = scanCommands(commandSample.split("\n")).length;
   if (commandCount !== 6) {
-    err(`${checkName}: the self-test found ${commandCount} line(s) of shell syntax in the command samples, expected 6`);
+    err(
+      `${checkName}: the self-test found ${String(commandCount)} line(s) of shell syntax in the command samples, expected 6`,
+    );
     return 1;
   }
   const shellCount = scanShellTasks(shellSample.split("\n")).length;
   if (shellCount !== 3) {
-    err(`${checkName}: the self-test found ${shellCount} line(s) of bash syntax in the shell samples, expected 3`);
+    err(
+      `${checkName}: the self-test found ${String(shellCount)} line(s) of bash syntax in the shell samples, expected 3`,
+    );
     return 1;
   }
 
@@ -177,7 +181,9 @@ function main(files: string[]): number {
   );
   if (badCommands || badShellTasks) return 1;
 
-  out(`${checkName}: no shell syntax in the command tasks and no unmarked bash syntax in the shell tasks of ${files.length} file(s)`);
+  out(
+    `${checkName}: no shell syntax in the command tasks and no unmarked bash syntax in the shell tasks of ${String(files.length)} file(s)`,
+  );
   return 0;
 }
 
@@ -187,7 +193,8 @@ function defaultFiles(dir: string): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name !== "templates" && entry.name !== "inventory") found.push(...defaultFiles(path));
+      if (entry.name !== "templates" && entry.name !== "inventory")
+        found.push(...defaultFiles(path));
     } else if (entry.name.endsWith(".yml") && !/^secrets.*\.yml$/.test(entry.name)) {
       found.push(path);
     }
@@ -200,7 +207,7 @@ try {
   const args = process.argv.slice(2);
   status = main(args.length > 0 ? args : defaultFiles(join(ROOT, "infrastructure/ansible")).sort());
 } catch (error) {
-  err(`${checkName}: ${error instanceof Error ? error.message : error}`);
+  err(`${checkName}: ${error instanceof Error ? error.message : String(error)}`);
   status = 2;
 }
 exit(status);

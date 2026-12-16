@@ -9,34 +9,43 @@
 //
 // Usage: scripts/check-monitoring-diagnostics.sh
 // Needs: ansible-core (found on PATH, or run through uvx or pipx).
-import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { err, exit, freePorts, makeWork, oneLine, out, ROOT, runMerged, runToFile, tailFileToStderr } from "./lib-check.ts";
-import { findAnsible } from "./lib-ansible.ts";
+import {
+  err,
+  exit,
+  freePorts,
+  makeWork,
+  oneLine,
+  out,
+  runMerged,
+  runToFile,
+  tailFileToStderr,
+} from "./lib-check.ts";
+import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 import { Checks } from "./lib-expect.ts";
-import { makeFakeDocker } from "./lib-fake-docker.ts";
 
 const { playbook } = await findAnsible("check-monitoring-diagnostics");
 const work = makeWork();
 
 // A copy of what the plays need and a local inventory. The example values arrive as extra vars, as they do from
 // scripts/ansible-playbook.sh with the real age file.
-const ans = join(work, "repo/infrastructure/ansible");
-const source = join(ROOT, "infrastructure/ansible");
-mkdirSync(join(ans, "roles"), { recursive: true });
-for (const dir of ["playbooks", "tasks", "inventory"]) cpSync(join(source, dir), join(ans, dir), { recursive: true });
+const { ans, source } = copyAnsibleForCheck(work);
 cpSync(join(source, "roles/monitoring"), join(ans, "roles/monitoring"), { recursive: true });
-copyFileSync(join(source, "secrets.yml.example"), join(ans, "secrets.yml"));
-writeFileSync(join(ans, "inventory/flow-hosts.ini"), "[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n");
-writeFileSync(join(ans, "playbooks/monitoring-flow.yml"), `---
+writeFileSync(
+  join(ans, "playbooks/monitoring-flow.yml"),
+  `---
 - name: The monitoring role, as setup.yml runs it
   hosts: vps
   become: false
   gather_facts: false
   roles:
     - monitoring
-`);
-writeFileSync(join(ans, "playbooks/gate.yml"), `---
+`,
+);
+writeFileSync(
+  join(ans, "playbooks/gate.yml"),
+  `---
 - name: Gate, docker is the fake one
   hosts: vps
   become: true
@@ -47,38 +56,70 @@ writeFileSync(join(ans, "playbooks/gate.yml"), `---
       register: gate
       changed_when: false
       failed_when: gate.stdout != "FAKE-DOCKER"
-`);
+`,
+);
 
-makeFakeDocker(work);
-const fakeDir = join(work, "state");
-Object.assign(process.env, {
-  FAKE_DIR: fakeDir, ANSIBLE_HOME: join(work, ".ansible"), ANSIBLE_NOCOLOR: "1", ANSIBLE_LOCALHOST_WARNING: "False",
-  ANSIBLE_INVENTORY_UNPARSED_WARNING: "False", ANSIBLE_RETRY_FILES_ENABLED: "False", ANSIBLE_CONFIG: join(work, "ansible.cfg"),
-  ANSIBLE_ROLES_PATH: join(ans, "roles"),
-});
-writeFileSync(join(work, "ansible.cfg"), "[defaults]\n");
+const fakeDir = setupFakeDocker(work, { ANSIBLE_ROLES_PATH: join(ans, "roles") });
 
 const DEPLOY = join(work, "opt/memocards");
 const [PORT] = await freePorts(1);
+if (PORT === undefined) {
+  err("check-monitoring-diagnostics: no free port");
+  exit(2);
+}
 const lastRun = join(work, "last-run.log");
 const c = new Checks(fakeDir, lastRun);
-const playOptions = () => ({ cwd: join(ans, "playbooks"), env: { ...process.env, PATH: `${work}/bin:${process.env.PATH}` } });
+const playOptions = () => ({
+  cwd: join(ans, "playbooks"),
+  env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
+});
 
 // Safety: the plays run docker tasks. Before they do, the same play settings (become on, off by the extra variable, the
 // same PATH) must lead to the fake docker.
 mkdirSync(fakeDir, { recursive: true });
 const gateOut = join(work, "gate.out");
-if (await runToFile([...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"], gateOut, playOptions()) !== 0) {
-  err("check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run");
+if (
+  (await runToFile(
+    [...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"],
+    gateOut,
+    playOptions(),
+  )) !== 0
+) {
+  err(
+    "check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run",
+  );
   tailFileToStderr(gateOut, 15);
   exit(2);
 }
 
 // Runs a playbook of the copy against the fake docker; the output is kept on one line.
 async function play(name: string, ...options: string[]): Promise<void> {
-  const result = await runMerged([...playbook, "-i", "../inventory/flow-hosts.ini", name, "-e", `@${ans}/secrets.yml`,
-    "-e", "ansible_become=false", "-e", "ansible_host=localhost", "-e", "domain=example.test", "-e", `app_deploy_path=${DEPLOY}`,
-    "-e", `app_port=${PORT}`, "-e", "wait_retries=1", "-e", "wait_delay=0", ...options], playOptions());
+  const result = await runMerged(
+    [
+      ...playbook,
+      "-i",
+      "../inventory/flow-hosts.ini",
+      name,
+      "-e",
+      `@${ans}/secrets.yml`,
+      "-e",
+      "ansible_become=false",
+      "-e",
+      "ansible_host=localhost",
+      "-e",
+      "domain=example.test",
+      "-e",
+      `app_deploy_path=${DEPLOY}`,
+      "-e",
+      `app_port=${String(PORT)}`,
+      "-e",
+      "wait_retries=1",
+      "-e",
+      "wait_delay=0",
+      ...options,
+    ],
+    playOptions(),
+  );
   c.rc = result.rc;
   writeFileSync(lastRun, result.out + "\n");
   c.output = oneLine(result.out);
@@ -87,11 +128,14 @@ function fresh(): void {
   for (const dir of [DEPLOY, fakeDir]) rmSync(dir, { recursive: true, force: true });
   for (const dir of [DEPLOY, fakeDir]) mkdirSync(dir, { recursive: true });
 }
-const state = (name: string, text: string) => writeFileSync(join(fakeDir, name), text);
+const state = (name: string, text: string) => {
+  writeFileSync(join(fakeDir, name), text);
+};
 
 // The waits of the role and the summary. The role runs with the tags of its verification part: the route check is skipped
 // (it asks a Traefik on port 8080), and so are the config and deploy tasks.
-const monitoring = () => play("monitoring-flow.yml", "--tags", "monitoring", "--skip-tags", "config,deploy,routes");
+const monitoring = () =>
+  play("monitoring-flow.yml", "--tags", "monitoring", "--skip-tags", "config,deploy,routes");
 
 out("--- monitoring 1: all three containers are up");
 fresh();
@@ -100,9 +144,21 @@ state("seq.health.memocards-grafana-prod", "healthy\n");
 state("seq.status.memocards-traefik", "running\n");
 await monitoring();
 c.rcIs("the play succeeds", 0);
-c.log("the socket proxy is asked by its healthcheck state", "inspect health memocards-docker-socket-proxy", "calls.log");
-c.log("Grafana is asked by its healthcheck state", "inspect health memocards-grafana-prod", "calls.log");
-c.log("Traefik has no healthcheck, it is asked by its status", "inspect status memocards-traefik", "calls.log");
+c.log(
+  "the socket proxy is asked by its healthcheck state",
+  "inspect health memocards-docker-socket-proxy",
+  "calls.log",
+);
+c.log(
+  "Grafana is asked by its healthcheck state",
+  "inspect health memocards-grafana-prod",
+  "calls.log",
+);
+c.log(
+  "Traefik has no healthcheck, it is asked by its status",
+  "inspect status memocards-traefik",
+  "calls.log",
+);
 c.text("the summary shows the Traefik state", "Traefik: running");
 c.text("the summary shows the socket proxy state", "Docker Socket Proxy: healthy (security layer)");
 c.text("the summary shows the Grafana state", "Grafana: localhost:3000 (healthy)");
@@ -114,11 +170,24 @@ state("seq.health.memocards-grafana-prod", "starting\n");
 state("seq.status.memocards-traefik", "restarting\n");
 await monitoring();
 c.rcIs("the play still succeeds (the waits only inform)", 0);
-c.count("the socket proxy is asked twice (one retry)", "inspect health memocards-docker-socket-proxy", "calls.log", 2);
-c.count("Grafana is asked twice (one retry)", "inspect health memocards-grafana-prod", "calls.log", 2);
+c.count(
+  "the socket proxy is asked twice (one retry)",
+  "inspect health memocards-docker-socket-proxy",
+  "calls.log",
+  2,
+);
+c.count(
+  "Grafana is asked twice (one retry)",
+  "inspect health memocards-grafana-prod",
+  "calls.log",
+  2,
+);
 c.count("Traefik is asked twice (one retry)", "inspect status memocards-traefik", "calls.log", 2);
 c.text("the summary shows the Traefik state", "Traefik: restarting");
-c.text("the summary shows the socket proxy state", "Docker Socket Proxy: unhealthy (security layer)");
+c.text(
+  "the summary shows the socket proxy state",
+  "Docker Socket Proxy: unhealthy (security layer)",
+);
 c.text("the summary shows the Grafana state", "Grafana: localhost:3000 (starting)");
 
 out("--- monitoring 3: the containers do not exist");
@@ -126,11 +195,20 @@ fresh();
 await monitoring();
 c.rcIs("the play still succeeds", 0);
 c.text("the summary says the Traefik state is unavailable", "Traefik: unavailable");
-c.text("the summary says the Grafana state is unavailable", "Grafana: localhost:3000 (unavailable)");
+c.text(
+  "the summary says the Grafana state is unavailable",
+  "Grafana: localhost:3000 (unavailable)",
+);
 
 out("--- monitoring 4: the quick tag skips the waits");
 fresh();
-await play("monitoring-flow.yml", "--tags", "monitoring,quick", "--skip-tags", "config,deploy,routes");
+await play(
+  "monitoring-flow.yml",
+  "--tags",
+  "monitoring,quick",
+  "--skip-tags",
+  "config,deploy,routes",
+);
 c.rcIs("the play succeeds", 0);
 c.count("no container is asked", "^inspect ", "calls.log", 0);
 c.text("the summary says nothing was checked", "Traefik: not checked");
@@ -140,17 +218,27 @@ c.text("the summary says nothing was checked", "Traefik: not checked");
 out("--- diagnostics 1: the application runs and listens");
 fresh();
 state("logs.memocards-app-prod", "FAKE-APP-LOG-1\nFAKE-APP-LOG-2\n");
-state("env.memocards-app-prod", "SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\n" +
-  "DB_PASSWORD=probe-secret-123\nDB_PASSWD=probe-passwd-012\nAPP_CREDENTIALS=probe-cred-345\nAPP_API_KEY=probe-key-456\n" +
-  "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n");
-state("listen", `LISTEN 0 4096 *:${PORT} users:(("java",pid=1,fd=9))\n`);
+state(
+  "env.memocards-app-prod",
+  "SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\n" +
+    "DB_PASSWORD=probe-secret-123\nDB_PASSWD=probe-passwd-012\nAPP_CREDENTIALS=probe-cred-345\nAPP_API_KEY=probe-key-456\n" +
+    "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n",
+);
+state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
 await play("diagnostics.yml");
 c.rcIs("the play succeeds", 0);
-c.log("the logs are asked with docker's own arguments", "logs --tail 100 memocards-app-prod", "calls.log");
+c.log(
+  "the logs are asked with docker's own arguments",
+  "logs --tail 100 memocards-app-prod",
+  "calls.log",
+);
 c.text("the first log line is shown", "FAKE-APP-LOG-1");
 c.text("the second log line is shown", "FAKE-APP-LOG-2");
-c.text("the environment is filtered and sorted, secrets are masked", "APP_API_KEY=******** APP_CREDENTIALS=******** APP_MODE=prod " +
-  "DB_HOST=db.test DB_PASSWD=******** DB_PASSWORD=******** MANAGEMENT_TOKEN=******** SERVER_PORT=8080");
+c.text(
+  "the environment is filtered and sorted, secrets are masked",
+  "APP_API_KEY=******** APP_CREDENTIALS=******** APP_MODE=prod " +
+    "DB_HOST=db.test DB_PASSWD=******** DB_PASSWORD=******** MANAGEMENT_TOKEN=******** SERVER_PORT=8080",
+);
 c.noText("the database password is not shown", "probe-secret-123");
 c.noText("an API key is not shown", "probe-key-456");
 c.noText("a short password name is not shown", "probe-passwd-012");
@@ -158,10 +246,13 @@ c.noText("a credentials variable is not shown", "probe-cred-345");
 c.noText("a token is not shown", "probe-token-789");
 c.noText("other variables are not shown", "HOME=/root");
 c.noText("a variable whose value holds a prefix is not shown", "JAVA_OPTS");
-c.text("the listening port is shown", `LISTEN 0 4096 *:${PORT}`);
+c.text("the listening port is shown", `LISTEN 0 4096 *:${String(PORT)}`);
 c.text("the summary says the port is listening", "Port Listening: Yes");
-c.log("sh -c gets its script as one argument",
-  "exec memocards-app-prod sh -c nc -zv postgres 5432 2>&1 || echo 'Database connection failed' [argc=5]", "calls.log");
+c.log(
+  "sh -c gets its script as one argument",
+  "exec memocards-app-prod sh -c nc -zv postgres 5432 2>&1 || echo 'Database connection failed' [argc=5]",
+  "calls.log",
+);
 c.text("the database check output is shown", "fake sh -c output");
 
 out("--- diagnostics 2: no container, nothing listens");
@@ -170,7 +261,7 @@ await play("diagnostics.yml");
 c.rcIs("the play succeeds", 0);
 c.text("the log fallback is shown", "Could not retrieve logs");
 c.text("the environment fallback is shown", "Could not retrieve environment");
-c.text("the port fallback is shown", `Port ${PORT} not listening`);
+c.text("the port fallback is shown", `Port ${String(PORT)} not listening`);
 c.text("the summary says the port is not listening", "Port Listening: No");
 
 c.finish("check-monitoring-diagnostics");

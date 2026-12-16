@@ -8,7 +8,16 @@
 // trap does, or with the code set by setSignalExit.
 import { spawn, type StdioOptions } from "node:child_process";
 import {
-  accessSync, closeSync, constants, existsSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeSync,
+  accessSync,
+  closeSync,
+  constants,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeSync,
 } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { constants as osConstants, tmpdir } from "node:os";
@@ -29,23 +38,37 @@ function writeAll(fd: number, text: string): void {
   }
 }
 /** Writes text to stdout as it is. */
-export function outRaw(text: string): void { writeAll(1, text); }
+export function outRaw(text: string): void {
+  writeAll(1, text);
+}
 /** Writes text to stderr as it is. */
-export function errRaw(text: string): void { writeAll(2, text); }
+export function errRaw(text: string): void {
+  writeAll(2, text);
+}
 /** Writes one line to stdout. */
-export function out(line: string): void { writeAll(1, line + "\n"); }
+export function out(line: string): void {
+  writeAll(1, line + "\n");
+}
 /** Writes one line to stderr. */
-export function err(line: string): void { writeAll(2, line + "\n"); }
+export function err(line: string): void {
+  writeAll(2, line + "\n");
+}
 
 const cleanups: (() => void)[] = [];
 let cleaned = false;
 /** Registers a step that runs once, in reverse order of registration, when the script ends for any reason. */
-export function onCleanup(step: () => void): void { cleanups.push(step); }
+export function onCleanup(step: () => void): void {
+  cleanups.push(step);
+}
 function runCleanups(): void {
   if (cleaned) return;
   cleaned = true;
   for (const step of cleanups.reverse()) {
-    try { step(); } catch { /* a cleanup step must not stop the others */ }
+    try {
+      step();
+    } catch {
+      /* a cleanup step must not stop the others */
+    }
   }
 }
 process.on("exit", runCleanups);
@@ -61,20 +84,32 @@ let signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
 let pendingSignal: NodeJS.Signals | undefined;
 let current: ReturnType<typeof spawn> | undefined;
 /** After this call a signal ends the script with the code (bash: trap 'exit CODE' HUP INT TERM). */
-export function setSignalExit(code: number): void { signalExit = code; }
+export function setSignalExit(code: number): void {
+  signalExit = code;
+}
 /** Replaces the default reaction to a signal. */
-export function setSignalHandler(handler: (signal: NodeJS.Signals) => void): void { signalHandler = handler; }
+export function setSignalHandler(handler: (signal: NodeJS.Signals) => void): void {
+  signalHandler = handler;
+}
+
+function signalNumber(signal: NodeJS.Signals): number {
+  const signals: Readonly<Record<string, number | undefined>> = osConstants.signals;
+  return signals[signal] ?? 0;
+}
 
 function endBySignal(signal: NodeJS.Signals): never {
   if (signalExit !== undefined) exit(signalExit);
   runCleanups();
   process.removeAllListeners(signal);
   process.kill(process.pid, signal);
-  process.exit(128 + (osConstants.signals[signal] ?? 0));
+  process.exit(128 + signalNumber(signal));
 }
 for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    if (signalHandler) return signalHandler(signal);
+    if (signalHandler) {
+      signalHandler(signal);
+      return;
+    }
     pendingSignal ??= signal;
     // Like bash, wait for the running command and end after it, so a signal does not cut a deploy in half.
     if (!current) endBySignal(signal);
@@ -83,24 +118,39 @@ for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
 
 /** A signal number as the exit status of a shell: 128 + n. */
 export function signalStatus(signal: NodeJS.Signals | null): number {
-  return 128 + (signal ? osConstants.signals[signal] ?? 0 : 0);
+  return 128 + (signal ? signalNumber(signal) : 0);
 }
 
-export type RunOptions = { cwd?: string; env?: NodeJS.ProcessEnv; stdio?: StdioOptions; input?: string };
+export type RunOptions = {
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  stdio?: StdioOptions;
+  input?: string;
+};
 
 /** Runs a command and resolves its exit status (128 + n after a signal, 127 when it cannot start). */
 export function run(command: string[], options: RunOptions = {}): Promise<number> {
   return runWithOutput(command, options).then((result) => result.rc);
 }
 
-function runWithOutput(command: string[], options: RunOptions): Promise<{ rc: number; stdout: string }> {
+function runWithOutput(
+  command: string[],
+  options: RunOptions,
+): Promise<{ rc: number; stdout: string }> {
   const [program, ...args] = command;
+  if (program === undefined) return Promise.resolve({ rc: 127, stdout: "" });
   const stdio = options.stdio ?? "inherit";
   return new Promise((done) => {
-    const child = spawn(program, args, { cwd: options.cwd, env: options.env ?? process.env, stdio });
+    const child = spawn(program, args, {
+      cwd: options.cwd,
+      env: options.env ?? process.env,
+      stdio,
+    });
     current = child;
     const chunks: Buffer[] = [];
-    child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.stdout?.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
     if (options.input !== undefined) child.stdin?.end(options.input);
     let settled = false;
     const finish = (rc: number) => {
@@ -112,18 +162,23 @@ function runWithOutput(command: string[], options: RunOptions): Promise<{ rc: nu
     };
     child.on("error", (error: NodeJS.ErrnoException) => {
       // The message goes where the stderr of the command would go, as the shell prints it after the redirections.
-      const message = error.code === "ENOENT" ? `${program}: command not found\n` : `${program}: ${error.message}\n`;
+      const message =
+        error.code === "ENOENT"
+          ? `${program}: command not found\n`
+          : `${program}: ${error.message}\n`;
       const target = Array.isArray(stdio) ? stdio[2] : stdio;
       if (typeof target === "number") writeAll(target, message);
       else if (target !== "ignore") errRaw(message);
       finish(error.code === "ENOENT" ? 127 : 126);
     });
-    child.on("close", (code, signal) => finish(code ?? signalStatus(signal)));
+    child.on("close", (code, signal) => {
+      finish(code ?? signalStatus(signal));
+    });
   });
 }
 
 /** Runs a command with its stdout captured, like $(...): trailing newlines are dropped. stderr goes to stderr or a file. */
-export async function capture(command: string[], options: RunOptions & { stderr?: "inherit" | "ignore" | string } = {}) {
+export async function capture(command: string[], options: RunOptions & { stderr?: string } = {}) {
   const stderr = options.stderr ?? "inherit";
   const fd = stderr === "inherit" || stderr === "ignore" ? undefined : openSync(stderr, "w");
   try {
@@ -136,7 +191,11 @@ export async function capture(command: string[], options: RunOptions & { stderr?
 }
 
 /** Runs a command with stdout and stderr in one file, in the order they were written (cmd >file 2>&1). */
-export async function runToFile(command: string[], file: string, options: RunOptions = {}): Promise<number> {
+export async function runToFile(
+  command: string[],
+  file: string,
+  options: RunOptions = {},
+): Promise<number> {
   const fd = openSync(file, "w");
   try {
     return await run(command, { ...options, stdio: ["inherit", fd, fd] });
@@ -148,13 +207,18 @@ export async function runToFile(command: string[], file: string, options: RunOpt
 let captureDir: string | undefined;
 let captureCount = 0;
 /** Runs a command like OUT="$(cmd 2>&1)": stdout and stderr in order, trailing newlines dropped. */
-export async function runMerged(command: string[], options: RunOptions = {}): Promise<{ rc: number; out: string }> {
+export async function runMerged(
+  command: string[],
+  options: RunOptions = {},
+): Promise<{ rc: number; out: string }> {
   if (!captureDir) {
     const dir = mkdtempSync(join(tmpdir(), "memocards-capture."));
     captureDir = dir;
-    onCleanup(() => rmSync(dir, { recursive: true, force: true }));
+    onCleanup(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
   }
-  const file = join(captureDir, `out-${++captureCount}`);
+  const file = join(captureDir, `out-${String(++captureCount)}`);
   const rc = await runToFile(command, file, options);
   const text = readFileSync(file, "utf8");
   rmSync(file, { force: true });
@@ -164,14 +228,18 @@ export async function runMerged(command: string[], options: RunOptions = {}): Pr
 /** A new temporary directory (mode 0700) that is removed when the script ends. */
 export function makeWork(prefix = join(tmpdir(), "tmp.")): string {
   const dir = mkdtempSync(prefix);
-  onCleanup(() => rmSync(dir, { recursive: true, force: true }));
+  onCleanup(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 
 /** command -v NAME: an executable file of that name on PATH. */
 export function commandExists(name: string): boolean {
   if (name.includes("/")) return isExecutable(name);
-  return (process.env.PATH ?? "").split(delimiter).some((dir) => isExecutable(join(dir || ".", name)));
+  return (process.env.PATH ?? "")
+    .split(delimiter)
+    .some((dir) => isExecutable(join(dir || ".", name)));
 }
 export function isExecutable(path: string): boolean {
   try {
@@ -184,15 +252,28 @@ export function isExecutable(path: string): boolean {
 /** [ -r PATH ] */
 export function isReadable(path: string): boolean {
   if (path === "") return false;
-  try { accessSync(path, constants.R_OK); return true; } catch { return false; }
+  try {
+    accessSync(path, constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 /** [ -f PATH ] */
 export function isFile(path: string): boolean {
-  try { return statSync(path).isFile(); } catch { return false; }
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 /** The text of a file, or "" when it cannot be read (cat FILE 2>/dev/null). */
 export function readOr(path: string): string {
-  try { return readFileSync(path, "utf8"); } catch { return ""; }
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
 }
 /** $(cat FILE): the text without its trailing newlines; cat's message on stderr when the file is missing. */
 export function catText(path: string): string {
@@ -225,12 +306,22 @@ export function squeeze(text: string): string {
 /** jq -r PATH FILE 2>/dev/null for a path of object keys: "" when the file is not JSON, "null" when the key is missing. */
 export function jqRaw(file: string, keys: string[]): string {
   let value: unknown;
-  try { value = JSON.parse(readFileSync(file, "utf8")); } catch { return ""; }
-  for (const key of keys) value = value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return "";
+  }
+  for (const key of keys)
+    value =
+      value !== null && typeof value === "object"
+        ? (value as Record<string, unknown>)[key]
+        : undefined;
   if (value === undefined || value === null) return "null";
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
-export function sleep(ms: number): Promise<void> { return new Promise((done) => setTimeout(done, ms)); }
+export function sleep(ms: number): Promise<void> {
+  return new Promise((done) => setTimeout(done, ms));
+}
 
 /** Free TCP ports on 127.0.0.1, all held open together so they differ. */
 export async function freePorts(count: number): Promise<number[]> {
@@ -248,11 +339,19 @@ export async function freePorts(count: number): Promise<number[]> {
 /** python3 -m http.server PORT on 127.0.0.1 for DIR, output to LOG; stopped when the script ends. */
 export function startHttpServer(port: number, dir: string, log: string): void {
   const fd = openSync(log, "w");
-  const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", dir], {
-    stdio: ["ignore", fd, fd],
-  });
+  const server = spawn(
+    "python3",
+    ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", dir],
+    {
+      stdio: ["ignore", fd, fd],
+    },
+  );
   closeSync(fd);
-  server.on("error", (error) => err(`python3: ${error.message}`));
+  server.on("error", (error) => {
+    err(`python3: ${error.message}`);
+  });
   server.unref();
-  onCleanup(() => { server.kill(); });
+  onCleanup(() => {
+    server.kill();
+  });
 }

@@ -12,9 +12,20 @@
 // Needs: ansible (found on PATH, or run through uvx or pipx).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { capture, err, errRaw, exit, lines, makeWork, out, readOr, ROOT, runToFile, tailFileToStderr } from "./lib-check.ts";
-import { findAnsible } from "./lib-ansible.ts";
-import { makeFakeDocker } from "./lib-fake-docker.ts";
+import {
+  capture,
+  err,
+  errRaw,
+  exit,
+  lines,
+  makeWork,
+  out,
+  readOr,
+  ROOT,
+  runToFile,
+  tailFileToStderr,
+} from "./lib-check.ts";
+import { findAnsible, setupAnsible, setupFakeDocker } from "./lib-ansible.ts";
 
 const GROUP_VARS = join(ROOT, "infrastructure/ansible/inventory/group_vars/all.yml");
 const DEPLOY = join(ROOT, "infrastructure/ansible/playbooks/deploy.yml");
@@ -23,12 +34,12 @@ const SHARED = join(ROOT, "infrastructure/ansible/tasks/trim_images.yml");
 
 const { ansible, playbook } = await findAnsible("check-image-trim");
 const work = makeWork();
-Object.assign(process.env, {
-  ANSIBLE_HOME: join(work, ".ansible"), ANSIBLE_NOCOLOR: "1", ANSIBLE_LOCALHOST_WARNING: "False", ANSIBLE_INVENTORY_UNPARSED_WARNING: "False",
-});
+setupAnsible(work);
 
 let failures = 0;
-const pass = (text: string) => out(`ok    ${text}`);
+const pass = (text: string) => {
+  out(`ok    ${text}`);
+};
 function fail(text: string): void {
   out(`FAIL  ${text}`);
   failures++;
@@ -36,15 +47,47 @@ function fail(text: string): void {
 
 // name, docker images lines, id of the image that ran before ("" when none), expected JSON list, optional extra variable
 // as key=value (it reaches Ansible as a string, like --extra-vars on the command line)
-async function checkTrim(name: string, imageLines: string[], prev: string, want: string, extra = ""): Promise<void> {
-  const vars = JSON.stringify({ docker_images_list: { stdout_lines: imageLines }, current_image_id: { stdout: prev } });
-  const result = await capture([...ansible, "localhost", "-i", "localhost,", "-c", "local", "-m", "ansible.builtin.debug",
-    "-a", "var=images_to_remove", "-e", `@${GROUP_VARS}`, "-e", vars, ...(extra ? ["-e", extra] : []),
-    "-e", "ansible_python_interpreter=auto_silent"], { cwd: work, stderr: join(work, "ansible.err") });
+async function checkTrim(
+  name: string,
+  imageLines: string[],
+  prev: string,
+  want: string,
+  extra = "",
+): Promise<void> {
+  const vars = JSON.stringify({
+    docker_images_list: { stdout_lines: imageLines },
+    current_image_id: { stdout: prev },
+  });
+  const result = await capture(
+    [
+      ...ansible,
+      "localhost",
+      "-i",
+      "localhost,",
+      "-c",
+      "local",
+      "-m",
+      "ansible.builtin.debug",
+      "-a",
+      "var=images_to_remove",
+      "-e",
+      `@${GROUP_VARS}`,
+      "-e",
+      vars,
+      ...(extra ? ["-e", extra] : []),
+      "-e",
+      "ansible_python_interpreter=auto_silent",
+    ],
+    { cwd: work, stderr: join(work, "ansible.err") },
+  );
   // sed '1s/^[^{]*//' | jq -c '.images_to_remove'
   let actual: string | undefined;
   try {
-    const value = JSON.parse(result.stdout.replace(/^[^{\n]*/, "")).images_to_remove;
+    const parsed: unknown = JSON.parse(result.stdout.replace(/^[^{\n]*/, ""));
+    const value =
+      parsed !== null && typeof parsed === "object"
+        ? (parsed as Record<string, unknown>).images_to_remove
+        : undefined;
     actual = JSON.stringify(value ?? null);
   } catch {
     actual = undefined;
@@ -60,46 +103,110 @@ async function checkTrim(name: string, imageLines: string[], prev: string, want:
 }
 
 // Five images, newest first as docker prints them: 0.5 is the newest, 0.1 the oldest.
-const image = (day: number, id: string, tag: string) => `2026-12-0${day} 10:00:00 +0000 UTC|${id.repeat(12)}|${tag}`;
-const NEWEST_FIRST = [image(5, "a", "0.5"), image(4, "b", "0.4"), image(3, "c", "0.3"), image(2, "d", "0.2"), image(1, "e", "0.1")];
+const image = (day: number, id: string, tag: string) =>
+  `2026-12-0${String(day)} 10:00:00 +0000 UTC|${id.repeat(12)}|${tag}`;
+const NEWEST_FIRST = [
+  image(5, "a", "0.5"),
+  image(4, "b", "0.4"),
+  image(3, "c", "0.3"),
+  image(2, "d", "0.2"),
+  image(1, "e", "0.1"),
+];
 // The same lines in another order: the result must not depend on the order of docker's output.
-const SHUFFLED = [image(2, "d", "0.2"), image(5, "a", "0.5"), image(1, "e", "0.1"), image(3, "c", "0.3"), image(4, "b", "0.4")];
+const SHUFFLED = [
+  image(2, "d", "0.2"),
+  image(5, "a", "0.5"),
+  image(1, "e", "0.1"),
+  image(3, "c", "0.3"),
+  image(4, "b", "0.4"),
+];
 const PREV_D = "sha256:dddddddddddd0000000000000000000000000000000000000000000000000000";
 const PREV_B = "sha256:bbbbbbbbbbbb0000000000000000000000000000000000000000000000000000";
 
-await checkTrim("five images: the two oldest go", NEWEST_FIRST, "", '["dddddddddddd","eeeeeeeeeeee"]');
+await checkTrim(
+  "five images: the two oldest go",
+  NEWEST_FIRST,
+  "",
+  '["dddddddddddd","eeeeeeeeeeee"]',
+);
 await checkTrim("same lines in another order", SHUFFLED, "", '["dddddddddddd","eeeeeeeeeeee"]');
-await checkTrim("the image that ran before the deploy stays", NEWEST_FIRST, PREV_D, '["eeeeeeeeeeee"]');
-await checkTrim("the previous image is already one of the newest", NEWEST_FIRST, PREV_B, '["dddddddddddd","eeeeeeeeeeee"]');
+await checkTrim(
+  "the image that ran before the deploy stays",
+  NEWEST_FIRST,
+  PREV_D,
+  '["eeeeeeeeeeee"]',
+);
+await checkTrim(
+  "the previous image is already one of the newest",
+  NEWEST_FIRST,
+  PREV_B,
+  '["dddddddddddd","eeeeeeeeeeee"]',
+);
 await checkTrim("three images: nothing goes", NEWEST_FIRST.slice(0, 3), "", "[]");
 await checkTrim("no images: nothing goes", [], "", "[]");
 // One id with two tags counts once: four ids, so one goes.
-await checkTrim("two tags of one id count once",
-  [image(5, "a", "latest"), image(5, "a", "0.5"), image(4, "b", "0.4"), image(3, "c", "0.3"), image(2, "d", "0.2")], "", '["dddddddddddd"]');
+await checkTrim(
+  "two tags of one id count once",
+  [
+    image(5, "a", "latest"),
+    image(5, "a", "0.5"),
+    image(4, "b", "0.4"),
+    image(3, "c", "0.3"),
+    image(2, "d", "0.2"),
+  ],
+  "",
+  '["dddddddddddd"]',
+);
 
 // image_keep_count given on the command line is a string: the slice must still work.
-await checkTrim("image_keep_count=2 from --extra-vars (a string)", NEWEST_FIRST, "", '["cccccccccccc","dddddddddddd","eeeeeeeeeeee"]', "image_keep_count=2");
+await checkTrim(
+  "image_keep_count=2 from --extra-vars (a string)",
+  NEWEST_FIRST,
+  "",
+  '["cccccccccccc","dddddddddddd","eeeeeeeeeeee"]',
+  "image_keep_count=2",
+);
 // A value that is not a number counts as 3. Zero and negative numbers keep one image: the newest.
-await checkTrim("image_keep_count=abc counts as 3", NEWEST_FIRST, "", '["dddddddddddd","eeeeeeeeeeee"]', "image_keep_count=abc");
+await checkTrim(
+  "image_keep_count=abc counts as 3",
+  NEWEST_FIRST,
+  "",
+  '["dddddddddddd","eeeeeeeeeeee"]',
+  "image_keep_count=abc",
+);
 const ALL_BUT_NEWEST = '["bbbbbbbbbbbb","cccccccccccc","dddddddddddd","eeeeeeeeeeee"]';
-await checkTrim("image_keep_count=0 still keeps the newest", NEWEST_FIRST, "", ALL_BUT_NEWEST, "image_keep_count=0");
-await checkTrim("image_keep_count=-5 still keeps the newest", NEWEST_FIRST, "", ALL_BUT_NEWEST, "image_keep_count=-5");
+await checkTrim(
+  "image_keep_count=0 still keeps the newest",
+  NEWEST_FIRST,
+  "",
+  ALL_BUT_NEWEST,
+  "image_keep_count=0",
+);
+await checkTrim(
+  "image_keep_count=-5 still keeps the newest",
+  NEWEST_FIRST,
+  "",
+  ALL_BUT_NEWEST,
+  "image_keep_count=-5",
+);
 
 // The variable is only half of the choice. The tasks that list the images and remove them are shared by deploy.yml and
 // roles/app (tasks/trim_images.yml). They are run here against a fake docker (see fake-docker.ts): what is listed,
 // in UTC, and which images are removed. The playbook gives the previous image as current_image_id. The role gives it as
 // app_current_image_id and maps it to current_image_id when it imports the file, or gives nothing when the capture task
 // did not run (ansible-playbook --tags cleanup alone would still capture it, see the text checks below).
-makeFakeDocker(work);
-const fakeDir = join(work, "state");
-Object.assign(process.env, { FAKE_DIR: fakeDir, ANSIBLE_RETRY_FILES_ENABLED: "False", ANSIBLE_CONFIG: join(work, "ansible.cfg") });
-writeFileSync(join(work, "ansible.cfg"), "[defaults]\n");
+const fakeDir = setupFakeDocker(work);
 
 for (const style of ["playbook", "role"]) {
-  const extraVars = style === "role" ? `
+  const extraVars =
+    style === "role"
+      ? `
       vars:
-        current_image_id: "{{ app_current_image_id | default({}) }}"` : "";
-  writeFileSync(join(work, `run-${style}.yml`), `---
+        current_image_id: "{{ app_current_image_id | default({}) }}"`
+      : "";
+  writeFileSync(
+    join(work, `run-${style}.yml`),
+    `---
 - name: trim_images.yml against a fake docker
   hosts: localhost
   connection: local
@@ -114,27 +221,43 @@ for (const style of ["playbook", "role"]) {
 
     - name: The shared tasks
       ansible.builtin.import_tasks: ${SHARED}${extraVars}
-`);
+`,
+  );
 }
 
 // name, style (playbook or role), id of the image that ran before ("" none, "-" not captured at all), ids that must be
 // removed, in order ("-" none), result of the play (0 or fail), exit code of docker rmi
-async function checkRun(name: string, style: string, prev: string, want: string, result: string, rmiRc: string): Promise<void> {
+async function checkRun(
+  name: string,
+  style: string,
+  prev: string,
+  want: string,
+  result: string,
+  rmiRc: string,
+): Promise<void> {
   rmSync(fakeDir, { recursive: true, force: true });
   mkdirSync(fakeDir, { recursive: true });
   // The oldest first: the order of docker's output must not matter.
   writeFileSync(join(fakeDir, "images"), [...NEWEST_FIRST].reverse().join("\n") + "\n");
-  for (const id of ["a", "b", "c", "d", "e"]) writeFileSync(join(fakeDir, `rmi.rc.${id.repeat(12)}`), `${rmiRc}\n`);
+  for (const id of ["a", "b", "c", "d", "e"])
+    writeFileSync(join(fakeDir, `rmi.rc.${id.repeat(12)}`), `${rmiRc}\n`);
   const key = style === "role" ? "app_current_image_id" : "current_image_id";
   const prevJson = prev === "-" ? "{}" : JSON.stringify({ [key]: { stdout: prev } });
   const runOut = join(work, "run.out");
-  const rc = await runToFile([...playbook, `run-${style}.yml`, "-e", `@${GROUP_VARS}`, "-e", prevJson], runOut,
-    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${process.env.PATH}` } });
+  const rc = await runToFile(
+    [...playbook, `run-${style}.yml`, "-e", `@${GROUP_VARS}`, "-e", prevJson],
+    runOut,
+    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` } },
+  );
   const calls = lines(readOr(join(fakeDir, "calls.log")));
-  const got = calls.filter((line) => line.startsWith("rmi ")).map((line) => line.split(" ")[1]).join(" ") || "-";
+  const got =
+    calls
+      .filter((line) => line.startsWith("rmi "))
+      .map((line) => line.split(" ")[1])
+      .join(" ") || "-";
   const label = name.padEnd(58);
   if ((result === "0") !== (rc === 0)) {
-    fail(`${label} play rc ${rc}, wanted ${result}`);
+    fail(`${label} play rc ${String(rc)}, wanted ${result}`);
     tailFileToStderr(runOut, 8);
   } else if (got !== want) {
     fail(`${label} docker rmi for [${got}], expected [${want}]`);
@@ -145,13 +268,55 @@ async function checkRun(name: string, style: string, prev: string, want: string,
   }
 }
 
-await checkRun("playbook: the two oldest go", "playbook", "", "dddddddddddd eeeeeeeeeeee", "0", "0");
-await checkRun("playbook: the image that ran before stays", "playbook", PREV_D, "eeeeeeeeeeee", "0", "0");
-await checkRun("role: the two oldest go (nothing captured)", "role", "-", "dddddddddddd eeeeeeeeeeee", "0", "0");
+await checkRun(
+  "playbook: the two oldest go",
+  "playbook",
+  "",
+  "dddddddddddd eeeeeeeeeeee",
+  "0",
+  "0",
+);
+await checkRun(
+  "playbook: the image that ran before stays",
+  "playbook",
+  PREV_D,
+  "eeeeeeeeeeee",
+  "0",
+  "0",
+);
+await checkRun(
+  "role: the two oldest go (nothing captured)",
+  "role",
+  "-",
+  "dddddddddddd eeeeeeeeeeee",
+  "0",
+  "0",
+);
 await checkRun("role: the image that ran before stays", "role", PREV_D, "eeeeeeeeeeee", "0", "0");
-await checkRun("role: no container ran before (empty capture)", "role", "", "dddddddddddd eeeeeeeeeeee", "0", "0");
-await checkRun("docker rmi rc 1 (image in use) is not an error", "playbook", "", "dddddddddddd eeeeeeeeeeee", "0", "1");
-await checkRun("docker rmi rc 2 fails the play (all ids tried)", "playbook", "", "dddddddddddd eeeeeeeeeeee", "fail", "2");
+await checkRun(
+  "role: no container ran before (empty capture)",
+  "role",
+  "",
+  "dddddddddddd eeeeeeeeeeee",
+  "0",
+  "0",
+);
+await checkRun(
+  "docker rmi rc 1 (image in use) is not an error",
+  "playbook",
+  "",
+  "dddddddddddd eeeeeeeeeeee",
+  "0",
+  "1",
+);
+await checkRun(
+  "docker rmi rc 2 fails the play (all ids tried)",
+  "playbook",
+  "",
+  "dddddddddddd eeeeeeeeeeee",
+  "fail",
+  "2",
+);
 
 // Text checks on the wiring.
 function fileHas(name: string, file: string, text: string): void {
@@ -170,21 +335,39 @@ function before(name: string, file: string, first: string, later: string): void 
   };
   const a = lineOf(first);
   const b = lineOf(later);
-  if (a !== "" && b !== "" && Number(a) < Number(b)) pass(`${name.padEnd(58)} line ${a} before line ${b}`);
-  else fail(`${name.padEnd(58)} "${first}" (line ${a || "none"}) is not before "${later}" (line ${b || "none"})`);
+  if (a !== "" && b !== "" && Number(a) < Number(b))
+    pass(`${name.padEnd(58)} line ${a} before line ${b}`);
+  else
+    fail(
+      `${name.padEnd(58)} "${first}" (line ${a || "none"}) is not before "${later}" (line ${b || "none"})`,
+    );
 }
 fileHas("shared tasks list created|id|tag", SHARED, "{{.CreatedAt}}|{{.ID}}|{{.Tag}}");
 fileHas("shared tasks list the images in UTC", SHARED, "TZ: UTC");
 fileHas("shared tasks remove the images of the variable", SHARED, 'loop: "{{ images_to_remove }}"');
 fileHas("deploy.yml imports the shared tasks", DEPLOY, "import_tasks: ../tasks/trim_images.yml");
 fileHas("roles/app imports the shared tasks", ROLE, "import_tasks: ../../../tasks/trim_images.yml");
-fileHas("roles/app passes the image that ran before", ROLE, 'current_image_id: "{{ app_current_image_id | default({}) }}"');
+fileHas(
+  "roles/app passes the image that ran before",
+  ROLE,
+  'current_image_id: "{{ app_current_image_id | default({}) }}"',
+);
 fileLacks("roles/app has no pipeline that trims by tag lines", ROLE, "xargs -r docker rmi");
-before("deploy.yml reads the running image before compose", DEPLOY, "register: current_image_id", "- name: Deploy application services");
-before("roles/app reads the running image before compose", ROLE, "register: app_current_image_id", "- name: Deploy application services");
+before(
+  "deploy.yml reads the running image before compose",
+  DEPLOY,
+  "register: current_image_id",
+  "- name: Deploy application services",
+);
+before(
+  "roles/app reads the running image before compose",
+  ROLE,
+  "register: app_current_image_id",
+  "- name: Deploy application services",
+);
 
 if (failures !== 0) {
-  err(`check-image-trim: ${failures} check(s) failed`);
+  err(`check-image-trim: ${String(failures)} check(s) failed`);
   exit(1);
 }
 out("check-image-trim: all checks passed");

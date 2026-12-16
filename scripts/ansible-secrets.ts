@@ -4,10 +4,24 @@
 //
 // Plain text lives only in a private temporary directory (mode 0700, files 0600 under umask 077) that is removed on exit
 // and on HUP, INT or TERM; on a signal the script waits for the running child (age, the editor, python3).
-import { chmodSync, copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { exit, isFile, isReadable, onCleanup, out, outRaw, ROOT, run } from "./lib-check.ts";
-import { ageDie, ageRequireAge, ageRequireIdentity, ageRequireRecipients, setProgram } from "./lib-age.ts";
+import {
+  ageDie,
+  ageRequireAge,
+  ageRequireIdentity,
+  ageRequireRecipients,
+  setProgram,
+} from "./lib-age.ts";
 
 const USAGE = `Creates, edits and checks the age-encrypted deployment files. It never prints a secret and never takes one as a
 command line argument: values go through $EDITOR into a private temporary file.
@@ -101,7 +115,10 @@ else:
 
 /** Validates file as "secrets" or "yaml"; a failure ends the script with the status of python3, as set -e does. */
 async function validateYaml(path: string, mode: "secrets" | "yaml"): Promise<void> {
-  const rc = await run(["python3", "-", path, mode, ...REQUIRED], { stdio: ["pipe", "inherit", "inherit"], input: VALIDATE });
+  const rc = await run(["python3", "-", path, mode, ...REQUIRED], {
+    stdio: ["pipe", "inherit", "inherit"],
+    input: VALIDATE,
+  });
   if (rc !== 0) exit(rc);
 }
 
@@ -136,9 +153,11 @@ function options(args: string[], allowed: string[], command: string): Record<str
   const found: Record<string, string> = {};
   for (let i = 0; i < args.length; i += 2) {
     const name = args[i];
+    const value = args[i + 1];
+    if (name === undefined) ageDie(`${command} needs an option`);
     if (!allowed.includes(name)) ageDie(`unknown argument for ${command}: ${name}`);
-    if (i + 1 >= args.length) ageDie(`${name} needs a path`);
-    found[name] = args[i + 1];
+    if (value === undefined) ageDie(`${name} needs a path`);
+    found[name] = value;
   }
   return found;
 }
@@ -155,7 +174,7 @@ async function cmdEdit(args: string[]): Promise<void> {
   const plain = join(work, "plain");
   if (isFile(file)) {
     const identity = ageRequireIdentity();
-    if (await run(["age", "--decrypt", "--identity", identity, "--output", plain, file]) !== 0) {
+    if ((await run(["age", "--decrypt", "--identity", identity, "--output", plain, file])) !== 0) {
       ageDie(`cannot decrypt ${file} with ${identity}`);
     }
   } else {
@@ -166,7 +185,8 @@ async function cmdEdit(args: string[]): Promise<void> {
 
   // $EDITOR is split into words, as the shell does with an unquoted variable.
   const editor = (process.env.EDITOR || "vi").split(/[ \t\n]+/).filter((word) => word !== "");
-  if (await run([...editor, plain]) !== 0) ageDie(`editor exited with an error; ${file} is unchanged`);
+  if ((await run([...editor, plain])) !== 0)
+    ageDie(`editor exited with an error; ${file} is unchanged`);
 
   const name = file.slice(file.replace(/\/+$/, "").lastIndexOf("/") + 1);
   await validateYaml(plain, name.startsWith("secrets") ? "secrets" : "yaml");
@@ -181,13 +201,14 @@ async function cmdEdit(args: string[]): Promise<void> {
 async function cmdCheck(args: string[]): Promise<void> {
   const file = options(args, ["--file"], "check")["--file"] ?? DEFAULT_FILE;
   ageRequireAge();
-  if (!isFile(file)) ageDie(`no age-encrypted file at ${file}; create it with: ${invoked} edit --file ${file}`);
+  if (!isFile(file))
+    ageDie(`no age-encrypted file at ${file}; create it with: ${invoked} edit --file ${file}`);
 
   const identity = ageRequireIdentity();
   const work = privateDir("secrets");
   trapDir = work;
   const plain = join(work, "plain");
-  if (await run(["age", "--decrypt", "--identity", identity, "--output", plain, file]) !== 0) {
+  if ((await run(["age", "--decrypt", "--identity", identity, "--output", plain, file])) !== 0) {
     ageDie(`cannot decrypt ${file} with ${identity}`);
   }
   // check is for the production secrets file; its name is not part of the contract, so a copy with a test name
@@ -197,13 +218,15 @@ async function cmdCheck(args: string[]): Promise<void> {
 
 async function cmdEncrypt(args: string[]): Promise<void> {
   if (args.length !== 2) ageDie("encrypt needs IN and OUT");
-  const [input, output] = args;
+  const input = args[0];
+  const output = args[1];
+  if (input === undefined || output === undefined) ageDie("encrypt needs IN and OUT");
   ageRequireAge();
   ageRequireRecipients(RECIPIENTS);
   if (!isFile(input)) ageDie(`no file at ${input}`);
   await validateYaml(input, "yaml");
 
-  const temp = `${output}.tmp.${process.pid}`;
+  const temp = `${output}.tmp.${String(process.pid)}`;
   trapFile = temp;
   await must(["age", "--encrypt", "--recipients-file", RECIPIENTS, "--output", temp, input]);
   chmodSync(temp, 0o644);
@@ -219,11 +242,25 @@ function cmdRecipients(): void {
 
 const [command = "", ...rest] = argv;
 switch (command) {
-  case "edit": await cmdEdit(rest); break;
-  case "check": await cmdCheck(rest); break;
-  case "encrypt": await cmdEncrypt(rest); break;
-  case "recipients": cmdRecipients(); break;
-  case "-h": case "--help": case "help": case "": outRaw(USAGE); break;
-  default: ageDie(`unknown command: ${command} (use edit, check, encrypt or recipients)`);
+  case "edit":
+    await cmdEdit(rest);
+    break;
+  case "check":
+    await cmdCheck(rest);
+    break;
+  case "encrypt":
+    await cmdEncrypt(rest);
+    break;
+  case "recipients":
+    cmdRecipients();
+    break;
+  case "-h":
+  case "--help":
+  case "help":
+  case "":
+    outRaw(USAGE);
+    break;
+  default:
+    ageDie(`unknown command: ${command} (use edit, check, encrypt or recipients)`);
 }
 exit(0);

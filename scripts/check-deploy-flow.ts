@@ -12,12 +12,24 @@
 import { copyFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  catText, commandExists, err, exit, freePorts, jqRaw, makeWork, oneLine, out, readOr, ROOT, runMerged, runToFile,
-  startHttpServer, tailFileToStderr,
+  catText,
+  commandExists,
+  err,
+  exit,
+  freePorts,
+  jqRaw,
+  makeWork,
+  oneLine,
+  out,
+  readOr,
+  ROOT,
+  runMerged,
+  runToFile,
+  startHttpServer,
+  tailFileToStderr,
 } from "./lib-check.ts";
-import { findAnsible } from "./lib-ansible.ts";
+import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 import { Checks } from "./lib-expect.ts";
-import { makeFakeDocker } from "./lib-fake-docker.ts";
 
 if (!commandExists("python3")) {
   err("check-deploy-flow: python3 is required");
@@ -28,20 +40,17 @@ const work = makeWork();
 
 // A copy of the playbooks and an inventory. The playbooks no longer read a secrets file; the example values arrive as
 // extra vars, as they do from scripts/ansible-playbook.sh with the real age file.
-const repo = join(work, "repo");
-const ans = join(repo, "infrastructure/ansible");
-const source = join(ROOT, "infrastructure/ansible");
+const { repo, ans, source } = copyAnsibleForCheck(work);
 mkdirSync(join(ans, "roles/app"), { recursive: true });
-for (const dir of ["playbooks", "tasks", "inventory"]) cpSync(join(source, dir), join(ans, dir), { recursive: true });
 cpSync(join(source, "roles/app/templates"), join(ans, "roles/app/templates"), { recursive: true });
 copyFileSync(join(ROOT, "docker-compose.yml"), join(repo, "docker-compose.yml"));
-copyFileSync(join(source, "secrets.yml.example"), join(ans, "secrets.yml"));
-writeFileSync(join(ans, "inventory/flow-hosts.ini"), "[vps]\nlocalhost ansible_connection=local ansible_python_interpreter=auto_silent\n");
 
 // The stub of the one collection module the playbook uses.
 const coll = join(work, "colls/ansible_collections/community/docker");
 mkdirSync(join(coll, "plugins/modules"), { recursive: true });
-writeFileSync(join(coll, "plugins/modules/docker_image_pull.py"), `#!/usr/bin/python
+writeFileSync(
+  join(coll, "plugins/modules/docker_image_pull.py"),
+  `#!/usr/bin/python
 from __future__ import annotations
 
 DOCUMENTATION = r"""
@@ -65,19 +74,17 @@ def main():
 
 if __name__ == "__main__":
     main()
-`);
+`,
+);
 
-makeFakeDocker(work);
-const fakeDir = join(work, "state");
-Object.assign(process.env, {
-  FAKE_DIR: fakeDir, ANSIBLE_HOME: join(work, ".ansible"), ANSIBLE_NOCOLOR: "1", ANSIBLE_LOCALHOST_WARNING: "False",
-  ANSIBLE_INVENTORY_UNPARSED_WARNING: "False", ANSIBLE_RETRY_FILES_ENABLED: "False", ANSIBLE_CONFIG: join(work, "ansible.cfg"),
-  ANSIBLE_COLLECTIONS_PATH: join(work, "colls"),
-});
-writeFileSync(join(work, "ansible.cfg"), "[defaults]\n");
+const fakeDir = setupFakeDocker(work, { ANSIBLE_COLLECTIONS_PATH: join(work, "colls") });
 
 // The health URL: a local server answers 200 on one port.
 const [port] = await freePorts(1);
+if (port === undefined) {
+  err("check-deploy-flow: no free port");
+  exit(2);
+}
 mkdirSync(join(work, "www/actuator"), { recursive: true });
 writeFileSync(join(work, "www/actuator/health"), '{"status":"UP"}\n');
 writeFileSync(join(work, "www/actuator/info"), '{"app":{"version":"test"}}\n');
@@ -87,11 +94,13 @@ const PREV_ID = "sha256:dddddddddddd00000000000000000000000000000000000000000000
 const DEPLOY = join(work, "opt/memocards");
 const lastRun = join(work, "last-run.log");
 const c = new Checks(fakeDir, lastRun);
-const playEnv = () => ({ ...process.env, PATH: `${work}/bin:${process.env.PATH}` });
+const playEnv = () => ({ ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` });
 
 // Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
 // the play, off by the extra variable, the same PATH) must lead to the fake docker.
-writeFileSync(join(ans, "playbooks/gate.yml"), `---
+writeFileSync(
+  join(ans, "playbooks/gate.yml"),
+  `---
 - name: Gate, docker is the fake one
   hosts: vps
   become: true
@@ -102,13 +111,19 @@ writeFileSync(join(ans, "playbooks/gate.yml"), `---
       register: gate
       changed_when: false
       failed_when: gate.stdout != "FAKE-DOCKER"
-`);
+`,
+);
 mkdirSync(fakeDir, { recursive: true });
 const gateOut = join(work, "gate.out");
-const gateRc = await runToFile([...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"], gateOut,
-  { cwd: join(ans, "playbooks"), env: playEnv() });
+const gateRc = await runToFile(
+  [...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"],
+  gateOut,
+  { cwd: join(ans, "playbooks"), env: playEnv() },
+);
 if (gateRc !== 0) {
-  err("check-deploy-flow: the gate failed, the fake docker is not the one that runs; nothing was run");
+  err(
+    "check-deploy-flow: the gate failed, the fake docker is not the one that runs; nothing was run",
+  );
   tailFileToStderr(gateOut, 15);
   exit(2);
 }
@@ -117,11 +132,24 @@ if (gateRc !== 0) {
 // the Grafana healthcheck), grafanaEnabled (true or false, the playbook default when empty), prev (id of the image that
 // ran before, empty for a first deploy), tags (ansible-playbook --tags), check (a dry run with --check).
 type Case = {
-  pg: string; appStatus: string; prev: string; tags: string; grafana: string; grafanaEnabled: string; appVersion: string;
+  pg: string;
+  appStatus: string;
+  prev: string;
+  tags: string;
+  grafana: string;
+  grafanaEnabled: string;
+  appVersion: string;
   check: boolean;
 };
 const base: Case = {
-  pg: "healthy", appStatus: "running", prev: PREV_ID, tags: "", grafana: "healthy", grafanaEnabled: "", appVersion: "", check: false,
+  pg: "healthy",
+  appStatus: "running",
+  prev: PREV_ID,
+  tags: "",
+  grafana: "healthy",
+  grafanaEnabled: "",
+  appVersion: "",
+  check: false,
 };
 const answers = (text: string) => text.replaceAll(" ", "\n") + "\n";
 
@@ -131,7 +159,9 @@ async function runCase(change: Partial<Case>): Promise<void> {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
   }
-  const state = (name: string, text: string) => writeFileSync(join(fakeDir, name), text);
+  const state = (name: string, text: string) => {
+    writeFileSync(join(fakeDir, name), text);
+  };
   writeFileSync(join(DEPLOY, ".env"), "OLD-ENV\n");
   writeFileSync(join(DEPLOY, "docker-compose.yml"), "OLD-COMPOSE\n");
   state("seq.health.memocards-postgres-prod", answers(k.pg));
@@ -139,15 +169,44 @@ async function runCase(change: Partial<Case>): Promise<void> {
   state("seq.health.memocards-app-prod", "healthy\n");
   state("seq.health.memocards-grafana-prod", answers(k.grafana));
   state("seq.status.memocards-traefik", "running\n");
-  state("seq.full.memocards-app-prod", "Status: running, Health: healthy, ExitCode: 0, RestartCount: 0\n");
+  state(
+    "seq.full.memocards-app-prod",
+    "Status: running, Health: healthy, ExitCode: 0, RestartCount: 0\n",
+  );
   state("seq.config.memocards-app-prod", "ghcr.io/apolenkov/memocards:0.4\n");
   if (k.prev !== "") state("seq.image.memocards-app-prod", k.prev + "\n");
-  state("images", ["2026-12-05 10:00:00 +0000 UTC|aaaaaaaaaaaa|0.5", "2026-12-04 10:00:00 +0000 UTC|bbbbbbbbbbbb|0.4",
-    "2026-12-03 10:00:00 +0000 UTC|cccccccccccc|0.3", "2026-12-02 10:00:00 +0000 UTC|dddddddddddd|0.2",
-    "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1"].join("\n") + "\n");
-  const args = [...playbook, "-i", "../inventory/flow-hosts.ini", "deploy.yml", "-e", `@${ans}/secrets.yml`, "-e", "ansible_become=false",
-    "-e", `app_deploy_path=${DEPLOY}`, "-e", `app_port=${port}`, "-e", "wait_retries=1", "-e", "wait_delay=0",
-    "-e", "rollback_http_retries=1", "-e", "rollback_http_delay=0"];
+  state(
+    "images",
+    [
+      "2026-12-05 10:00:00 +0000 UTC|aaaaaaaaaaaa|0.5",
+      "2026-12-04 10:00:00 +0000 UTC|bbbbbbbbbbbb|0.4",
+      "2026-12-03 10:00:00 +0000 UTC|cccccccccccc|0.3",
+      "2026-12-02 10:00:00 +0000 UTC|dddddddddddd|0.2",
+      "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1",
+    ].join("\n") + "\n",
+  );
+  const args = [
+    ...playbook,
+    "-i",
+    "../inventory/flow-hosts.ini",
+    "deploy.yml",
+    "-e",
+    `@${ans}/secrets.yml`,
+    "-e",
+    "ansible_become=false",
+    "-e",
+    `app_deploy_path=${DEPLOY}`,
+    "-e",
+    `app_port=${String(port)}`,
+    "-e",
+    "wait_retries=1",
+    "-e",
+    "wait_delay=0",
+    "-e",
+    "rollback_http_retries=1",
+    "-e",
+    "rollback_http_delay=0",
+  ];
   if (k.grafanaEnabled) args.push("-e", `{"grafana_enabled": ${k.grafanaEnabled}}`);
   if (k.appVersion) args.push("-e", `app_version=${k.appVersion}`, "-v");
   if (k.tags) args.push("--tags", k.tags);
@@ -160,9 +219,11 @@ async function runCase(change: Partial<Case>): Promise<void> {
 
 /** find DEPLOY -maxdepth 1 -name PATTERN | wc -l, for a pattern NAME.*~ */
 function backups(name: string): number {
-  return readdirSync(DEPLOY).filter((entry) => entry.startsWith(name + ".") && entry.endsWith("~")).length;
+  return readdirSync(DEPLOY).filter((entry) => entry.startsWith(name + ".") && entry.endsWith("~"))
+    .length;
 }
-const history = (key: string) => jqRaw(join(DEPLOY, "deployments/latest.json"), ["health_check", key]);
+const history = (key: string) =>
+  jqRaw(join(DEPLOY, "deployments/latest.json"), ["health_check", key]);
 
 out("--- case 1: a healthy deploy");
 await runCase({});
@@ -175,7 +236,12 @@ c.check(backups("docker-compose.yml") === 1, "one backup of docker-compose.yml i
 c.check(backups(".env") === 1, "one backup of .env is kept");
 c.log("the image that ran before is read", "inspect image memocards-app-prod", "calls.log");
 c.text("the summary shows Grafana as ready", "Grafana: READY ✅");
-c.count("Grafana is asked once, by its healthcheck state", "inspect health memocards-grafana-prod", "calls.log", 1);
+c.count(
+  "Grafana is asked once, by its healthcheck state",
+  "inspect health memocards-grafana-prod",
+  "calls.log",
+  1,
+);
 c.count("only the oldest image is removed (the previous one stays)", "^rmi ", "calls.log", 1);
 c.log("the oldest image is removed", "rmi eeeeeeeeeeee", "calls.log");
 c.check(history("postgres") === "healthy", "the deployment history records the PostgreSQL state");
@@ -185,18 +251,34 @@ else c.bad(`the deployment history records the HTTP health (${history("http_heal
 out("--- case 2: PostgreSQL never gets healthy, an image ran before");
 await runCase({ pg: "starting" });
 c.rcIs("the play fails", "fail");
-c.text("the gate names the container and the state", "memocards-postgres-prod is starting after 1 retries");
+c.text(
+  "the gate names the container and the state",
+  "memocards-postgres-prod is starting after 1 retries",
+);
 c.text("the rollback completes", "Deployment failed and rollback completed.");
-c.text("the summary names the restored image", `Restored image: ghcr.io/apolenkov/memocards:0.4 (${PREV_ID})`);
+c.text(
+  "the summary names the restored image",
+  `Restored image: ghcr.io/apolenkov/memocards:0.4 (${PREV_ID})`,
+);
 c.count("docker compose runs twice: deploy and rollback", "^compose ", "calls.log", 2);
 c.log("the rollback starts the old image by ID", `compose APP_IMAGE=${PREV_ID}`, "calls.log");
 c.file(".env is the old one afterwards", join(DEPLOY, ".env"), "OLD-ENV");
-c.file("docker-compose.yml is the old one afterwards", join(DEPLOY, "docker-compose.yml"), "OLD-COMPOSE");
+c.file(
+  "docker-compose.yml is the old one afterwards",
+  join(DEPLOY, "docker-compose.yml"),
+  "OLD-COMPOSE",
+);
 // The files that the second compose call (the rollback) found in the deploy directory.
-const composeCalls = readOr(join(fakeDir, "compose-files.log")).split(/^(?=== compose call)/m).filter((part) => part.startsWith("== compose call"));
+const composeCalls = readOr(join(fakeDir, "compose-files.log"))
+  .split(/^(?=== compose call)/m)
+  .filter((part) => part.startsWith("== compose call"));
 const lastCompose = composeCalls[1] ?? "";
-c.check(lastCompose.includes("OLD-ENV") && lastCompose.includes("OLD-COMPOSE") && !lastCompose.includes("services:"),
-  "the rollback compose call sees the old .env and the old docker-compose.yml");
+c.check(
+  lastCompose.includes("OLD-ENV") &&
+    lastCompose.includes("OLD-COMPOSE") &&
+    !lastCompose.includes("services:"),
+  "the rollback compose call sees the old .env and the old docker-compose.yml",
+);
 c.noText("the success summary is not printed", "Application Deployed Successfully");
 
 out("--- case 3: PostgreSQL never gets healthy on a first deploy");
@@ -219,13 +301,21 @@ await runCase({ tags: "config" });
 c.rcIs("the play succeeds", 0);
 c.text("the summary says the PostgreSQL state was not checked", "PostgreSQL: NOT CHECKED");
 c.count("docker compose is not started", "^compose ", "calls.log", 0);
-c.file("docker-compose.yml is replaced", join(DEPLOY, "docker-compose.yml"), catText(join(repo, "docker-compose.yml")));
+c.file(
+  "docker-compose.yml is replaced",
+  join(DEPLOY, "docker-compose.yml"),
+  catText(join(repo, "docker-compose.yml")),
+);
 
 out("--- case 6: ansible-playbook --tags history");
 await runCase({ tags: "history" });
 c.rcIs("the play succeeds", 0);
-c.check(history("postgres") === "unknown", "the deployment history says the PostgreSQL state is unknown");
-if (history("http_health") === "unknown") c.ok("the deployment history says the HTTP check did not run");
+c.check(
+  history("postgres") === "unknown",
+  "the deployment history says the PostgreSQL state is unknown",
+);
+if (history("http_health") === "unknown")
+  c.ok("the deployment history says the HTTP check did not run");
 else c.bad(`the deployment history says the HTTP check did not run (${history("http_health")})`);
 
 // The Grafana check only informs: the play goes on, the summary tells what was seen.
@@ -233,7 +323,12 @@ out("--- case 7: Grafana never gets healthy");
 await runCase({ grafana: "starting" });
 c.rcIs("the play succeeds", 0);
 c.text("the summary shows Grafana as not ready", "Grafana: NOT READY ⚠️");
-c.count("Grafana is asked twice (one retry)", "inspect health memocards-grafana-prod", "calls.log", 2);
+c.count(
+  "Grafana is asked twice (one retry)",
+  "inspect health memocards-grafana-prod",
+  "calls.log",
+  2,
+);
 c.text("the success summary is printed", "Application Deployed Successfully");
 
 out("--- case 8: Grafana is disabled");
@@ -248,7 +343,11 @@ await runCase({ appVersion: "0.2" });
 c.rcIs("the play succeeds", 0);
 c.text("the pinned tag is pulled", "stub pull of ghcr.io/apolenkov/memocards:0.2");
 c.noText("latest is not pulled", "stub pull of ghcr.io/apolenkov/memocards:latest");
-c.log("compose reads the pinned tag from .env", "APP_IMAGE=ghcr.io/apolenkov/memocards:0.2", "compose-files.log");
+c.log(
+  "compose reads the pinned tag from .env",
+  "APP_IMAGE=ghcr.io/apolenkov/memocards:0.2",
+  "compose-files.log",
+);
 
 // The documented dry run from infrastructure/ansible/README.md. The preflight probes are read-only and must run in check
 // mode (a command is skipped there by default, and the disk parse then fails on an empty stdout_lines); the deploy block

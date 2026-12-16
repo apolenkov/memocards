@@ -11,8 +11,20 @@
 // Needs: docker compose and ansible (found on PATH, or run through uvx or pipx).
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { capture, commandExists, err, errRaw, exit, lines, makeWork, out, readOr, ROOT, runToFile } from "./lib-check.ts";
-import { findAnsible } from "./lib-ansible.ts";
+import {
+  capture,
+  commandExists,
+  err,
+  errRaw,
+  exit,
+  lines,
+  makeWork,
+  out,
+  readOr,
+  ROOT,
+  runToFile,
+} from "./lib-check.ts";
+import { findAnsible, setupAnsible } from "./lib-ansible.ts";
 
 // A variable exported in the shell outranks the environment file and would make the compose checks fail.
 delete process.env.APP_IMAGE;
@@ -30,13 +42,15 @@ const { ansible } = await findAnsible("check-image-tag");
 
 const work = makeWork();
 const app = join(work, "app");
-Object.assign(process.env, {
-  ANSIBLE_HOME: join(work, ".ansible"), ANSIBLE_NOCOLOR: "1", ANSIBLE_LOCALHOST_WARNING: "False", ANSIBLE_INVENTORY_UNPARSED_WARNING: "False",
-});
+setupAnsible(work);
 
 // The compose files are copied next to the rendered environment file, the layout of /opt/memocards on the server.
 mkdirSync(app);
-for (const name of ["docker-compose.yml", "docker-compose.infrastructure.yml", "docker-compose.prod.yml"]) {
+for (const name of [
+  "docker-compose.yml",
+  "docker-compose.infrastructure.yml",
+  "docker-compose.prod.yml",
+]) {
   copyFileSync(join(ROOT, name), join(app, name));
 }
 
@@ -52,12 +66,33 @@ function report(name: string, expected: string, actual: string): void {
 
 // Renders env.prod.j2 with the real group_vars; extra is a JSON object of extra variables (--extra-vars outrank group_vars).
 async function renderEnv(extra: string): Promise<void> {
-  const dummies = '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
+  const dummies =
+    '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
   const log = join(work, "ansible.log");
-  const rc = await runToFile([...ansible, "localhost", "-i", "localhost,", "-c", "local", "-m", "ansible.builtin.template",
-    "-a", `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`,
-    "-e", `@${ANSIBLE_DIR}/inventory/group_vars/all.yml`, "-e", dummies, "-e", extra,
-    "-e", "ansible_python_interpreter=auto_silent"], log, { cwd: work });
+  const rc = await runToFile(
+    [
+      ...ansible,
+      "localhost",
+      "-i",
+      "localhost,",
+      "-c",
+      "local",
+      "-m",
+      "ansible.builtin.template",
+      "-a",
+      `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`,
+      "-e",
+      `@${ANSIBLE_DIR}/inventory/group_vars/all.yml`,
+      "-e",
+      dummies,
+      "-e",
+      extra,
+      "-e",
+      "ansible_python_interpreter=auto_silent",
+    ],
+    log,
+    { cwd: work },
+  );
   if (rc !== 0) {
     err("check-image-tag: ansible could not render the template:");
     errRaw(readOr(log));
@@ -67,20 +102,45 @@ async function renderEnv(extra: string): Promise<void> {
 
 /** docker compose ... config --format json | jq -r '.services.app.image' */
 async function composeImage(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
-  const result = await capture(["docker", "compose", ...args, "config", "--format", "json"], { cwd: app, env });
+  const result = await capture(["docker", "compose", ...args, "config", "--format", "json"], {
+    cwd: app,
+    env,
+  });
   let config: unknown;
   try {
     config = JSON.parse(result.stdout);
   } catch {
     return "";
   }
-  const image = (config as { services?: { app?: { image?: unknown } } } | null)?.services?.app?.image;
-  return image === undefined || image === null ? "null" : String(image);
+  const image = (config as { services?: { app?: { image?: unknown } } } | null)?.services?.app
+    ?.image;
+  return imageText(image);
+}
+
+function imageText(image: unknown): string {
+  if (image === undefined || image === null) return "null";
+  if (typeof image === "string") return image;
+  if (typeof image === "number" || typeof image === "boolean") return String(image);
+  return JSON.stringify(image);
 }
 
 // Image of the app service as docker compose resolves it for production, the way deploy.yml starts it.
-const prodImage = (env?: NodeJS.ProcessEnv) => composeImage(["-p", "memocards-prod", "-f", "docker-compose.yml",
-  "-f", "docker-compose.infrastructure.yml", "-f", "docker-compose.prod.yml", "--profile", "prod"], env);
+const prodImage = (env?: NodeJS.ProcessEnv) =>
+  composeImage(
+    [
+      "-p",
+      "memocards-prod",
+      "-f",
+      "docker-compose.yml",
+      "-f",
+      "docker-compose.infrastructure.yml",
+      "-f",
+      "docker-compose.prod.yml",
+      "--profile",
+      "prod",
+    ],
+    env,
+  );
 
 // Ansible variables to the image that docker compose runs.
 async function checkDeploy(name: string, extra: string, expected: string): Promise<void> {
@@ -92,10 +152,21 @@ await checkDeploy("defaults", "{}", `${REPO}:latest`);
 await checkDeploy("app_version=0.1", '{"app_version":"0.1"}', `${REPO}:0.1`);
 await checkDeploy("app_version is empty", '{"app_version":""}', `${REPO}:latest`);
 await checkDeploy("app_image with a tag", `{"app_image":"${REPO}:0.2"}`, `${REPO}:0.2`);
-await checkDeploy("tag in app_image wins over app_version", `{"app_image":"${REPO}:0.2","app_version":"0.1"}`, `${REPO}:0.2`);
-await checkDeploy("app_image with a digest", `{"app_image":"${REPO}@${DIGEST}"}`, `${REPO}@${DIGEST}`);
-await checkDeploy("registry with a port, app_version=0.3", '{"app_image":"localhost:5000/memocards","app_version":"0.3"}',
-  "localhost:5000/memocards:0.3");
+await checkDeploy(
+  "tag in app_image wins over app_version",
+  `{"app_image":"${REPO}:0.2","app_version":"0.1"}`,
+  `${REPO}:0.2`,
+);
+await checkDeploy(
+  "app_image with a digest",
+  `{"app_image":"${REPO}@${DIGEST}"}`,
+  `${REPO}@${DIGEST}`,
+);
+await checkDeploy(
+  "registry with a port, app_version=0.3",
+  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}',
+  "localhost:5000/memocards:0.3",
+);
 
 // A release tag carries dots and hyphens. It must arrive whole on every path: a reference that is split on
 // either character, or on the colon of a registry port, starts a different image.
@@ -103,10 +174,16 @@ const TAGS = ["v1.2.3-rc.1", "sha-abc1234"];
 for (const tag of TAGS) {
   await checkDeploy(`app_version=${tag}`, `{"app_version":"${tag}"}`, `${REPO}:${tag}`);
   await checkDeploy(`app_image tag ${tag}`, `{"app_image":"${REPO}:${tag}"}`, `${REPO}:${tag}`);
-  await checkDeploy(`registry with a port, ${tag}`, `{"app_image":"localhost:5000/memocards","app_version":"${tag}"}`,
-    `localhost:5000/memocards:${tag}`);
-  await checkDeploy(`registry with a port in app_image, ${tag}`, `{"app_image":"localhost:5000/memocards:${tag}"}`,
-    `localhost:5000/memocards:${tag}`);
+  await checkDeploy(
+    `registry with a port, ${tag}`,
+    `{"app_image":"localhost:5000/memocards","app_version":"${tag}"}`,
+    `localhost:5000/memocards:${tag}`,
+  );
+  await checkDeploy(
+    `registry with a port in app_image, ${tag}`,
+    `{"app_image":"localhost:5000/memocards:${tag}"}`,
+    `localhost:5000/memocards:${tag}`,
+  );
 }
 
 // The rollback (tasks/rollback.yml, imported by the rescue block of deploy.yml) starts the previous image with APP_IMAGE set
@@ -115,20 +192,38 @@ for (const tag of TAGS) {
 // names the failed release.
 await renderEnv('{"app_version":"0.9"}');
 report("rescue: .env names the failed release", `${REPO}:0.9`, await prodImage());
-report("rescue: APP_IMAGE=<image id> outranks .env", DIGEST, await prodImage({ ...process.env, APP_IMAGE: DIGEST }));
+report(
+  "rescue: APP_IMAGE=<image id> outranks .env",
+  DIGEST,
+  await prodImage({ ...process.env, APP_IMAGE: DIGEST }),
+);
 
 // The image line of docker-compose.yml alone, without the playbooks (local runs read env.sample copied to .env).
-const devImage = (envFile: string) => composeImage(["--env-file", envFile, "-f", "docker-compose.yml", "--profile", "dev"]);
-const unset = lines(readFileSync(join(ROOT, "env.sample"), "utf8")).filter((line) => !line.startsWith("APP_IMAGE="));
+const devImage = (envFile: string) =>
+  composeImage(["--env-file", envFile, "-f", "docker-compose.yml", "--profile", "dev"]);
+const unset = lines(readFileSync(join(ROOT, "env.sample"), "utf8")).filter(
+  (line) => !line.startsWith("APP_IMAGE="),
+);
 const writeEnv = (name: string, extra: string[]) => {
   writeFileSync(join(app, name), [...unset, ...extra].map((line) => line + "\n").join(""));
   return join(app, name);
 };
 writeEnv("unset.env", []);
-report("compose: env.sample as shipped", `${REPO}:latest`, await devImage(join(ROOT, "env.sample")));
-report("compose: APP_IMAGE unset, APP_VERSION=0.5", `${REPO}:0.5`, await devImage(writeEnv("version.env", ["APP_VERSION=0.5"])));
-report("compose: APP_IMAGE is a full reference, wins", `${REPO}:0.7`,
-  await devImage(writeEnv("full.env", [`APP_IMAGE=${REPO}:0.7`, "APP_VERSION=0.5"])));
+report(
+  "compose: env.sample as shipped",
+  `${REPO}:latest`,
+  await devImage(join(ROOT, "env.sample")),
+);
+report(
+  "compose: APP_IMAGE unset, APP_VERSION=0.5",
+  `${REPO}:0.5`,
+  await devImage(writeEnv("version.env", ["APP_VERSION=0.5"])),
+);
+report(
+  "compose: APP_IMAGE is a full reference, wins",
+  `${REPO}:0.7`,
+  await devImage(writeEnv("full.env", [`APP_IMAGE=${REPO}:0.7`, "APP_VERSION=0.5"])),
+);
 for (const tag of TAGS) {
   const version = writeEnv("version.env", [`APP_VERSION=${tag}`]);
   const full = writeEnv("full.env", [`APP_IMAGE=${REPO}:${tag}`]);
@@ -143,24 +238,33 @@ for (const tag of TAGS) {
 const bare = /\{\{ *app_image *\}\}|^ +app_image(_ref)? *: *[^ {]/;
 function grepTree(dir: string): string[] {
   const hits: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : 1,
+  )) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) hits.push(...grepTree(path));
-    else lines(readOr(path)).forEach((line, index) => { if (bare.test(line)) hits.push(`${path}:${index + 1}:${line}`); });
+    else
+      lines(readOr(path)).forEach((line, index) => {
+        if (bare.test(line)) hits.push(`${path}:${String(index + 1)}:${line}`);
+      });
   }
   return hits;
 }
 const hits = ["playbooks", "roles", "tasks"].flatMap((dir) => grepTree(join(ANSIBLE_DIR, dir)));
 if (hits.length > 0) {
   for (const hit of hits) out(hit);
-  out("FAIL  playbooks, roles and tasks must use app_image_ref and must not set app_image or app_image_ref (see the lines above)");
+  out(
+    "FAIL  playbooks, roles and tasks must use app_image_ref and must not set app_image or app_image_ref (see the lines above)",
+  );
   failures++;
 } else {
-  out(`ok    ${"playbooks, roles and tasks use app_image_ref".padEnd(52)} no bare app_image, no override`);
+  out(
+    `ok    ${"playbooks, roles and tasks use app_image_ref".padEnd(52)} no bare app_image, no override`,
+  );
 }
 
 if (failures !== 0) {
-  err(`check-image-tag: ${failures} check(s) failed`);
+  err(`check-image-tag: ${String(failures)} check(s) failed`);
   exit(1);
 }
 out("check-image-tag: all checks passed");

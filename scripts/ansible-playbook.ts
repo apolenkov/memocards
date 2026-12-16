@@ -7,7 +7,18 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { commandExists, err, exit, isFile, isReadable, onCleanup, outRaw, ROOT, run, setSignalExit } from "./lib-check.ts";
+import {
+  commandExists,
+  err,
+  exit,
+  isFile,
+  isReadable,
+  onCleanup,
+  outRaw,
+  ROOT,
+  run,
+  setSignalExit,
+} from "./lib-check.ts";
 import { ageDie, ageRequireAge, ageRequireIdentity, setProgram } from "./lib-age.ts";
 import { findAnsible } from "./lib-ansible.ts";
 
@@ -63,14 +74,18 @@ if (!PLAYBOOK.startsWith("/")) {
   } else if (isFile(join(ANSIBLE_DIR, "playbooks", PLAYBOOK))) {
     PLAYBOOK = `${ANSIBLE_DIR}/playbooks/${PLAYBOOK}`;
   } else {
-    ageDie(`no playbook at ${PLAYBOOK}, ${ANSIBLE_DIR}/${PLAYBOOK} or ${ANSIBLE_DIR}/playbooks/${PLAYBOOK}`);
+    ageDie(
+      `no playbook at ${PLAYBOOK}, ${ANSIBLE_DIR}/${PLAYBOOK} or ${ANSIBLE_DIR}/playbooks/${PLAYBOOK}`,
+    );
   }
 }
 
 ageRequireAge();
 const identity = ageRequireIdentity();
 if (!isReadable(SECRETS)) {
-  ageDie(`no age-encrypted secrets at ${SECRETS}; create it with scripts/ansible-secrets.sh edit (see infrastructure/ansible/README.md)`);
+  ageDie(
+    `no age-encrypted secrets at ${SECRETS}; create it with scripts/ansible-secrets.sh edit (see infrastructure/ansible/README.md)`,
+  );
 }
 
 let inventory = "";
@@ -80,21 +95,31 @@ if (isReadable(INVENTORY_AGE)) {
 } else if (isReadable(INVENTORY_PLAIN)) {
   inventory = INVENTORY_PLAIN;
 } else {
-  ageDie(`no inventory at ${INVENTORY_AGE || "<unset>"} or ${INVENTORY_PLAIN || "<unset>"}; create the age inventory from inventory/hosts.yml.example`);
+  ageDie(
+    `no inventory at ${INVENTORY_AGE || "<unset>"} or ${INVENTORY_PLAIN || "<unset>"}; create the age inventory from inventory/hosts.yml.example`,
+  );
 }
 
 for (const argument of args) {
-  if (argument === "-vvv" || argument.startsWith("-vvvv") || argument === "--diff" || argument === "-D") {
+  if (
+    argument === "-vvv" ||
+    argument.startsWith("-vvvv") ||
+    argument === "--diff" ||
+    argument === "-D"
+  ) {
     err(`warning: ${argument} can print decrypted values; do not use it with real secrets`);
   }
 }
 
 /** The directory and every directory and file below it. */
 function entriesBelow(dir: string): string[] {
-  return [dir, ...readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? entriesBelow(path) : [path];
-  })];
+  return [
+    dir,
+    ...readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      return entry.isDirectory() ? entriesBelow(path) : [path];
+    }),
+  ];
 }
 
 /** Every file below a directory. */
@@ -111,12 +136,23 @@ process.umask(0o077);
 onCleanup(() => {
   // find WORK -type f -exec shred -u {} + 2>/dev/null; synchronous, because this also runs at exit.
   const files = commandExists("shred") ? filesBelow(WORK) : [];
-  if (files.length > 0) spawnSync("shred", ["-u", ...files], { stdio: ["ignore", "ignore", "ignore"] });
+  if (files.length > 0)
+    spawnSync("shred", ["-u", ...files], { stdio: ["ignore", "ignore", "ignore"] });
   rmSync(WORK, { recursive: true, force: true });
 });
 setSignalExit(130);
 
-if (await run(["age", "--decrypt", "--identity", identity, "--output", join(WORK, "secrets.yml"), SECRETS]) !== 0) {
+if (
+  (await run([
+    "age",
+    "--decrypt",
+    "--identity",
+    identity,
+    "--output",
+    join(WORK, "secrets.yml"),
+    SECRETS,
+  ])) !== 0
+) {
   ageDie(`cannot decrypt ${SECRETS} with ${identity}`);
 }
 
@@ -125,10 +161,23 @@ if (inventoryTemp === "age") {
   // temporary directory, so its group_vars must travel with it; otherwise app_deploy_path, domain and the image
   // variables would disappear.
   mkdirSync(join(WORK, "inventory"), { recursive: true });
-  cpSync(join(ANSIBLE_DIR, "inventory/group_vars"), join(WORK, "inventory/group_vars"), { recursive: true });
+  cpSync(join(ANSIBLE_DIR, "inventory/group_vars"), join(WORK, "inventory/group_vars"), {
+    recursive: true,
+  });
   // cp -R under umask 077 gives private copies; cpSync keeps the source modes, so they are narrowed here.
-  for (const path of entriesBelow(join(WORK, "inventory/group_vars"))) chmodSync(path, statSync(path).mode & 0o700);
-  if (await run(["age", "--decrypt", "--identity", identity, "--output", join(WORK, "inventory/hosts.yml"), INVENTORY_AGE]) !== 0) {
+  for (const path of entriesBelow(join(WORK, "inventory/group_vars")))
+    chmodSync(path, statSync(path).mode & 0o700);
+  if (
+    (await run([
+      "age",
+      "--decrypt",
+      "--identity",
+      identity,
+      "--output",
+      join(WORK, "inventory/hosts.yml"),
+      INVENTORY_AGE,
+    ])) !== 0
+  ) {
     ageDie(`cannot decrypt ${INVENTORY_AGE} with ${identity}`);
   }
   inventory = join(WORK, "inventory/hosts.yml");
@@ -137,4 +186,8 @@ if (inventoryTemp === "age") {
 const { playbook } = await findAnsible("ansible-playbook");
 
 process.env.ANSIBLE_CONFIG = join(ANSIBLE_DIR, "ansible.cfg");
-exit(await run([...playbook, "-i", inventory, "-e", `@${WORK}/secrets.yml`, PLAYBOOK, ...args], { cwd: ANSIBLE_DIR }));
+exit(
+  await run([...playbook, "-i", inventory, "-e", `@${WORK}/secrets.yml`, PLAYBOOK, ...args], {
+    cwd: ANSIBLE_DIR,
+  }),
+);

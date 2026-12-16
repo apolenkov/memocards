@@ -4,7 +4,9 @@ import { commandExists, err, exit, isReadable } from "./lib-check.ts";
 
 let program = "script";
 // The name used in the messages: the basename of the script as it was invoked, as bash prints ${0##*/}.
-export function setProgram(invoked: string): void { program = invoked.slice(invoked.lastIndexOf("/") + 1); }
+export function setProgram(invoked: string): void {
+  program = invoked.slice(invoked.lastIndexOf("/") + 1);
+}
 
 export function ageDie(message: string): never {
   err(`${program}: ${message}`);
@@ -15,7 +17,7 @@ export function ageDie(message: string): never {
  * The age identity to use. AGE_IDENTITY wins even when it does not exist, so a typo fails closed instead of silently
  * falling back to another key. Without it, the owner's private dotfiles key and the age default are tried.
  */
-export function ageIdentity(): string | undefined {
+function ageIdentity(): string | undefined {
   const chosen = process.env.AGE_IDENTITY ?? "";
   if (chosen !== "") return chosen;
   const home = process.env.HOME ?? "";
@@ -29,7 +31,8 @@ export function ageIdentity(): string | undefined {
 
 export function ageRequireIdentity(): string {
   const identity = ageIdentity();
-  if (identity === undefined) ageDie("no age identity found; set AGE_IDENTITY or create ~/.config/age/memocards.txt");
+  if (identity === undefined)
+    ageDie("no age identity found; set AGE_IDENTITY or create ~/.config/age/memocards.txt");
   if (!isReadable(identity)) ageDie(`age identity is not readable: ${identity}`);
   return identity;
 }

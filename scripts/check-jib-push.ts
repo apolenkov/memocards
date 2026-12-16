@@ -28,18 +28,31 @@ chmodSync(join(work, "gradle-stub"), 0o755);
 writeFileSync(tracked, "committed\n");
 await git("init", "-q");
 await git("add", "Makefile", "gradle-stub", "tracked");
-await git("-c", "user.name=check", "-c", "user.email=check@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "init");
+await git(
+  "-c",
+  "user.name=check",
+  "-c",
+  "user.email=check@example.com",
+  "-c",
+  "commit.gpgsign=false",
+  "commit",
+  "-qm",
+  "init",
+);
 
 let failures = 0;
 async function check(name: string, expected: Outcome): Promise<void> {
   rmSync(calls, { force: true });
-  const rc = await runToFile(["make", "-C", work, "jib-push", "GRADLE=./gradle-stub"], join(work, "make.log"));
+  const rc = await runToFile(
+    ["make", "-C", work, "jib-push", "GRADLE=./gradle-stub"],
+    join(work, "make.log"),
+  );
   const actual: Outcome = existsSync(calls) ? "publishes" : "refuses";
   const passed = actual === expected && (expected === "publishes" ? rc === 0 : rc !== 0);
   if (passed) {
     out(`ok    ${name.padEnd(40)} ${actual}`);
   } else {
-    out(`FAIL  ${name.padEnd(40)} expected ${expected}, got ${actual} (make rc ${rc})`);
+    out(`FAIL  ${name.padEnd(40)} expected ${expected}, got ${actual} (make rc ${String(rc)})`);
     failures++;
   }
 }
@@ -54,7 +67,7 @@ await git("add", "tracked");
 await check("a staged change", "refuses");
 
 if (failures !== 0) {
-  err(`check-jib-push: ${failures} check(s) failed`);
+  err(`check-jib-push: ${String(failures)} check(s) failed`);
   exit(1);
 }
 out("check-jib-push: all checks passed");
