@@ -43,7 +43,7 @@
     "lint:css:fix": "stylelint \"src/main/resources/META-INF/resources/styles/**/*.css\" --fix",
     "lint:yaml": "yamllint 'infrastructure/ansible/**/*.yml'",
     "lint:yaml:fix": "prettier --write 'infrastructure/ansible/**/*.yml' && yamllint 'infrastructure/ansible/**/*.yml'",
-    "typecheck": "node node_modules/@typescript/native/bin/tsc -p tsconfig.json --pretty false",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc -p tsconfig.scripts.json --pretty false",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --check \"**/*.ts\"",
     "format:write": "prettier --write \"**/*.ts\"",

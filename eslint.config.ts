@@ -8,14 +8,14 @@ const LATIN_IDENTIFIER = "^[A-Za-z_$][A-Za-z0-9_$]*$";
 const CYRILLIC = "[\\u0400-\\u04FF]";
 
 export default defineConfig({
-  files: ["**/*.ts"],
+  files: ["eslint.config.ts", "knip.ts", "scripts/**/*.ts"],
   extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
   plugins: {
     sonarjs,
   },
   languageOptions: {
     parserOptions: {
-      projectService: true,
+      project: "tsconfig.scripts.json",
       tsconfigRootDir: import.meta.dirname,
     },
   },

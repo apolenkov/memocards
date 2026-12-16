@@ -22,5 +22,5 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["**/*.ts"]
+  "include": ["eslint.config.ts", "knip.ts", "scripts/**/*.ts"]
 }
