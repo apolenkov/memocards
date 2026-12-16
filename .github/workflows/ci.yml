@@ -2,15 +2,12 @@
 name: CI
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One group per pushed head commit, so a newer push does not cancel the run of an older one.
-# A repeated run of the same commit still replaces the earlier run of that commit.
+# One group per commit; a repeated manual run of the same commit replaces the earlier run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
