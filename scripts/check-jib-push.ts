@@ -8,7 +8,7 @@
 // Needs: git and make.
 import { chmodSync, copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { err, exit, makeWork, out, ROOT, run, runToFile } from "./lib-check.ts";
+import { capture, err, exit, makeWork, out, ROOT, run, runToFile } from "./lib-check.ts";
 
 type Outcome = "publishes" | "refuses";
 
@@ -16,9 +16,17 @@ const work = makeWork();
 const tracked = join(work, "tracked");
 const calls = join(work, "gradle-calls");
 
+// A caller that exports local Git variables must not direct the fixture commits to its own repository.
+const localVariables = await capture(["git", "rev-parse", "--local-env-vars"]);
+if (localVariables.rc !== 0) exit(localVariables.rc);
+const localNames = new Set(localVariables.stdout.split("\n").filter((name) => name !== ""));
+const gitEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !localNames.has(name)),
+);
+
 /** git -C WORK ARGS; a failing git ends the script with its status, as set -e does. */
 async function git(...args: string[]): Promise<void> {
-  const rc = await run(["git", "-C", work, ...args]);
+  const rc = await run(["git", "-C", work, ...args], { env: gitEnv });
   if (rc !== 0) exit(rc);
 }
 
@@ -26,7 +34,7 @@ copyFileSync(join(ROOT, "Makefile"), join(work, "Makefile"));
 writeFileSync(join(work, "gradle-stub"), '#!/bin/sh\necho "$@" >>gradle-calls\n');
 chmodSync(join(work, "gradle-stub"), 0o755);
 writeFileSync(tracked, "committed\n");
-await git("init", "-q");
+await git("init", "-q", "--template=");
 await git("add", "Makefile", "gradle-stub", "tracked");
 await git(
   "-c",
@@ -46,6 +54,7 @@ async function check(name: string, expected: Outcome): Promise<void> {
   const rc = await runToFile(
     ["make", "-C", work, "jib-push", "GRADLE=./gradle-stub"],
     join(work, "make.log"),
+    { env: gitEnv },
   );
   const actual: Outcome = existsSync(calls) ? "publishes" : "refuses";
   const passed = actual === expected && (expected === "publishes" ? rc === 0 : rc !== 0);
