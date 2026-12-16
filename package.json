@@ -23,6 +23,7 @@
     "jiti": "2.7.0",
     "jscpd": "5.4.3",
     "knip": "6.54.0",
+    "lefthook": "2.3.2",
     "magic-string": "1.4.5",
     "prettier": "3.10.2",
     "rollup-plugin-brotli": "3.1.0",
@@ -39,6 +40,7 @@
     "yaml-lint": "1.7.0"
   },
   "scripts": {
+    "prepare": "lefthook install",
     "lint:css": "stylelint \"src/main/resources/META-INF/resources/styles/**/*.css\"",
     "lint:css:fix": "stylelint \"src/main/resources/META-INF/resources/styles/**/*.css\" --fix",
     "lint:yaml": "yamllint 'infrastructure/ansible/**/*.yml'",

@@ -1,0 +1,29 @@
+# Hooks are installed on `npm ci` in a fresh clone.
+# Pre-commit: fast checks on changed files, within 10 seconds; the hook does not modify files.
+pre-commit:
+  parallel: true
+  commands:
+    eslint:
+      glob: "**/*.ts"
+      run: npx --no-install eslint --max-warnings 0 {staged_files}
+    prettier:
+      glob: "**/*.ts"
+      run: npx --no-install prettier --check {staged_files}
+    types:
+      run: npm run --silent typecheck
+    stylelint:
+      glob: "src/main/resources/META-INF/resources/styles/**/*.css"
+      run: npx --no-install stylelint {staged_files}
+    yamllint:
+      glob: "infrastructure/ansible/**/*.yml"
+      run: npx --no-install yamllint {staged_files}
+# Pre-push: the repository checks, within 1 minute.
+pre-push:
+  parallel: true
+  commands:
+    check:
+      run: npm run --silent check
+    stylelint:
+      run: npm run --silent lint:css
+    yamllint:
+      run: npm run --silent lint:yaml
