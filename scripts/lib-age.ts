@@ -2,14 +2,14 @@
 // Nothing here prints a secret.
 import { commandExists, err, exit, isReadable } from "./lib-check.ts";
 
-let program = "script";
+const state = { program: "script" };
 // The name used in the messages: the basename of the script as it was invoked, as bash prints ${0##*/}.
 export function setProgram(invoked: string): void {
-  program = invoked.slice(invoked.lastIndexOf("/") + 1);
+  state.program = invoked.slice(invoked.lastIndexOf("/") + 1);
 }
 
 export function ageDie(message: string): never {
-  err(`${program}: ${message}`);
+  err(`${state.program}: ${message}`);
   exit(2);
 }
 

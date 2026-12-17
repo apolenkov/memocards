@@ -285,6 +285,7 @@ tasks.jacocoTestReport {
         csv.required.set(false)
     }
     finalizedBy(tasks.named("jacocoTestCoverageVerification"))
+    finalizedBy("jacocoAllClassesCoverageVerification")
 }
 
 // Coverage gate on the business core (domain, model, service), measured on unit tests.
@@ -305,6 +306,27 @@ tasks.jacocoTestCoverageVerification {
             limit {
                 counter = "LINE"
                 minimum = "0.63".toBigDecimal()
+            }
+        }
+    }
+}
+
+// Coverage gate over all main classes, measured on unit tests; untested classes count as zero.
+// Raise the floor as coverage grows.
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
+    "jacocoAllClassesCoverageVerification",
+) {
+    group = JavaBasePlugin.VERIFICATION_GROUP
+    description = "Verifies line coverage over all main classes"
+    dependsOn(tasks.test)
+    sourceDirectories.setFrom(sourceSets["main"].allSource)
+    classDirectories.setFrom(sourceSets["main"].output.asFileTree)
+    executionData.setFrom(layout.buildDirectory.file("jacoco/test.exec"))
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.24".toBigDecimal()
             }
         }
     }

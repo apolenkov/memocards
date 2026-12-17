@@ -25,17 +25,24 @@ import { delimiter, join, resolve } from "node:path";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 
-const pause = new Int32Array(new SharedArrayBuffer(4));
-function writeAll(fd: number, text: string): void {
-  let buffer = Buffer.from(text);
-  while (buffer.length > 0) {
-    try {
-      buffer = buffer.subarray(writeSync(fd, buffer));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EAGAIN") throw error;
-      Atomics.wait(pause, 0, 0, 5);
-    }
+const SHARED_BUFFER_BYTES = 4;
+const WRITE_RETRY_WAIT_MS = 5;
+const EXIT_COMMAND_NOT_FOUND = 127;
+const EXIT_CANNOT_INVOKE = 126;
+const SIGNAL_EXIT_OFFSET = 128;
+const pause = new Int32Array(new SharedArrayBuffer(SHARED_BUFFER_BYTES));
+function writeOnce(fd: number, buffer: Buffer): Buffer {
+  try {
+    return buffer.subarray(writeSync(fd, buffer));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EAGAIN") throw error;
+    Atomics.wait(pause, 0, 0, WRITE_RETRY_WAIT_MS);
+    return buffer;
   }
+}
+function writeAll(fd: number, text: string): void {
+  let buffer: Buffer = Buffer.from(text);
+  while (buffer.length > 0) buffer = writeOnce(fd, buffer);
 }
 /** Writes text to stdout as it is. */
 export function outRaw(text: string): void {
@@ -55,14 +62,14 @@ export function err(line: string): void {
 }
 
 const cleanups: (() => void)[] = [];
-let cleaned = false;
+const cleanupState = { cleaned: false };
 /** Registers a step that runs once, in reverse order of registration, when the script ends for any reason. */
 export function onCleanup(step: () => void): void {
   cleanups.push(step);
 }
 function runCleanups(): void {
-  if (cleaned) return;
-  cleaned = true;
+  if (cleanupState.cleaned) return;
+  cleanupState.cleaned = true;
   for (const step of cleanups.reverse()) {
     try {
       step();
@@ -79,17 +86,25 @@ export function exit(code: number): never {
   process.exit(code);
 }
 
-let signalExit: number | undefined;
-let signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
-let pendingSignal: NodeJS.Signals | undefined;
-let current: ReturnType<typeof spawn> | undefined;
+interface SignalState {
+  exit: number | undefined;
+  handler: ((signal: NodeJS.Signals) => void) | undefined;
+  pending: NodeJS.Signals | undefined;
+  current: ReturnType<typeof spawn> | undefined;
+}
+const signalState: SignalState = {
+  exit: undefined,
+  handler: undefined,
+  pending: undefined,
+  current: undefined,
+};
 /** After this call a signal ends the script with the code (bash: trap 'exit CODE' HUP INT TERM). */
 export function setSignalExit(code: number): void {
-  signalExit = code;
+  signalState.exit = code;
 }
 /** Replaces the default reaction to a signal. */
 export function setSignalHandler(handler: (signal: NodeJS.Signals) => void): void {
-  signalHandler = handler;
+  signalState.handler = handler;
 }
 
 function signalNumber(signal: NodeJS.Signals): number {
@@ -98,87 +113,118 @@ function signalNumber(signal: NodeJS.Signals): number {
 }
 
 function endBySignal(signal: NodeJS.Signals): never {
-  if (signalExit !== undefined) exit(signalExit);
+  if (signalState.exit !== undefined) exit(signalState.exit);
   runCleanups();
   process.removeAllListeners(signal);
   process.kill(process.pid, signal);
-  process.exit(128 + signalNumber(signal));
+  process.exit(SIGNAL_EXIT_OFFSET + signalNumber(signal));
 }
 for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    if (signalHandler) {
-      signalHandler(signal);
+    if (signalState.handler) {
+      signalState.handler(signal);
       return;
     }
-    pendingSignal ??= signal;
+    signalState.pending ??= signal;
     // Like bash, wait for the running command and end after it, so a signal does not cut a deploy in half.
-    if (!current) endBySignal(signal);
+    if (!signalState.current) endBySignal(signal);
   });
 }
 
 /** A signal number as the exit status of a shell: 128 + n. */
 export function signalStatus(signal: NodeJS.Signals | null): number {
-  return 128 + (signal ? signalNumber(signal) : 0);
+  return SIGNAL_EXIT_OFFSET + (signal ? signalNumber(signal) : 0);
 }
 
-export type RunOptions = {
+export interface RunOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   stdio?: StdioOptions;
   input?: string;
-};
+}
+
+interface ChildResult {
+  rc: number;
+  stdout: string;
+}
+
+interface ChildLaunch {
+  program: string;
+  args: string[];
+  options: RunOptions;
+  stdio: StdioOptions;
+}
+
+type FinishChild = (rc: number) => void;
+
+interface SpawnErrorContext {
+  program: string;
+  stdio: StdioOptions;
+  finish: FinishChild;
+}
 
 /** Runs a command and resolves its exit status (128 + n after a signal, 127 when it cannot start). */
 export function run(command: string[], options: RunOptions = {}): Promise<number> {
   return runWithOutput(command, options).then((result) => result.rc);
 }
 
-function runWithOutput(
-  command: string[],
-  options: RunOptions,
-): Promise<{ rc: number; stdout: string }> {
+function reportSpawnError(error: NodeJS.ErrnoException, context: SpawnErrorContext): void {
+  // The message goes where the stderr of the command would go, as the shell prints it after the redirections.
+  const message =
+    error.code === "ENOENT"
+      ? `${context.program}: command not found\n`
+      : `${context.program}: ${error.message}\n`;
+  const target = Array.isArray(context.stdio) ? context.stdio[2] : context.stdio;
+  if (typeof target === "number") writeAll(target, message);
+  else if (target !== "ignore") errRaw(message);
+  context.finish(error.code === "ENOENT" ? EXIT_COMMAND_NOT_FOUND : EXIT_CANNOT_INVOKE);
+}
+
+function startChild(launch: ChildLaunch, done: (result: ChildResult) => void): void {
+  const { program, args, options, stdio } = launch;
+  const child = spawn(program, args, {
+    cwd: options.cwd,
+    env: options.env ?? process.env,
+    stdio,
+  });
+  signalState.current = child;
+  const chunks: Buffer[] = [];
+  child.stdout?.on("data", (chunk: Buffer) => {
+    chunks.push(chunk);
+  });
+  if (options.input !== undefined) child.stdin?.end(options.input);
+  let settled = false;
+  const finish = (rc: number): void => {
+    if (settled) return;
+    settled = true;
+    if (signalState.current === child) signalState.current = undefined;
+    if (signalState.pending) endBySignal(signalState.pending);
+    done({ rc, stdout: Buffer.concat(chunks).toString("utf8") });
+  };
+  child.on("error", (error: NodeJS.ErrnoException) => {
+    reportSpawnError(error, { program, stdio, finish });
+  });
+  child.on("close", (code, signal) => {
+    finish(code ?? signalStatus(signal));
+  });
+}
+
+function runWithOutput(command: string[], options: RunOptions): Promise<ChildResult> {
   const [program, ...args] = command;
-  if (program === undefined) return Promise.resolve({ rc: 127, stdout: "" });
+  if (program === undefined) {
+    return Promise.resolve({ rc: EXIT_COMMAND_NOT_FOUND, stdout: "" });
+  }
   const stdio = options.stdio ?? "inherit";
   return new Promise((done) => {
-    const child = spawn(program, args, {
-      cwd: options.cwd,
-      env: options.env ?? process.env,
-      stdio,
-    });
-    current = child;
-    const chunks: Buffer[] = [];
-    child.stdout?.on("data", (chunk: Buffer) => {
-      chunks.push(chunk);
-    });
-    if (options.input !== undefined) child.stdin?.end(options.input);
-    let settled = false;
-    const finish = (rc: number) => {
-      if (settled) return;
-      settled = true;
-      if (current === child) current = undefined;
-      if (pendingSignal) endBySignal(pendingSignal);
-      done({ rc, stdout: Buffer.concat(chunks).toString("utf8") });
-    };
-    child.on("error", (error: NodeJS.ErrnoException) => {
-      // The message goes where the stderr of the command would go, as the shell prints it after the redirections.
-      const message =
-        error.code === "ENOENT"
-          ? `${program}: command not found\n`
-          : `${program}: ${error.message}\n`;
-      const target = Array.isArray(stdio) ? stdio[2] : stdio;
-      if (typeof target === "number") writeAll(target, message);
-      else if (target !== "ignore") errRaw(message);
-      finish(error.code === "ENOENT" ? 127 : 126);
-    });
-    child.on("close", (code, signal) => {
-      finish(code ?? signalStatus(signal));
-    });
+    startChild({ program, args, options, stdio }, done);
   });
 }
 
 /** Runs a command with its stdout captured, like $(...): trailing newlines are dropped. stderr goes to stderr or a file. */
-export async function capture(command: string[], options: RunOptions & { stderr?: string } = {}) {
+export async function capture(
+  command: string[],
+  options: RunOptions & { stderr?: string } = {},
+): Promise<ChildResult> {
   const stderr = options.stderr ?? "inherit";
   const fd = stderr === "inherit" || stderr === "ignore" ? undefined : openSync(stderr, "w");
   try {
@@ -204,21 +250,24 @@ export async function runToFile(
   }
 }
 
-let captureDir: string | undefined;
-let captureCount = 0;
+interface CaptureState {
+  dir: string | undefined;
+  count: number;
+}
+const captureState: CaptureState = { dir: undefined, count: 0 };
 /** Runs a command like OUT="$(cmd 2>&1)": stdout and stderr in order, trailing newlines dropped. */
 export async function runMerged(
   command: string[],
   options: RunOptions = {},
 ): Promise<{ rc: number; out: string }> {
-  if (!captureDir) {
+  if (captureState.dir === undefined) {
     const dir = mkdtempSync(join(tmpdir(), "memocards-capture."));
-    captureDir = dir;
+    captureState.dir = dir;
     onCleanup(() => {
       rmSync(dir, { recursive: true, force: true });
     });
   }
-  const file = join(captureDir, `out-${String(++captureCount)}`);
+  const file = join(captureState.dir, `out-${String(++captureState.count)}`);
   const rc = await runToFile(command, file, options);
   const text = readFileSync(file, "utf8");
   rmSync(file, { force: true });
@@ -234,6 +283,14 @@ export function makeWork(prefix = join(tmpdir(), "tmp.")): string {
   return dir;
 }
 
+/** Non-empty string value or the fallback, like the shell parameter expansion ${NAME:-fallback}. */
+export function nonEmptyOr(value: string | undefined, fallback: string): string {
+  return value === undefined || value === "" ? fallback : value;
+}
+/** Environment value or the fallback, treating an empty value as unset. */
+export function envOr(name: string, fallback: string): string {
+  return nonEmptyOr(process.env[name], fallback);
+}
 /** command -v NAME: an executable file of that name on PATH. */
 export function commandExists(name: string): boolean {
   if (name.includes("/")) return isExecutable(name);
@@ -303,6 +360,10 @@ export function oneLine(text: string): string {
 export function squeeze(text: string): string {
   return text.replace(/[ \n]+/g, " ");
 }
+function jqNext(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== "object") return undefined;
+  return (value as Record<string, unknown>)[key];
+}
 /** jq -r PATH FILE 2>/dev/null for a path of object keys: "" when the file is not JSON, "null" when the key is missing. */
 export function jqRaw(file: string, keys: string[]): string {
   let value: unknown;
@@ -311,11 +372,7 @@ export function jqRaw(file: string, keys: string[]): string {
   } catch {
     return "";
   }
-  for (const key of keys)
-    value =
-      value !== null && typeof value === "object"
-        ? (value as Record<string, unknown>)[key]
-        : undefined;
+  for (const key of keys) value = jqNext(value, key);
   if (value === undefined || value === null) return "null";
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }

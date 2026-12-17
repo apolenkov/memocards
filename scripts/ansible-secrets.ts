@@ -14,7 +14,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
-import { exit, isFile, isReadable, onCleanup, out, outRaw, ROOT, run } from "./lib-check.ts";
+
 import {
   ageDie,
   ageRequireAge,
@@ -22,6 +22,12 @@ import {
   ageRequireRecipients,
   setProgram,
 } from "./lib-age.ts";
+import { envOr, exit, isFile, isReadable, onCleanup, out, outRaw, ROOT, run } from "./lib-check.ts";
+
+const PRIVATE_DIR_MODE = 0o700;
+const PRIVATE_FILE_MODE = 0o600;
+const PUBLIC_FILE_MODE = 0o644;
+const PRIVATE_UMASK = 0o077;
 
 const USAGE = `Creates, edits and checks the age-encrypted deployment files. It never prints a secret and never takes one as a
 command line argument: values go through $EDITOR into a private temporary file.
@@ -42,9 +48,9 @@ const [invoked = "ansible-secrets.sh", ...argv] = process.argv.slice(2);
 setProgram(invoked);
 
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
-const DEFAULT_FILE = process.env.MEMOCARDS_SECRETS_AGE || join(ANSIBLE_DIR, "secrets.yml.age");
+const DEFAULT_FILE = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
 const DEFAULT_TEMPLATE = join(ANSIBLE_DIR, "secrets.yml.example");
-const RECIPIENTS = process.env.MEMOCARDS_AGE_RECIPIENTS || join(ANSIBLE_DIR, "age-recipients.txt");
+const RECIPIENTS = envOr("MEMOCARDS_AGE_RECIPIENTS", join(ANSIBLE_DIR, "age-recipients.txt"));
 
 const REQUIRED = [
   "secret_db_password",
@@ -55,11 +61,10 @@ const REQUIRED = [
   "secret_test_user_password",
 ];
 
-let trapDir = "";
-let trapFile = "";
+const temporary = { dir: "", file: "" };
 onCleanup(() => {
-  if (trapDir) rmSync(trapDir, { recursive: true, force: true });
-  if (trapFile) rmSync(trapFile, { force: true });
+  if (temporary.dir) rmSync(temporary.dir, { recursive: true, force: true });
+  if (temporary.file) rmSync(temporary.file, { force: true });
 });
 
 // Validates a YAML file without printing its values: python3 with PyYAML reads it.
@@ -124,9 +129,9 @@ async function validateYaml(path: string, mode: "secrets" | "yaml"): Promise<voi
 
 /** A private temporary directory: mode 0700, and files created after it get 0600. */
 function privateDir(kind: string): string {
-  const dir = mkdtempSync(`${process.env.TMPDIR || "/tmp"}/memocards-${kind}.`);
-  chmodSync(dir, 0o700);
-  process.umask(0o077);
+  const dir = mkdtempSync(`${envOr("TMPDIR", "/tmp")}/memocards-${kind}.`);
+  chmodSync(dir, PRIVATE_DIR_MODE);
+  process.umask(PRIVATE_UMASK);
   return dir;
 }
 
@@ -137,7 +142,7 @@ function move(source: string, target: string): void {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
     copyFileSync(source, target);
-    chmodSync(target, 0o644);
+    chmodSync(target, PUBLIC_FILE_MODE);
     unlinkSync(source);
   }
 }
@@ -148,18 +153,68 @@ async function must(command: string[]): Promise<void> {
   if (rc !== 0) exit(rc);
 }
 
+interface OptionContext {
+  allowed: readonly string[];
+  command: string;
+}
+
+interface OptionPair {
+  name: string;
+  value: string;
+}
+
+function parseOption(
+  args: readonly string[],
+  index: number,
+  context: OptionContext,
+): OptionPair | undefined {
+  const name = args[index];
+  if (name === undefined) return undefined;
+  if (!context.allowed.includes(name)) ageDie(`unknown argument for ${context.command}: ${name}`);
+  const value = args[index + 1];
+  if (value === undefined) ageDie(`${name} needs a path`);
+  return { name, value };
+}
+
 /** Reads --file and --template options; allowed names the options of the command. */
 function options(args: string[], allowed: string[], command: string): Record<string, string> {
   const found: Record<string, string> = {};
   for (let i = 0; i < args.length; i += 2) {
-    const name = args[i];
-    const value = args[i + 1];
-    if (name === undefined) ageDie(`${command} needs an option`);
-    if (!allowed.includes(name)) ageDie(`unknown argument for ${command}: ${name}`);
-    if (value === undefined) ageDie(`${name} needs a path`);
-    found[name] = value;
+    const pair = parseOption(args, i, { allowed, command });
+    if (pair === undefined) ageDie(`${command} needs an option`);
+    found[pair.name] = pair.value;
   }
   return found;
+}
+
+async function preparePlain(file: string, template: string, plain: string): Promise<void> {
+  if (isFile(file)) {
+    const identity = ageRequireIdentity();
+    if ((await run(["age", "--decrypt", "--identity", identity, "--output", plain, file])) !== 0) {
+      ageDie(`cannot decrypt ${file} with ${identity}`);
+    }
+    return;
+  }
+  if (!isReadable(template)) ageDie(`no file at ${file} and no template at ${template}`);
+  copyFileSync(template, plain);
+  chmodSync(plain, PRIVATE_FILE_MODE);
+}
+
+function editorWords(): string[] {
+  // $EDITOR is split into words, as the shell does with an unquoted variable.
+  return envOr("EDITOR", "vi")
+    .split(/[ \t\n]+/)
+    .filter((word) => word !== "");
+}
+
+function validationMode(file: string): "secrets" | "yaml" {
+  const name = file.slice(file.replace(/\/+$/, "").lastIndexOf("/") + 1);
+  return name.startsWith("secrets") ? "secrets" : "yaml";
+}
+
+async function encryptTo(input: string, output: string): Promise<void> {
+  await must(["age", "--encrypt", "--recipients-file", RECIPIENTS, "--output", output, input]);
+  chmodSync(output, PUBLIC_FILE_MODE);
 }
 
 async function cmdEdit(args: string[]): Promise<void> {
@@ -170,30 +225,17 @@ async function cmdEdit(args: string[]): Promise<void> {
   ageRequireRecipients(RECIPIENTS);
 
   const work = privateDir("edit");
-  trapDir = work;
+  temporary.dir = work;
   const plain = join(work, "plain");
-  if (isFile(file)) {
-    const identity = ageRequireIdentity();
-    if ((await run(["age", "--decrypt", "--identity", identity, "--output", plain, file])) !== 0) {
-      ageDie(`cannot decrypt ${file} with ${identity}`);
-    }
-  } else {
-    if (!isReadable(template)) ageDie(`no file at ${file} and no template at ${template}`);
-    copyFileSync(template, plain);
-    chmodSync(plain, 0o600);
-  }
-
-  // $EDITOR is split into words, as the shell does with an unquoted variable.
-  const editor = (process.env.EDITOR || "vi").split(/[ \t\n]+/).filter((word) => word !== "");
-  if ((await run([...editor, plain])) !== 0)
+  await preparePlain(file, template, plain);
+  const editor = editorWords();
+  if ((await run([...editor, plain])) !== 0) {
     ageDie(`editor exited with an error; ${file} is unchanged`);
-
-  const name = file.slice(file.replace(/\/+$/, "").lastIndexOf("/") + 1);
-  await validateYaml(plain, name.startsWith("secrets") ? "secrets" : "yaml");
+  }
+  await validateYaml(plain, validationMode(file));
 
   const output = join(work, "output.age");
-  await must(["age", "--encrypt", "--recipients-file", RECIPIENTS, "--output", output, plain]);
-  chmodSync(output, 0o644);
+  await encryptTo(plain, output);
   move(output, file);
   out(`ok: updated ${file}`);
 }
@@ -206,7 +248,7 @@ async function cmdCheck(args: string[]): Promise<void> {
 
   const identity = ageRequireIdentity();
   const work = privateDir("secrets");
-  trapDir = work;
+  temporary.dir = work;
   const plain = join(work, "plain");
   if ((await run(["age", "--decrypt", "--identity", identity, "--output", plain, file])) !== 0) {
     ageDie(`cannot decrypt ${file} with ${identity}`);
@@ -227,11 +269,10 @@ async function cmdEncrypt(args: string[]): Promise<void> {
   await validateYaml(input, "yaml");
 
   const temp = `${output}.tmp.${String(process.pid)}`;
-  trapFile = temp;
-  await must(["age", "--encrypt", "--recipients-file", RECIPIENTS, "--output", temp, input]);
-  chmodSync(temp, 0o644);
+  temporary.file = temp;
+  await encryptTo(input, temp);
   move(temp, output);
-  trapFile = "";
+  temporary.file = "";
   out(`ok: wrote ${output}`);
 }
 

@@ -11,6 +11,8 @@
 // Needs: ansible-core (found on PATH, or run through uvx or pipx).
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 import {
   err,
   exit,
@@ -22,9 +24,11 @@ import {
   runToFile,
   tailFileToStderr,
 } from "./lib-check.ts";
-import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
-import { Checks } from "./lib-expect.ts";
+import { createChecks } from "./lib-expect.ts";
 
+const TAIL_LINES = 15;
+const CALLS_LOG = "calls.log";
+const PLAY_SUCCEEDS = "the play succeeds";
 const { playbook } = await findAnsible("check-monitoring-diagnostics");
 const work = makeWork();
 
@@ -68,7 +72,7 @@ if (PORT === undefined) {
   exit(2);
 }
 const lastRun = join(work, "last-run.log");
-const c = new Checks(fakeDir, lastRun);
+const c = createChecks(fakeDir, lastRun);
 const playOptions = () => ({
   cwd: join(ans, "playbooks"),
   env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
@@ -88,38 +92,39 @@ if (
   err(
     "check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run",
   );
-  tailFileToStderr(gateOut, 15);
+  tailFileToStderr(gateOut, TAIL_LINES);
   exit(2);
+}
+
+function playArguments(name: string, options: readonly string[]): string[] {
+  return [
+    ...playbook,
+    "-i",
+    "../inventory/flow-hosts.ini",
+    name,
+    "-e",
+    `@${ans}/secrets.yml`,
+    "-e",
+    "ansible_become=false",
+    "-e",
+    "ansible_host=localhost",
+    "-e",
+    "domain=example.test",
+    "-e",
+    `app_deploy_path=${DEPLOY}`,
+    "-e",
+    `app_port=${String(PORT)}`,
+    "-e",
+    "wait_retries=1",
+    "-e",
+    "wait_delay=0",
+    ...options,
+  ];
 }
 
 // Runs a playbook of the copy against the fake docker; the output is kept on one line.
 async function play(name: string, ...options: string[]): Promise<void> {
-  const result = await runMerged(
-    [
-      ...playbook,
-      "-i",
-      "../inventory/flow-hosts.ini",
-      name,
-      "-e",
-      `@${ans}/secrets.yml`,
-      "-e",
-      "ansible_become=false",
-      "-e",
-      "ansible_host=localhost",
-      "-e",
-      "domain=example.test",
-      "-e",
-      `app_deploy_path=${DEPLOY}`,
-      "-e",
-      `app_port=${String(PORT)}`,
-      "-e",
-      "wait_retries=1",
-      "-e",
-      "wait_delay=0",
-      ...options,
-    ],
-    playOptions(),
-  );
+  const result = await runMerged(playArguments(name, options), playOptions());
   c.rc = result.rc;
   writeFileSync(lastRun, result.out + "\n");
   c.output = oneLine(result.out);
@@ -143,21 +148,21 @@ state("seq.health.memocards-docker-socket-proxy", "healthy\n");
 state("seq.health.memocards-grafana-prod", "healthy\n");
 state("seq.status.memocards-traefik", "running\n");
 await monitoring();
-c.rcIs("the play succeeds", 0);
+c.rcIs(PLAY_SUCCEEDS, 0);
 c.log(
   "the socket proxy is asked by its healthcheck state",
   "inspect health memocards-docker-socket-proxy",
-  "calls.log",
+  CALLS_LOG,
 );
 c.log(
   "Grafana is asked by its healthcheck state",
   "inspect health memocards-grafana-prod",
-  "calls.log",
+  CALLS_LOG,
 );
 c.log(
   "Traefik has no healthcheck, it is asked by its status",
   "inspect status memocards-traefik",
-  "calls.log",
+  CALLS_LOG,
 );
 c.text("the summary shows the Traefik state", "Traefik: running");
 c.text("the summary shows the socket proxy state", "Docker Socket Proxy: healthy (security layer)");
@@ -170,19 +175,24 @@ state("seq.health.memocards-grafana-prod", "starting\n");
 state("seq.status.memocards-traefik", "restarting\n");
 await monitoring();
 c.rcIs("the play still succeeds (the waits only inform)", 0);
-c.count(
-  "the socket proxy is asked twice (one retry)",
-  "inspect health memocards-docker-socket-proxy",
-  "calls.log",
-  2,
-);
-c.count(
-  "Grafana is asked twice (one retry)",
-  "inspect health memocards-grafana-prod",
-  "calls.log",
-  2,
-);
-c.count("Traefik is asked twice (one retry)", "inspect status memocards-traefik", "calls.log", 2);
+c.count({
+  name: "the socket proxy is asked twice (one retry)",
+  pattern: "inspect health memocards-docker-socket-proxy",
+  file: CALLS_LOG,
+  want: 2,
+});
+c.count({
+  name: "Grafana is asked twice (one retry)",
+  pattern: "inspect health memocards-grafana-prod",
+  file: CALLS_LOG,
+  want: 2,
+});
+c.count({
+  name: "Traefik is asked twice (one retry)",
+  pattern: "inspect status memocards-traefik",
+  file: CALLS_LOG,
+  want: 2,
+});
 c.text("the summary shows the Traefik state", "Traefik: restarting");
 c.text(
   "the summary shows the socket proxy state",
@@ -209,8 +219,13 @@ await play(
   "--skip-tags",
   "config,deploy,routes",
 );
-c.rcIs("the play succeeds", 0);
-c.count("no container is asked", "^inspect ", "calls.log", 0);
+c.rcIs(PLAY_SUCCEEDS, 0);
+c.count({
+  name: "no container is asked",
+  pattern: "^inspect ",
+  file: CALLS_LOG,
+  want: 0,
+});
 c.text("the summary says nothing was checked", "Traefik: not checked");
 
 // Diagnostics: the whole playbook. The fake docker has no ps and no stats, so those tasks end with an error that the play
@@ -226,11 +241,11 @@ state(
 );
 state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
 await play("diagnostics.yml");
-c.rcIs("the play succeeds", 0);
+c.rcIs(PLAY_SUCCEEDS, 0);
 c.log(
   "the logs are asked with docker's own arguments",
   "logs --tail 100 memocards-app-prod",
-  "calls.log",
+  CALLS_LOG,
 );
 c.text("the first log line is shown", "FAKE-APP-LOG-1");
 c.text("the second log line is shown", "FAKE-APP-LOG-2");
@@ -251,14 +266,14 @@ c.text("the summary says the port is listening", "Port Listening: Yes");
 c.log(
   "sh -c gets its script as one argument",
   "exec memocards-app-prod sh -c nc -zv postgres 5432 2>&1 || echo 'Database connection failed' [argc=5]",
-  "calls.log",
+  CALLS_LOG,
 );
 c.text("the database check output is shown", "fake sh -c output");
 
 out("--- diagnostics 2: no container, nothing listens");
 fresh();
 await play("diagnostics.yml");
-c.rcIs("the play succeeds", 0);
+c.rcIs(PLAY_SUCCEEDS, 0);
 c.text("the log fallback is shown", "Could not retrieve logs");
 c.text("the environment fallback is shown", "Could not retrieve environment");
 c.text("the port fallback is shown", `Port ${String(PORT)} not listening`);

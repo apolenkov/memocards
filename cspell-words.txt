@@ -1,0 +1,16 @@
+bak
+bashism
+bashisms
+fds
+healthcheck
+jdk
+memocards
+nocolor
+pipefail
+pipx
+redirections
+rmi
+sed
+tlnp
+uvx
+vaadin

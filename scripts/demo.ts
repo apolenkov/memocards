@@ -16,13 +16,16 @@ import {
   statSync,
 } from "node:fs";
 import { parseEnv } from "node:util";
+
 import {
   capture,
   commandExists,
+  envOr,
   err,
   exit,
   isExecutable,
   isFile,
+  nonEmptyOr,
   out,
   outRaw,
   ROOT,
@@ -34,6 +37,12 @@ import {
   tailFileToStderr,
 } from "./lib-check.ts";
 
+const EXIT_COMMAND_NOT_FOUND = 127;
+const READY_DELAY_MS = 1000;
+const HEALTH_ATTEMPTS = 120;
+const HEALTH_DELAY_MS = 2000;
+const TAIL_LINES = 40;
+
 process.chdir(ROOT);
 const quiet = { stdio: ["inherit", "ignore", "ignore"] as ("inherit" | "ignore")[] };
 
@@ -44,18 +53,22 @@ async function must(command: string[]): Promise<void> {
 }
 
 // --- Java 21 (on macOS pick it via java_home, without touching the shell profile)
+async function javaHomeFromSystem(): Promise<string | undefined> {
+  if (!isExecutable("/usr/libexec/java_home")) return undefined;
+  const found = await capture(["/usr/libexec/java_home", "-v", "21"], { stderr: "ignore" });
+  return found.rc === 0 ? found.stdout : undefined;
+}
+
+async function javaHomeFromBrew(): Promise<string | undefined> {
+  if (!commandExists("brew")) return undefined;
+  // Homebrew formula openjdk@21 is keg-only and not visible to java_home
+  const prefix = await capture(["brew", "--prefix", "openjdk@21"], { stderr: "ignore" });
+  const home = `${prefix.stdout}/libexec/openjdk.jdk/Contents/Home`;
+  return prefix.rc === 0 && isExecutable(`${home}/bin/java`) ? home : undefined;
+}
+
 async function javaHome(): Promise<string | undefined> {
-  if (isExecutable("/usr/libexec/java_home")) {
-    const found = await capture(["/usr/libexec/java_home", "-v", "21"], { stderr: "ignore" });
-    if (found.rc === 0) return found.stdout;
-  }
-  if (commandExists("brew")) {
-    // Homebrew formula openjdk@21 is keg-only and not visible to java_home
-    const prefix = await capture(["brew", "--prefix", "openjdk@21"], { stderr: "ignore" });
-    const home = `${prefix.stdout}/libexec/openjdk.jdk/Contents/Home`;
-    if (prefix.rc === 0 && isExecutable(`${home}/bin/java`)) return home;
-  }
-  return undefined;
+  return (await javaHomeFromSystem()) ?? (await javaHomeFromBrew());
 }
 const home = await javaHome();
 if (home !== undefined) process.env.JAVA_HOME = home;
@@ -77,14 +90,14 @@ if (!isFile(".env")) {
   copyFileSync("env.sample", ".env");
   out("Created .env from env.sample");
 }
-const portArgument = process.env.SERVER_PORT || ""; // a port given on the command line wins over .env
+const portArgument = envOr("SERVER_PORT", ""); // a port given on the command line wins over .env
 Object.assign(process.env, parseEnv(readFileSync(".env", "utf8")));
 const env = process.env;
-const PORT = portArgument || env.SERVER_PORT || "8080";
+const PORT = nonEmptyOr(portArgument, nonEmptyOr(env.SERVER_PORT, "8080"));
 const URL = `http://localhost:${PORT}`;
 
 // --- port must be free
-const listening = (port: string | number) =>
+const listening = (port: string | number): Promise<boolean> =>
   run(["lsof", "-nP", `-iTCP:${String(port)}`, "-sTCP:LISTEN"], quiet).then((rc) => rc === 0);
 if (await listening(PORT)) {
   err(`Port ${PORT} is busy. Stop the process on it or run: SERVER_PORT=8081 make demo`);
@@ -102,19 +115,25 @@ const COMPOSE = [
   "--profile",
   "dev",
 ];
-let dbPort = env.POSTGRES_PORT || "5432";
-if ((await capture([...COMPOSE, "ps", "-q", "postgres"], { stderr: "ignore" })).stdout === "") {
-  while (await listening(dbPort)) dbPort = String(Number(dbPort) + 1);
-} else {
+async function mappedDbPort(): Promise<string> {
   const mapped = await capture([...COMPOSE, "port", "postgres", "5432"]);
   if (mapped.rc !== 0) exit(mapped.rc);
-  dbPort = mapped.stdout
+  return mapped.stdout
     .split("\n")
     .map((line) => line.replace(/.*:/, ""))
     .join("\n");
 }
+async function selectDbPort(initial: string): Promise<string> {
+  if ((await capture([...COMPOSE, "ps", "-q", "postgres"], { stderr: "ignore" })).stdout !== "") {
+    return mappedDbPort();
+  }
+  let dbPort = initial;
+  while (await listening(dbPort)) dbPort = String(Number(dbPort) + 1);
+  return dbPort;
+}
+const dbPort = await selectDbPort(nonEmptyOr(env.POSTGRES_PORT, "5432"));
 env.POSTGRES_PORT = dbPort;
-const DB_NAME = env.DB_NAME || "memocards";
+const DB_NAME = nonEmptyOr(env.DB_NAME, "memocards");
 const DB_JDBC_URL = `jdbc:postgresql://localhost:${dbPort}/${DB_NAME}`;
 out(`Starting PostgreSQL on 127.0.0.1:${dbPort}...`);
 await must([...COMPOSE, "up", "-d", "postgres"]);
@@ -127,22 +146,42 @@ while (
       "postgres",
       "pg_isready",
       "-U",
-      env.DB_USER || "memocards_user",
+      nonEmptyOr(env.DB_USER, "memocards_user"),
       "-d",
       DB_NAME,
     ],
     quiet,
   )) !== 0
 ) {
-  await sleep(1000);
+  await sleep(READY_DELAY_MS);
 }
 out("PostgreSQL is ready.");
 
 // --- application jar (production UI bundle, no dev tools)
 out("Building application jar (first run takes a few minutes)...");
 await must(["./gradlew", "bootJar", "-Pvaadin.productionMode=true", "--console=plain", "-q"]);
-let jar = "";
-let jarTime = 0;
+function isJarCandidate(path: string, name: string): boolean {
+  return isFile(path) && !name.endsWith("-plain.jar");
+}
+function jarTimestamp(path: string, name: string): number {
+  return isJarCandidate(path, name) ? statSync(path).mtimeMs : -1;
+}
+function isBetterJar(current: string, time: number, currentTime: number): boolean {
+  return time >= 0 && (current === "" || time > currentTime);
+}
+function findApplicationJar(jars: readonly string[]): string {
+  let jar = "";
+  let jarTime = 0;
+  for (const name of jars) {
+    const path = `build/libs/${name}`;
+    const time = jarTimestamp(path, name);
+    if (isBetterJar(jar, time, jarTime)) {
+      jar = path;
+      jarTime = time;
+    }
+  }
+  return jar;
+}
 const jars = (() => {
   try {
     return readdirSync("build/libs")
@@ -152,15 +191,7 @@ const jars = (() => {
     return [];
   }
 })();
-for (const name of jars) {
-  const path = `build/libs/${name}`;
-  if (!isFile(path) || name.endsWith("-plain.jar")) continue;
-  const time = statSync(path).mtimeMs;
-  if (jar === "" || time > jarTime) {
-    jar = path;
-    jarTime = time;
-  }
-}
+const jar = findApplicationJar(jars);
 if (jar === "") {
   err("No application jar in build/libs");
   exit(1);
@@ -188,16 +219,16 @@ const app = spawn(
   { stdio: ["ignore", log, log] },
 );
 closeSync(log);
-let appStatus: number | undefined;
+const appState: { status: number | undefined } = { status: undefined };
 const appEnded = new Promise<number>((done) => {
   app.on("error", (error) => {
     err(`${JAVA}: ${error.message}`);
-    appStatus = 127;
-    done(127);
+    appState.status = EXIT_COMMAND_NOT_FOUND;
+    done(EXIT_COMMAND_NOT_FOUND);
   });
   app.on("exit", (code, signal) => {
-    appStatus = code ?? signalStatus(signal);
-    done(appStatus);
+    appState.status = code ?? signalStatus(signal);
+    done(appState.status);
   });
 });
 
@@ -205,7 +236,7 @@ const appEnded = new Promise<number>((done) => {
 async function stop(code: number): Promise<never> {
   out("");
   out("Stopping application...");
-  if (appStatus === undefined) app.kill();
+  if (appState.status === undefined) app.kill();
   await appEnded;
   exit(code);
 }
@@ -213,27 +244,35 @@ setSignalHandler((signal) => {
   void stop(signalStatus(signal));
 });
 
-const healthy = () => run(["curl", "-fsS", `${URL}/actuator/health`], quiet).then((rc) => rc === 0);
-for (let i = 0; i < 120; i++) {
-  if (await healthy()) break;
-  if (appStatus !== undefined) {
+const healthy = (): Promise<boolean> =>
+  run(["curl", "-fsS", `${URL}/actuator/health`], quiet).then((rc) => rc === 0);
+async function ensureApplicationRunning(): Promise<void> {
+  if (appState.status !== undefined) {
     err("Application exited. Last log lines:");
-    tailFileToStderr("logs/demo-console.log", 40);
+    tailFileToStderr("logs/demo-console.log", TAIL_LINES);
     await stop(1);
   }
-  await sleep(2000);
 }
-if (!(await healthy())) {
+async function failUnhealthy(): Promise<never> {
   err("Application did not become healthy, see logs/demo-console.log");
-  await stop(1);
+  return stop(1);
 }
+async function waitForHealth(): Promise<void> {
+  for (let i = 0; i < HEALTH_ATTEMPTS; i++) {
+    if (await healthy()) break;
+    await ensureApplicationRunning();
+    await sleep(HEALTH_DELAY_MS);
+  }
+  if (!(await healthy())) await failUnhealthy();
+}
+await waitForHealth();
 
 outRaw(`
   Memocards is running: ${URL}
 
   Demo users:
-    user@example.com  / ${env.DEMO_USER_PASSWORD || "user"}
-    admin@example.com / ${env.DEMO_ADMIN_PASSWORD || "admin"}
+    user@example.com  / ${nonEmptyOr(env.DEMO_USER_PASSWORD, "user")}
+    admin@example.com / ${nonEmptyOr(env.DEMO_ADMIN_PASSWORD, "admin")}
 
   Logs: logs/demo-console.log (password reset links are written there)
   Stop: Ctrl+C here, then "make demo-stop" to stop PostgreSQL (data volume is kept).

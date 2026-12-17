@@ -11,6 +11,8 @@
 // Needs: ansible-core (found on PATH, or run through uvx or pipx). No docker, no host, no network.
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 import {
   err,
   exit,
@@ -23,9 +25,20 @@ import {
   squeeze,
   tailToStderr,
 } from "./lib-check.ts";
-import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
+
+type WaitCase = readonly [
+  name: string,
+  field: string,
+  answers: string,
+  want: string,
+  text: string,
+  calls: string,
+  extra: string,
+];
 
 const TASKS = join(ROOT, "infrastructure/ansible/tasks/wait_container.yml");
+const NAME_WIDTH = 52;
+const TAIL_LINES = 12;
 const { playbook } = await findAnsible("check-container-wait");
 
 const work = makeWork();
@@ -55,61 +68,78 @@ writeFileSync(
 `,
 );
 
-let failures = 0;
+const state = { failures: 0 };
 
-// name, field (health or status), answers of docker separated by spaces, expected result of the play (0 or fail), text
-// that the output must contain, expected number of docker calls, extra variables as JSON
-async function checkWait(
-  name: string,
-  field: string,
-  answers: string,
-  want: string,
-  text: string,
-  calls: string,
-  extra: string,
-): Promise<void> {
+function isFakeStateEntry(entry: string): boolean {
+  return entry.startsWith("seq.") || entry.startsWith("n.") || entry === "calls.log";
+}
+
+function clearFakeState(): void {
   for (const entry of readdirSync(fakeDir)) {
-    if (entry.startsWith("seq.") || entry.startsWith("n.") || entry === "calls.log")
-      rmSync(join(fakeDir, entry), { force: true });
-  }
-  writeFileSync(join(fakeDir, `seq.${field}.memocards-test`), answers.replaceAll(" ", "\n") + "\n");
-  const { rc, out: output } = await runMerged(
-    [
-      ...playbook,
-      "test.yml",
-      "-e",
-      extra,
-      "-e",
-      "wait_container=memocards-test",
-      "-e",
-      `wait_field=${field}`,
-      "-e",
-      "wait_delay=0",
-    ],
-    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` } },
-  );
-  // grep -c "^inspect FIELD memocards-test$" calls.log 2>/dev/null || true: empty when there is no log.
-  const log = join(fakeDir, "calls.log");
-  const callsLine = `inspect ${field} memocards-test`;
-  const got = existsSync(log)
-    ? String(lines(readOr(log)).filter((line) => line === callsLine).length)
-    : "";
-  if ((want === "0") === (rc === 0)) {
-    if (squeeze(output).includes(text) && got === calls) {
-      out(`ok    ${name.padEnd(52)} docker calls: ${got}`);
-    } else {
-      out(`FAIL  ${name.padEnd(52)} want text "${text}" and ${calls} calls, got ${got} calls`);
-      tailToStderr(output, 12);
-      failures++;
-    }
-  } else {
-    out(`FAIL  ${name.padEnd(52)} play rc ${String(rc)}, wanted ${want}`);
-    tailToStderr(output, 12);
-    failures++;
+    if (isFakeStateEntry(entry)) rmSync(join(fakeDir, entry), { force: true });
   }
 }
 
-const checks: [string, string, string, string, string, string, string][] = [
+function writeAnswers(field: string, answers: string): void {
+  writeFileSync(join(fakeDir, `seq.${field}.memocards-test`), answers.replaceAll(" ", "\n") + "\n");
+}
+
+function waitArguments(field: string, extra: string): string[] {
+  return [
+    ...playbook,
+    "test.yml",
+    "-e",
+    extra,
+    "-e",
+    "wait_container=memocards-test",
+    "-e",
+    `wait_field=${field}`,
+    "-e",
+    "wait_delay=0",
+  ];
+}
+
+function runWait(field: string, extra: string): Promise<{ rc: number; out: string }> {
+  return runMerged(waitArguments(field, extra), {
+    cwd: work,
+    env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
+  });
+}
+
+// grep -c "^inspect FIELD memocards-test$" calls.log 2>/dev/null || true: empty when there is no log.
+function countWaitCalls(field: string): string {
+  const log = join(fakeDir, "calls.log");
+  if (!existsSync(log)) return "";
+  const callsLine = `inspect ${field} memocards-test`;
+  return String(lines(readOr(log)).filter((line) => line === callsLine).length);
+}
+
+function reportWaitFailure(name: string, line: string, output: string): void {
+  out(`FAIL  ${name.padEnd(NAME_WIDTH)} ${line}`);
+  tailToStderr(output, TAIL_LINES);
+  state.failures++;
+}
+
+// name, field (health or status), answers of docker separated by spaces, expected result of the play (0 or fail), text
+// that the output must contain, expected number of docker calls, extra variables as JSON
+async function checkWait(test: WaitCase): Promise<void> {
+  const [name, field, answers, want, text, calls, extra] = test;
+  clearFakeState();
+  writeAnswers(field, answers);
+  const { rc, out: output } = await runWait(field, extra);
+  const got = countWaitCalls(field);
+  if ((want === "0") !== (rc === 0)) {
+    reportWaitFailure(name, `play rc ${String(rc)}, wanted ${want}`, output);
+    return;
+  }
+  if (squeeze(output).includes(text) && got === calls) {
+    out(`ok    ${name.padEnd(NAME_WIDTH)} docker calls: ${got}`);
+    return;
+  }
+  reportWaitFailure(name, `want text "${text}" and ${calls} calls, got ${got} calls`, output);
+}
+
+const checks: readonly WaitCase[] = [
   [
     "healthy at once",
     "health",
@@ -210,10 +240,10 @@ const checks: [string, string, string, string, string, string, string][] = [
     '{"wait_ok_states": ["healthy", "running"], "wait_retries": 4}',
   ],
 ];
-for (const args of checks) await checkWait(...args);
+for (const test of checks) await checkWait(test);
 
-if (failures !== 0) {
-  err(`check-container-wait: ${String(failures)} check(s) failed`);
+if (state.failures !== 0) {
+  err(`check-container-wait: ${String(state.failures)} check(s) failed`);
   exit(1);
 }
 out("check-container-wait: all checks passed");

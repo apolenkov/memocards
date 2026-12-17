@@ -7,20 +7,30 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
+import { ageDie, ageRequireAge, ageRequireIdentity, setProgram } from "./lib-age.ts";
+import { findAnsible } from "./lib-ansible.ts";
 import {
   commandExists,
+  envOr,
   err,
   exit,
   isFile,
   isReadable,
+  nonEmptyOr,
   onCleanup,
   outRaw,
   ROOT,
   run,
   setSignalExit,
 } from "./lib-check.ts";
-import { ageDie, ageRequireAge, ageRequireIdentity, setProgram } from "./lib-age.ts";
-import { findAnsible } from "./lib-ansible.ts";
+
+const PRIVATE_DIR_MODE = 0o700;
+const PRIVATE_UMASK = 0o077;
+const SIGNAL_EXIT_CODE = 130;
+const GROUP_VARS_DIR = "inventory/group_vars";
+const INVENTORY_HOSTS = "inventory/hosts.yml";
+const INVENTORY_HOSTS_AGE = "inventory/hosts.yml.age";
 
 const USAGE = `Runs any Ansible playbook with the age-encrypted production secrets and inventory.
 
@@ -42,73 +52,37 @@ An explicit inventory override wins over the default of the other kind: MEMOCARD
 file, MEMOCARDS_INVENTORY over the default age file. The check script relies on that when a real hosts.yml.age sits
 next to its throwaway plain inventory.`;
 
-const [invoked = "ansible-playbook.sh", ...args] = process.argv.slice(2);
-setProgram(invoked);
-
-const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
-const SECRETS = process.env.MEMOCARDS_SECRETS_AGE || join(ANSIBLE_DIR, "secrets.yml.age");
-let INVENTORY_AGE: string;
-let INVENTORY_PLAIN: string;
-if (process.env.MEMOCARDS_INVENTORY_AGE) {
-  INVENTORY_AGE = process.env.MEMOCARDS_INVENTORY_AGE;
-  INVENTORY_PLAIN = "";
-} else if (process.env.MEMOCARDS_INVENTORY) {
-  INVENTORY_AGE = "";
-  INVENTORY_PLAIN = process.env.MEMOCARDS_INVENTORY;
-} else {
-  INVENTORY_AGE = join(ANSIBLE_DIR, "inventory/hosts.yml.age");
-  INVENTORY_PLAIN = join(ANSIBLE_DIR, "inventory/hosts.yml");
+interface InventoryPaths {
+  age: string;
+  plain: string;
 }
 
-if (args.length < 1) {
-  outRaw(USAGE);
-  exit(2);
+interface InventoryChoice {
+  useAge: boolean;
+  path: string;
 }
-let PLAYBOOK = args.shift() as string;
 
-if (!PLAYBOOK.startsWith("/")) {
-  if (isFile(PLAYBOOK)) {
-    PLAYBOOK = join(resolve(dirname(PLAYBOOK)), PLAYBOOK.slice(PLAYBOOK.lastIndexOf("/") + 1));
-  } else if (isFile(join(ANSIBLE_DIR, PLAYBOOK))) {
-    PLAYBOOK = `${ANSIBLE_DIR}/${PLAYBOOK}`;
-  } else if (isFile(join(ANSIBLE_DIR, "playbooks", PLAYBOOK))) {
-    PLAYBOOK = `${ANSIBLE_DIR}/playbooks/${PLAYBOOK}`;
-  } else {
-    ageDie(
-      `no playbook at ${PLAYBOOK}, ${ANSIBLE_DIR}/${PLAYBOOK} or ${ANSIBLE_DIR}/playbooks/${PLAYBOOK}`,
-    );
+function resolveInventoryPaths(): InventoryPaths {
+  const ageOverride = process.env.MEMOCARDS_INVENTORY_AGE;
+  const plainOverride = process.env.MEMOCARDS_INVENTORY;
+  if (ageOverride !== undefined && ageOverride !== "") {
+    return { age: ageOverride, plain: "" };
   }
-}
-
-ageRequireAge();
-const identity = ageRequireIdentity();
-if (!isReadable(SECRETS)) {
-  ageDie(
-    `no age-encrypted secrets at ${SECRETS}; create it with scripts/ansible-secrets.sh edit (see infrastructure/ansible/README.md)`,
-  );
-}
-
-let inventory = "";
-let inventoryTemp = "";
-if (isReadable(INVENTORY_AGE)) {
-  inventoryTemp = "age";
-} else if (isReadable(INVENTORY_PLAIN)) {
-  inventory = INVENTORY_PLAIN;
-} else {
-  ageDie(
-    `no inventory at ${INVENTORY_AGE || "<unset>"} or ${INVENTORY_PLAIN || "<unset>"}; create the age inventory from inventory/hosts.yml.example`,
-  );
-}
-
-for (const argument of args) {
-  if (
-    argument === "-vvv" ||
-    argument.startsWith("-vvvv") ||
-    argument === "--diff" ||
-    argument === "-D"
-  ) {
-    err(`warning: ${argument} can print decrypted values; do not use it with real secrets`);
+  if (plainOverride !== undefined && plainOverride !== "") {
+    return { age: "", plain: plainOverride };
   }
+  return {
+    age: join(ANSIBLE_DIR, INVENTORY_HOSTS_AGE),
+    plain: join(ANSIBLE_DIR, INVENTORY_HOSTS),
+  };
+}
+
+function chooseInventory(paths: InventoryPaths): InventoryChoice {
+  if (isReadable(paths.age)) return { useAge: true, path: paths.age };
+  if (isReadable(paths.plain)) return { useAge: false, path: paths.plain };
+  ageDie(
+    `no inventory at ${nonEmptyOr(paths.age, "<unset>")} or ${nonEmptyOr(paths.plain, "<unset>")}; create the age inventory from inventory/hosts.yml.example`,
+  );
 }
 
 /** The directory and every directory and file below it. */
@@ -122,17 +96,101 @@ function entriesBelow(dir: string): string[] {
   ];
 }
 
-/** Every file below a directory. */
-function filesBelow(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? filesBelow(path) : entry.isFile() ? [path] : [];
-  });
+function childFile(entry: { isDirectory(): boolean; isFile(): boolean }, path: string): string[] {
+  if (entry.isDirectory()) return filesBelow(path);
+  if (entry.isFile()) return [path];
+  return [];
 }
 
-const WORK = mkdtempSync(`${process.env.TMPDIR || "/tmp"}/memocards-ansible.`);
-chmodSync(WORK, 0o700);
-process.umask(0o077);
+/** Every file below a directory. */
+function filesBelow(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    childFile(entry, join(dir, entry.name)),
+  );
+}
+
+function resolvePlaybook(input: string): string {
+  if (input.startsWith("/")) return input;
+  if (isFile(input)) {
+    return join(resolve(dirname(input)), input.slice(input.lastIndexOf("/") + 1));
+  }
+  if (isFile(join(ANSIBLE_DIR, input))) return `${ANSIBLE_DIR}/${input}`;
+  if (isFile(join(ANSIBLE_DIR, "playbooks", input))) return `${ANSIBLE_DIR}/playbooks/${input}`;
+  ageDie(`no playbook at ${input}, ${ANSIBLE_DIR}/${input} or ${ANSIBLE_DIR}/playbooks/${input}`);
+}
+
+function warnVerboseArguments(playbookArgs: readonly string[]): void {
+  for (const argument of playbookArgs) {
+    if (
+      argument === "-vvv" ||
+      argument.startsWith("-vvvv") ||
+      argument === "--diff" ||
+      argument === "-D"
+    ) {
+      err(`warning: ${argument} can print decrypted values; do not use it with real secrets`);
+    }
+  }
+}
+
+async function decryptFile(identity: string, source: string, output: string): Promise<void> {
+  const rc = await run(["age", "--decrypt", "--identity", identity, "--output", output, source]);
+  if (rc !== 0) ageDie(`cannot decrypt ${source} with ${identity}`);
+}
+
+function copyInventoryGroupVars(work: string): void {
+  mkdirSync(join(work, "inventory"), { recursive: true });
+  cpSync(join(ANSIBLE_DIR, GROUP_VARS_DIR), join(work, GROUP_VARS_DIR), { recursive: true });
+  // cp -R under umask 077 gives private copies; cpSync keeps the source modes, so they are narrowed here.
+  for (const path of entriesBelow(join(work, GROUP_VARS_DIR))) {
+    chmodSync(path, statSync(path).mode & PRIVATE_DIR_MODE);
+  }
+}
+
+async function resolveInventory(
+  choice: InventoryChoice,
+  work: string,
+  identity: string,
+): Promise<string> {
+  if (!choice.useAge) return choice.path;
+  // Ansible loads group_vars from the directory next to the inventory file. The decrypted inventory lives in a
+  // temporary directory, so its group_vars must travel with it; otherwise app_deploy_path, domain and the image
+  // variables would disappear.
+  copyInventoryGroupVars(work);
+  const output = join(work, INVENTORY_HOSTS);
+  await decryptFile(identity, choice.path, output);
+  return output;
+}
+
+const [invoked = "ansible-playbook.sh", ...args] = process.argv.slice(2);
+setProgram(invoked);
+
+const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
+const SECRETS = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
+
+if (args.length < 1) {
+  outRaw(USAGE);
+  exit(2);
+}
+const firstArgument = args.shift();
+if (firstArgument === undefined) {
+  outRaw(USAGE);
+  exit(2);
+}
+const PLAYBOOK = resolvePlaybook(firstArgument);
+
+ageRequireAge();
+const identity = ageRequireIdentity();
+if (!isReadable(SECRETS)) {
+  ageDie(
+    `no age-encrypted secrets at ${SECRETS}; create it with scripts/ansible-secrets.sh edit (see infrastructure/ansible/README.md)`,
+  );
+}
+const inventoryChoice = chooseInventory(resolveInventoryPaths());
+warnVerboseArguments(args);
+
+const WORK = mkdtempSync(`${envOr("TMPDIR", "/tmp")}/memocards-ansible.`);
+chmodSync(WORK, PRIVATE_DIR_MODE);
+process.umask(PRIVATE_UMASK);
 onCleanup(() => {
   // find WORK -type f -exec shred -u {} + 2>/dev/null; synchronous, because this also runs at exit.
   const files = commandExists("shred") ? filesBelow(WORK) : [];
@@ -140,48 +198,10 @@ onCleanup(() => {
     spawnSync("shred", ["-u", ...files], { stdio: ["ignore", "ignore", "ignore"] });
   rmSync(WORK, { recursive: true, force: true });
 });
-setSignalExit(130);
+setSignalExit(SIGNAL_EXIT_CODE);
 
-if (
-  (await run([
-    "age",
-    "--decrypt",
-    "--identity",
-    identity,
-    "--output",
-    join(WORK, "secrets.yml"),
-    SECRETS,
-  ])) !== 0
-) {
-  ageDie(`cannot decrypt ${SECRETS} with ${identity}`);
-}
-
-if (inventoryTemp === "age") {
-  // Ansible loads group_vars from the directory next to the inventory file. The decrypted inventory lives in a
-  // temporary directory, so its group_vars must travel with it; otherwise app_deploy_path, domain and the image
-  // variables would disappear.
-  mkdirSync(join(WORK, "inventory"), { recursive: true });
-  cpSync(join(ANSIBLE_DIR, "inventory/group_vars"), join(WORK, "inventory/group_vars"), {
-    recursive: true,
-  });
-  // cp -R under umask 077 gives private copies; cpSync keeps the source modes, so they are narrowed here.
-  for (const path of entriesBelow(join(WORK, "inventory/group_vars")))
-    chmodSync(path, statSync(path).mode & 0o700);
-  if (
-    (await run([
-      "age",
-      "--decrypt",
-      "--identity",
-      identity,
-      "--output",
-      join(WORK, "inventory/hosts.yml"),
-      INVENTORY_AGE,
-    ])) !== 0
-  ) {
-    ageDie(`cannot decrypt ${INVENTORY_AGE} with ${identity}`);
-  }
-  inventory = join(WORK, "inventory/hosts.yml");
-}
+await decryptFile(identity, SECRETS, join(WORK, "secrets.yml"));
+const inventory = await resolveInventory(inventoryChoice, WORK, identity);
 
 const { playbook } = await findAnsible("ansible-playbook");
 

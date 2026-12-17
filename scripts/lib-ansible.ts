@@ -5,17 +5,23 @@
 // picks the interpreter, for a version that does not run on the newest Python.
 import { copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { capture, commandExists, err, exit, out, ROOT } from "./lib-check.ts";
 import { makeFakeDocker } from "./lib-fake-docker.ts";
 
-export type Ansible = { ansible: string[]; playbook: string[] };
+const ANSIBLE_PLAYBOOK = "ansible-playbook";
 
-export type AnsibleEnvironment = {
+export interface Ansible {
+  ansible: string[];
+  playbook: string[];
+}
+
+export interface AnsibleEnvironment {
   fakeDir?: string;
   retry?: boolean;
   config?: boolean;
   extraEnv?: Readonly<Record<string, string>>;
-};
+}
 
 /** Sets the Ansible environment of a check script and, when requested, writes its temporary ansible.cfg. */
 export function setupAnsible(work: string, setup: AnsibleEnvironment = {}): void {
@@ -44,7 +50,11 @@ export function setupFakeDocker(
   return fakeDir;
 }
 
-export type AnsibleCopy = { repo: string; ans: string; source: string };
+export interface AnsibleCopy {
+  repo: string;
+  ans: string;
+  source: string;
+}
 
 /** Copies the Ansible tree and a local inventory for a check script working in a temporary folder. */
 export function copyAnsibleForCheck(work: string): AnsibleCopy {
@@ -63,30 +73,35 @@ export function copyAnsibleForCheck(work: string): AnsibleCopy {
   return { repo, ans, source };
 }
 
+function findAnsibleCommands(spec: string, chosen: string, name: string): Ansible {
+  if (chosen === "" && commandExists("ansible")) {
+    return { ansible: ["ansible"], playbook: [ANSIBLE_PLAYBOOK] };
+  }
+  if (commandExists("uvx")) {
+    return {
+      ansible: ["uvx", "--from", spec, "ansible"],
+      playbook: ["uvx", "--from", spec, ANSIBLE_PLAYBOOK],
+    };
+  }
+  if (commandExists("pipx")) {
+    return {
+      ansible: ["pipx", "run", "--spec", spec, "ansible"],
+      playbook: ["pipx", "run", "--spec", spec, ANSIBLE_PLAYBOOK],
+    };
+  }
+  err(`${name}: ansible, uvx or pipx is required`);
+  exit(2);
+}
+
 /** Picks the commands and prints them with the version; name is the calling script, used in messages. */
 export async function findAnsible(name: string): Promise<Ansible> {
   const chosen = process.env.ANSIBLE_CORE_SPEC ?? "";
   const spec = chosen || "ansible-core>=2.15";
-  let found: Ansible;
-  if (chosen === "" && commandExists("ansible")) {
-    found = { ansible: ["ansible"], playbook: ["ansible-playbook"] };
-  } else if (commandExists("uvx")) {
-    found = {
-      ansible: ["uvx", "--from", spec, "ansible"],
-      playbook: ["uvx", "--from", spec, "ansible-playbook"],
-    };
-  } else if (commandExists("pipx")) {
-    found = {
-      ansible: ["pipx", "run", "--spec", spec, "ansible"],
-      playbook: ["pipx", "run", "--spec", spec, "ansible-playbook"],
-    };
-  } else {
-    err(`${name}: ansible, uvx or pipx is required`);
-    exit(2);
-  }
+  const found = findAnsibleCommands(spec, chosen, name);
   const version = (
     await capture([...found.ansible, "--version"], { stderr: "ignore" })
   ).stdout.split("\n")[0];
-  out(`${name}: ansible command: ${found.ansible.join(" ")} (${version || "version unknown"})`);
+  const versionLabel = version === undefined || version === "" ? "version unknown" : version;
+  out(`${name}: ansible command: ${found.ansible.join(" ")} (${versionLabel})`);
   return found;
 }

@@ -8,9 +8,15 @@
 // Needs: git and make.
 import { chmodSync, copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { capture, err, exit, makeWork, out, ROOT, run, runToFile } from "./lib-check.ts";
 
 type Outcome = "publishes" | "refuses";
+
+const GRADLE_STUB = "gradle-stub";
+const EXECUTABLE_MODE = 0o755;
+const NAME_WIDTH = 40;
+const state = { failures: 0 };
 
 const work = makeWork();
 const tracked = join(work, "tracked");
@@ -31,11 +37,11 @@ async function git(...args: string[]): Promise<void> {
 }
 
 copyFileSync(join(ROOT, "Makefile"), join(work, "Makefile"));
-writeFileSync(join(work, "gradle-stub"), '#!/bin/sh\necho "$@" >>gradle-calls\n');
-chmodSync(join(work, "gradle-stub"), 0o755);
+writeFileSync(join(work, GRADLE_STUB), '#!/bin/sh\necho "$@" >>gradle-calls\n');
+chmodSync(join(work, GRADLE_STUB), EXECUTABLE_MODE);
 writeFileSync(tracked, "committed\n");
 await git("init", "-q", "--template=");
-await git("add", "Makefile", "gradle-stub", "tracked");
+await git("add", "Makefile", GRADLE_STUB, "tracked");
 await git(
   "-c",
   "user.name=check",
@@ -48,7 +54,6 @@ await git(
   "init",
 );
 
-let failures = 0;
 async function check(name: string, expected: Outcome): Promise<void> {
   rmSync(calls, { force: true });
   const rc = await runToFile(
@@ -59,10 +64,12 @@ async function check(name: string, expected: Outcome): Promise<void> {
   const actual: Outcome = existsSync(calls) ? "publishes" : "refuses";
   const passed = actual === expected && (expected === "publishes" ? rc === 0 : rc !== 0);
   if (passed) {
-    out(`ok    ${name.padEnd(40)} ${actual}`);
+    out(`ok    ${name.padEnd(NAME_WIDTH)} ${actual}`);
   } else {
-    out(`FAIL  ${name.padEnd(40)} expected ${expected}, got ${actual} (make rc ${String(rc)})`);
-    failures++;
+    out(
+      `FAIL  ${name.padEnd(NAME_WIDTH)} expected ${expected}, got ${actual} (make rc ${String(rc)})`,
+    );
+    state.failures++;
   }
 }
 
@@ -75,8 +82,8 @@ await check("a changed tracked file", "refuses");
 await git("add", "tracked");
 await check("a staged change", "refuses");
 
-if (failures !== 0) {
-  err(`check-jib-push: ${String(failures)} check(s) failed`);
+if (state.failures !== 0) {
+  err(`check-jib-push: ${String(state.failures)} check(s) failed`);
   exit(1);
 }
 out("check-jib-push: all checks passed");
