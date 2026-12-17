@@ -336,8 +336,9 @@ class CardJdbcAdapterIntegrationTest extends BaseIntegrationTest {
 
 ### Test Coverage
 
-CI fails when line coverage of all main classes drops below 24%
-(`jacocoTestCoverageVerification`, measured on unit tests). Classes without tests count as zero.
+CI fails when line coverage of the `domain`, `model` and `service` packages drops below 63%
+(`jacocoTestCoverageVerification`, measured on unit tests), or when line coverage of all main
+classes drops below 24% (`JacocoCoverageVerification`, untested classes count as zero).
 
 - New service code comes with unit tests.
 - A change to SQL comes with an integration test on PostgreSQL (Testcontainers).

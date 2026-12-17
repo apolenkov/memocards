@@ -36,7 +36,7 @@ The page adds no decision of its own and does not say who typed a given line. Se
 | Every third-party GitHub Action is pinned to a commit SHA; the PR branch name goes through `env`, not into the script text | commit `e4dfc81` (#2) | Commit message: a fork controls the branch name. |
 | Dependabot runs monthly; version updates of the npm, Gradle and GitHub Actions entries land in one grouped pull request per run, and their security updates are grouped per ecosystem; the Docker Compose images have their own group (`infrastructure-images`) and come in a separate pull request | commits `0820c42` (#5) and `b41ad4a` (#15, adds the Docker Compose entry) | Not recorded |
 | MIT license | commits `faf7a6f` (#1) and `e4dfc81` (#2) | Not recorded |
-| The coverage gate covers all main classes on unit tests; classes without tests count as zero; the floor is 24% of lines | `build.gradle.kts`; [testing-strategy.md](testing-strategy.md) (Coverage gate) | "The floor is raised as coverage grows." |
+| The coverage gate keeps `domain`, `model` and `service` at 63% of lines (`jacocoTestCoverageVerification`) and all main classes at 24% (`JacocoCoverageVerification`) on unit tests; classes without tests count as zero | `build.gradle.kts`; [testing-strategy.md](testing-strategy.md) (Coverage gate) | "The floor is raised as coverage grows." |
 | No browser end-to-end tests; UI flows are checked by hand on `make demo` | [testing-strategy.md](testing-strategy.md) (Layers) | Not recorded |
 
 ## Not recorded

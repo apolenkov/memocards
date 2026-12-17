@@ -35,13 +35,13 @@ runs:
         path: build/reports/jacoco/test/html/
         retention-days: 30  # Medium retention (trend analysis)
 
-    - name: Verify coverage floor (all main classes ≥24% lines)
+    - name: Verify coverage floors (domain, model, service ≥63%; all main classes ≥24% lines)
       shell: bash
       env:
         GRADLE_OPTS: ${{ inputs.gradle-opts }}
       run: |
-        ./gradlew jacocoTestCoverageVerification || {
-          echo "::error::Coverage floor not met (all main classes: ≥24% lines)"
+        ./gradlew jacocoTestCoverageVerification JacocoCoverageVerification || {
+          echo "::error::Coverage floor not met (domain, model, service: ≥63%; all main classes: ≥24% lines)"
           echo "Check build/reports/jacoco/test/html/index.html for details"
           exit 1
         }
