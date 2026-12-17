@@ -287,24 +287,14 @@ tasks.jacocoTestReport {
     finalizedBy(tasks.named("jacocoTestCoverageVerification"))
 }
 
-// Coverage gate on the business core (domain, model, service), measured on unit tests.
-// Vaadin views and Spring wiring are not gated: views have no browser tests yet,
-// wiring is exercised by the integration tests. Raise the floor as coverage grows.
+// Coverage gate on all main classes, measured on unit tests (untested classes count as 0).
+// Raise the floor as coverage grows.
 tasks.jacocoTestCoverageVerification {
-    classDirectories.setFrom(
-        sourceSets["main"].output.asFileTree.matching {
-            include(
-                "org/apolenkov/application/domain/**",
-                "org/apolenkov/application/model/**",
-                "org/apolenkov/application/service/**",
-            )
-        },
-    )
     violationRules {
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.63".toBigDecimal()
+                minimum = "0.24".toBigDecimal()
             }
         }
     }

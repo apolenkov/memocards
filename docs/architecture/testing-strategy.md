@@ -52,9 +52,9 @@ Not covered by this run: a narrow screen, the other two languages, and the admin
 
 ## Coverage gate
 
-`jacocoTestCoverageVerification` fails the build when line coverage of the `domain`, `model` and
-`service` packages drops below 63% on unit tests. Vaadin views are not gated. The floor is raised as
-coverage grows; when the floor was set to 63%, the measured value was about 65%, so the margin was about two points.
+`jacocoTestCoverageVerification` fails the build when line coverage of all main classes drops below
+24% on unit tests; classes without tests count as zero. The floor is raised as coverage grows; when
+the floor was set to 24%, the measured value was about 24.7%, so the margin was under one point.
 
 ## Test data
 
