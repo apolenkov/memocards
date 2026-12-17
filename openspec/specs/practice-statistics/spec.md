@@ -1,4 +1,10 @@
-## ADDED Requirements
+# practice-statistics Specification
+
+## Purpose
+
+Calculate practice statistics using the injected clock and the business time zone.
+
+## Requirements
 
 ### Requirement: Dashboard aggregates use the service clock's current business date
 The service SHALL pass the current date from its injected clock, evaluated in the system default time zone, when requesting deck aggregates. This SHALL preserve the existing business-zone rule and allow a controlled clock to determine the date.

@@ -12,7 +12,6 @@
 /* Base Components */
 
 @import './components.css';
-@import './animations.css';
 @import './utilities.css';
 @import './main-layout.css';
 
@@ -29,7 +28,6 @@
 @import './views/components/deck-card.css';
 @import './views/components/dialogs.css';
 @import './views/components/top-menu.css';
-@import './views/components/status.css';
 @import './views/components/mobile-navigation.css';
 @import './views/components/responsive-navbar.css';
 @import './views/components/practice-actions.css';
@@ -47,7 +45,6 @@
 @import './views/admin-news-view.css';
 @import './views/stats-view.css';
 @import './views/practice-view.css';
-@import './views/settings-view.css';
 @import './views/deck-create-view.css';
 
 /* Global styles to prevent horizontal scroll */
