@@ -43,6 +43,7 @@ const PLAY_FILES = [
   "lib-age.ts",
   "lib-ansible.ts",
   "lib-check.ts",
+  "lib-fake-docker.ts",
 ];
 
 for (const tool of ["age", "age-keygen", "python3"]) {
