@@ -319,7 +319,8 @@ const DOCKER_HANDLERS: Record<string, (request: DockerRequest) => number> = {
 
 function docker(args: string[]): number {
   const all = args.join(" ");
-  const handler = DOCKER_HANDLERS[args[0] ?? ""];
+  const command = args[0] ?? "";
+  const handler = Object.hasOwn(DOCKER_HANDLERS, command) ? DOCKER_HANDLERS[command] : undefined;
   if (handler === undefined) {
     return fail(`fake docker: unsupported command: ${all}`, EXIT_BAD_ARGS);
   }

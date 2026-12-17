@@ -5,9 +5,9 @@
   "ignorePaths": [
     "src/main/frontend/generated/**",
     "node_modules/**",
-    "build/**",
-    "build.previous/**"
+    "build/**"
   ],
+  "useGitignore": true,
   "ignoreRegExpList": ["string", "/[\\u0400-\\u04FF]+/gu"],
   "dictionaryDefinitions": [
     {

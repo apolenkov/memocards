@@ -34,7 +34,7 @@ const TEST_OPTION_PROPERTY =
   "Property:matches([key.name=/^(only|skip|todo)$/], [key.value=/^(only|skip|todo)$/]):not([value.type='Literal'][value.value=false])";
 const MEMBER_CALL = "CallExpression[callee.type='MemberExpression']";
 const TEST_IDENTIFIER_CALL = `CallExpression[callee.type='Identifier'][callee.name=${TEST_NAME_PATTERN}]`;
-const TEST_MEMBER_CALL = `${MEMBER_CALL}[callee.computed=false][callee.object.name='t'][callee.property.name=${TEST_NAME_PATTERN}]`;
+const TEST_MEMBER_CALL = `${MEMBER_CALL}[callee.computed=false][callee.object.type='Identifier'][callee.property.name=${TEST_NAME_PATTERN}]`;
 const SKIP_CALL = `${MEMBER_CALL}[callee.computed=false][callee.property.name='skip']`;
 const SKIP_COMPUTED_CALL = `${MEMBER_CALL}[callee.computed=true][callee.property.value='skip']`;
 const SKIP_REASON_OK =
@@ -149,7 +149,13 @@ export default defineConfig([
         "error",
         { "ts-ignore": true, "ts-nocheck": true, "ts-expect-error": true, "ts-check": false },
       ],
-      "no-warning-comments": ["error", { terms: ["prettier-ignore"], location: "anywhere" }],
+      "no-warning-comments": [
+        "error",
+        {
+          terms: ["prettier-ignore", "cspell:disable", "cspell:ignore", "spell-checker:disable"],
+          location: "anywhere",
+        },
+      ],
       "sonarjs/comment-regex": [
         "error",
         {
