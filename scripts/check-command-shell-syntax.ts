@@ -20,12 +20,18 @@
 // is a text check: it does not see a task that is built from a variable.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { err, exit, out, ROOT } from "./lib-check.ts";
 
-type Finding = { line: number; text: string };
+interface Finding {
+  line: number;
+  text: string;
+}
 type Scan = (lines: string[]) => Finding[];
 
 const checkName = "check-command-shell-syntax";
+const EXPECTED_COMMAND_FINDINGS = 6;
+const EXPECTED_SHELL_FINDINGS = 3;
 const commandModule = /^ *(?:- +)?(?:ansible\.builtin\.)?command:/;
 const shellModule = /^ *(?:- +)?(?:ansible\.builtin\.)?shell:/;
 const taskStart = /^ *- (?:name|ansible\.builtin\.[a-z_]+):/;
@@ -33,8 +39,41 @@ const bashExecutable = /^ *executable: *(?:\/usr)?\/bin\/bash *$/;
 const commandOperators = /\|\||&&|2>|>&|\$\(| \| | >>? |;( |$)/;
 const bashisms = /pipefail|\{[0-9]+\.\.[0-9]+\}|\[\[|<\(/;
 
+interface ShellTask {
+  isShell: boolean;
+  hasBash: boolean;
+  firstBashism: Finding | undefined;
+}
+
 function withoutJinja(line: string): string {
   return line.replace(/^ */, "").replace(/\{\{[^}]*\}\}/g, "J");
+}
+
+function lineIndent(line: string): number {
+  return line.length - line.replace(/^ */, "").length;
+}
+
+function closesCommand(line: string, indent: number, current: number | undefined): boolean {
+  return current !== undefined && indent !== line.length && indent <= current;
+}
+
+function commandIndentAfterLine(line: string, current: number | undefined): number | undefined {
+  const indent = lineIndent(line);
+  const active = closesCommand(line, indent, current) ? undefined : current;
+  if (active !== undefined) return active;
+  if (!commandModule.test(line)) return undefined;
+  return indent + (/^ *- /.test(line) ? 2 : 0);
+}
+
+function commandText(line: string): string {
+  return withoutJinja(line)
+    .replace(/\{%[^%]*%\}/g, "")
+    .replace(/(?:ba)?sh -c ("[^"]*"|'[^']*')/g, "sh -c Q");
+}
+
+function hasCommandShellSyntax(line: string): boolean {
+  const text = commandText(line);
+  return !text.startsWith("#") && commandOperators.test(text);
 }
 
 // A command task includes the module line and the more deeply indented lines below it.
@@ -43,49 +82,48 @@ function scanCommands(lines: string[]): Finding[] {
   let commandIndent: number | undefined;
 
   for (const [index, line] of lines.entries()) {
-    const indent = line.length - line.replace(/^ */, "").length;
-    if (indent !== line.length && commandIndent !== undefined && indent <= commandIndent) {
-      commandIndent = undefined;
-    }
-    if (commandIndent === undefined && commandModule.test(line)) {
-      commandIndent = indent + (/^ *- /.test(line) ? 2 : 0);
-    }
-    if (commandIndent === undefined) continue;
-
-    const text = withoutJinja(line)
-      .replace(/\{%[^%]*%\}/g, "")
-      .replace(/(?:ba)?sh -c ("[^"]*"|'[^']*')/g, "sh -c Q");
-    if (!text.startsWith("#") && commandOperators.test(text)) {
+    commandIndent = commandIndentAfterLine(line, commandIndent);
+    if (commandIndent !== undefined && hasCommandShellSyntax(line)) {
       findings.push({ line: index + 1, text: line });
     }
   }
   return findings;
 }
 
+function newShellTask(): ShellTask {
+  return { isShell: false, hasBash: false, firstBashism: undefined };
+}
+
+function finishShellTask(findings: Finding[], task: ShellTask): void {
+  if (task.isShell && !task.hasBash && task.firstBashism) findings.push(task.firstBashism);
+}
+
+function isBashismLine(line: string): boolean {
+  const text = withoutJinja(line);
+  return !text.startsWith("#") && bashisms.test(text);
+}
+
+function applyShellLine(task: ShellTask, line: string, lineNumber: number): ShellTask {
+  const isShell = task.isShell || shellModule.test(line);
+  const hasBash = task.hasBash || bashExecutable.test(line);
+  const firstBashism =
+    task.firstBashism ?? (isBashismLine(line) ? { line: lineNumber, text: line } : undefined);
+  return { isShell, hasBash, firstBashism };
+}
+
 // Report the first bashism in each shell task unless that task names bash as its executable.
 function scanShellTasks(lines: string[]): Finding[] {
   const findings: Finding[] = [];
-  let isShell = false;
-  let hasBash = false;
-  let firstBashism: Finding | undefined;
-
-  function finishTask() {
-    if (isShell && !hasBash && firstBashism) findings.push(firstBashism);
-    isShell = false;
-    hasBash = false;
-    firstBashism = undefined;
-  }
+  let task = newShellTask();
 
   for (const [index, line] of lines.entries()) {
-    if (taskStart.test(line)) finishTask();
-    if (shellModule.test(line)) isShell = true;
-    if (bashExecutable.test(line)) hasBash = true;
-    const text = withoutJinja(line);
-    if (!firstBashism && !text.startsWith("#") && bashisms.test(text)) {
-      firstBashism = { line: index + 1, text };
+    if (taskStart.test(line)) {
+      finishShellTask(findings, task);
+      task = newShellTask();
     }
+    task = applyShellLine(task, line, index + 1);
   }
-  finishTask();
+  finishShellTask(findings, task);
   return findings;
 }
 
@@ -153,21 +191,26 @@ function scanFiles(files: string[], scan: Scan, advisory: string): boolean {
   return true;
 }
 
-function main(files: string[]): number {
+function selfTest(): boolean {
   const commandCount = scanCommands(commandSample.split("\n")).length;
-  if (commandCount !== 6) {
+  if (commandCount !== EXPECTED_COMMAND_FINDINGS) {
     err(
-      `${checkName}: the self-test found ${String(commandCount)} line(s) of shell syntax in the command samples, expected 6`,
+      `${checkName}: the self-test found ${String(commandCount)} line(s) of shell syntax in the command samples, expected ${String(EXPECTED_COMMAND_FINDINGS)}`,
     );
-    return 1;
+    return false;
   }
   const shellCount = scanShellTasks(shellSample.split("\n")).length;
-  if (shellCount !== 3) {
+  if (shellCount !== EXPECTED_SHELL_FINDINGS) {
     err(
-      `${checkName}: the self-test found ${String(shellCount)} line(s) of bash syntax in the shell samples, expected 3`,
+      `${checkName}: the self-test found ${String(shellCount)} line(s) of bash syntax in the shell samples, expected ${String(EXPECTED_SHELL_FINDINGS)}`,
     );
-    return 1;
+    return false;
   }
+  return true;
+}
+
+function main(files: string[]): number {
+  if (!selfTest()) return 1;
 
   const badCommands = scanFiles(
     files,
@@ -187,27 +230,36 @@ function main(files: string[]): number {
   return 0;
 }
 
+function isDescendingDirectory(name: string): boolean {
+  return name !== "templates" && name !== "inventory";
+}
+
+function childDefaultFiles(name: string, path: string): string[] {
+  return isDescendingDirectory(name) ? defaultFiles(path) : [];
+}
+
+function isDefaultYaml(name: string): boolean {
+  return name.endsWith(".yml") && !/^secrets.*\.yml$/.test(name);
+}
+
 // Every yml file under infrastructure/ansible except templates, inventory and secrets, sorted.
 function defaultFiles(dir: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== "templates" && entry.name !== "inventory")
-        found.push(...defaultFiles(path));
-    } else if (entry.name.endsWith(".yml") && !/^secrets.*\.yml$/.test(entry.name)) {
-      found.push(path);
-    }
+    if (entry.isDirectory()) found.push(...childDefaultFiles(entry.name, path));
+    else if (isDefaultYaml(entry.name)) found.push(path);
   }
   return found;
 }
 
-let status: number;
-try {
-  const args = process.argv.slice(2);
-  status = main(args.length > 0 ? args : defaultFiles(join(ROOT, "infrastructure/ansible")).sort());
-} catch (error) {
-  err(`${checkName}: ${error instanceof Error ? error.message : String(error)}`);
-  status = 2;
+function run(): number {
+  try {
+    const args = process.argv.slice(2);
+    return main(args.length > 0 ? args : defaultFiles(join(ROOT, "infrastructure/ansible")).sort());
+  } catch (error) {
+    err(`${checkName}: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
 }
-exit(status);
+exit(run());

@@ -1,0 +1,17 @@
+# Naming rules: kebab-case for TypeScript and shell files.
+ls:
+  .ts: kebab-case
+  .test.ts: kebab-case
+  .sh: kebab-case
+
+ignore:
+  # Git internals are not repository files.
+  - .git
+  # Installed packages are not repository files.
+  - node_modules
+  # Gradle state and build output are not repository files.
+  - .gradle
+  # Build output is not repository files.
+  - build
+  # Generated Vaadin frontend files are build output outside Git.
+  - src/main/frontend/generated

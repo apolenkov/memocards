@@ -40,7 +40,7 @@ runs:
       env:
         GRADLE_OPTS: ${{ inputs.gradle-opts }}
       run: |
-        ./gradlew jacocoTestCoverageVerification JacocoCoverageVerification || {
+        ./gradlew jacocoTestCoverageVerification jacocoAllClassesCoverageVerification || {
           echo "::error::Coverage floor not met (domain, model, service: ≥63%; all main classes: ≥24% lines)"
           echo "Check build/reports/jacoco/test/html/index.html for details"
           exit 1

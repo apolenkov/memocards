@@ -7,6 +7,8 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+const EXECUTABLE_MODE = 0o755;
+
 /** A word quoted for sh. */
 function quote(word: string): string {
   return `'${word.replaceAll("'", `'\\''`)}'`;
@@ -19,6 +21,6 @@ export function makeFakeDocker(dir: string): void {
   for (const tool of ["df", "netstat", "ss", "docker"]) {
     const file = join(dir, "bin", tool);
     writeFileSync(file, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(fake)} ${tool} "$@"\n`);
-    chmodSync(file, 0o755);
+    chmodSync(file, EXECUTABLE_MODE);
   }
 }

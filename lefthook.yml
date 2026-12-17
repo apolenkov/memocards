@@ -9,6 +9,11 @@ pre-commit:
     prettier:
       glob: "**/*.ts"
       run: npx --no-install prettier --check {staged_files}
+    spell:
+      glob: "**/*.ts"
+      run: npx --no-install cspell --no-progress --no-summary {staged_files}
+    ls-lint:
+      run: npm run --silent ls-lint
     types:
       run: npm run --silent typecheck
     stylelint:

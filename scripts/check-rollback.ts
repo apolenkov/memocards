@@ -12,8 +12,11 @@
 // Needs: ansible-core (found on PATH, or run through uvx or pipx) and python3 for the HTTP server. No docker, no host.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
 import {
   commandExists,
+  envOr,
   err,
   exit,
   freePorts,
@@ -26,10 +29,24 @@ import {
   runMerged,
   startHttpServer,
 } from "./lib-check.ts";
-import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
-import { Checks } from "./lib-expect.ts";
+import { createChecks } from "./lib-expect.ts";
 
-const TASKS = process.env.ROLLBACK_TASKS || join(ROOT, "infrastructure/ansible/tasks/rollback.yml");
+const OLD_ENV = "OLD-ENV";
+const OLD_COMPOSE = "OLD-COMPOSE";
+const NEW_ENV = "NEW-ENV";
+const NEW_COMPOSE = "NEW-COMPOSE";
+const CALLS_LOG = "calls.log";
+const COMPOSE_FILES_LOG = "compose-files.log";
+const INSPECT_HEALTH = "inspect health";
+const INSPECT_HEALTH_PREFIX = `${INSPECT_HEALTH} `;
+const SUMMARY_ONLY_FAILS = "only the summary fails";
+const SUMMARY_COMPLETED = "summary says completed";
+const SUMMARY_FAILED = "summary says FAILED";
+const SUMMARY_MANUAL = "summary asks for manual work";
+const ROLLBACK_COMPLETED = "Deployment failed and rollback completed.";
+const ROLLBACK_FAILED = "Deployment failed and rollback FAILED.";
+const MANUAL_MESSAGE = "MANUAL INTERVENTION REQUIRED!";
+const TASKS = envOr("ROLLBACK_TASKS", join(ROOT, "infrastructure/ansible/tasks/rollback.yml"));
 
 if (!commandExists("python3")) {
   err("check-rollback: python3 is required");
@@ -78,42 +95,51 @@ writeFileSync(
 );
 
 const PREV_ID = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
-const c = new Checks(fakeDir);
+const DEPLOY = join(work, "deploy");
+const VARS = join(work, "vars.json");
+const c = createChecks(fakeDir);
 
 // A case: health (answers of docker inspect, spaces between), prev (id of the image that ran before, empty for a first
 // deploy), envBak and compBak (the file was replaced and has a backup), up (a server answers 200 on the port), composeRc
 // (exit code of docker compose).
-type Case = {
+interface Case {
   health: string;
   prev: string;
   envBak: boolean;
   compBak: boolean;
   up: boolean;
   composeRc: number;
-};
+}
 
-async function runCase(k: Case): Promise<void> {
-  const deploy = join(work, "deploy");
-  const vars = join(work, "vars.json");
-  for (const dir of [deploy, join(work, "backup"), fakeDir]) {
+function resetCaseDirectories(): void {
+  for (const dir of [DEPLOY, join(work, "backup"), fakeDir]) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
   }
-  writeFileSync(join(deploy, ".env"), "NEW-ENV\n");
-  writeFileSync(join(deploy, "docker-compose.yml"), "NEW-COMPOSE\n");
-  writeFileSync(join(work, "backup/env.bak"), "OLD-ENV\n");
-  writeFileSync(join(work, "backup/compose.bak"), "OLD-COMPOSE\n");
+}
+
+function writeCaseState(k: Case): void {
+  writeFileSync(join(DEPLOY, ".env"), NEW_ENV + "\n");
+  writeFileSync(join(DEPLOY, "docker-compose.yml"), NEW_COMPOSE + "\n");
+  writeFileSync(join(work, "backup/env.bak"), OLD_ENV + "\n");
+  writeFileSync(join(work, "backup/compose.bak"), OLD_COMPOSE + "\n");
   writeFileSync(
     join(fakeDir, "seq.health.memocards-app-prod"),
     k.health.replaceAll(" ", "\n") + "\n",
   );
   writeFileSync(join(fakeDir, "compose.rc"), `${String(k.composeRc)}\n`);
-  const backup = (has: boolean, file: string) => (has ? { backup_file: file } : {});
+}
+
+function backup(has: boolean, file: string): { backup_file?: string } {
+  return has ? { backup_file: file } : {};
+}
+
+function writeCaseVars(k: Case): void {
   writeFileSync(
-    vars,
+    VARS,
     JSON.stringify(
       {
-        app_deploy_path: deploy,
+        app_deploy_path: DEPLOY,
         app_port: String(k.up ? portUp : portDown),
         domain: "app.example.test",
         app_image_ref: "ghcr.io/apolenkov/memocards:0.5",
@@ -126,27 +152,37 @@ async function runCase(k: Case): Promise<void> {
       2,
     ) + "\n",
   );
-  const result = await runMerged(
-    [
-      ...playbook,
-      "test.yml",
-      "-e",
-      `@${vars}`,
-      "-e",
-      "wait_retries=2",
-      "-e",
-      "wait_delay=0",
-      "-e",
-      "rollback_http_retries=1",
-      "-e",
-      "rollback_http_delay=0",
-    ],
-    { cwd: work, env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` } },
-  );
+}
+
+function rollbackArguments(): string[] {
+  return [
+    ...playbook,
+    "test.yml",
+    "-e",
+    `@${VARS}`,
+    "-e",
+    "wait_retries=2",
+    "-e",
+    "wait_delay=0",
+    "-e",
+    "rollback_http_retries=1",
+    "-e",
+    "rollback_http_delay=0",
+  ];
+}
+
+async function runCase(k: Case): Promise<void> {
+  resetCaseDirectories();
+  writeCaseState(k);
+  writeCaseVars(k);
+  const result = await runMerged(rollbackArguments(), {
+    cwd: work,
+    env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
+  });
   c.output = oneLine(result.out);
 }
 
-const occurrences = (text: string, part: string) => text.split(part).length - 1;
+const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 // The summary is the only failure: no task fails before it, so the summary is printed.
 function onlySummaryFails(name: string): void {
   const n = occurrences(c.output, "fatal: [localhost]");
@@ -159,9 +195,7 @@ function onlySummaryFails(name: string): void {
 }
 /** The number of the first line of calls.log that starts with the text, or "" (grep -n ... | head -1 | cut -d: -f1). */
 function firstLine(start: string): string {
-  const index = lines(readOr(join(fakeDir, "calls.log"))).findIndex((line) =>
-    line.startsWith(start),
-  );
+  const index = lines(readOr(join(fakeDir, CALLS_LOG))).findIndex((line) => line.startsWith(start));
   return index < 0 ? "" : String(index + 1);
 }
 
@@ -176,8 +210,8 @@ const base: Case = {
 
 out("--- case 1: the previous image is healthy again, both files had backups");
 await runCase({ ...base, health: "starting healthy" });
-onlySummaryFails("only the summary fails");
-c.text("summary says completed", "Deployment failed and rollback completed.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
 c.text(
   "summary says that compose started the previous image",
   "Docker Compose: started the previous image",
@@ -186,14 +220,14 @@ c.text(
   "summary names the restored image",
   `Restored image: ghcr.io/apolenkov/memocards:0.4 (${PREV_ID})`,
 );
-c.log("compose starts the previous image by ID", `compose APP_IMAGE=${PREV_ID}`, "calls.log");
-c.log(".env is the old one when compose starts", "OLD-ENV", "compose-files.log");
-c.log("docker-compose.yml is the old one when compose starts", "OLD-COMPOSE", "compose-files.log");
-c.noLog("no new file is read by compose", "NEW-", "compose-files.log");
-c.file(".env stays restored", join(work, "deploy/.env"), "OLD-ENV");
-c.file("docker-compose.yml stays restored", join(work, "deploy/docker-compose.yml"), "OLD-COMPOSE");
+c.log("compose starts the previous image by ID", `compose APP_IMAGE=${PREV_ID}`, CALLS_LOG);
+c.log(".env is the old one when compose starts", OLD_ENV, COMPOSE_FILES_LOG);
+c.log("docker-compose.yml is the old one when compose starts", OLD_COMPOSE, COMPOSE_FILES_LOG);
+c.noLog("no new file is read by compose", "NEW-", COMPOSE_FILES_LOG);
+c.file(".env stays restored", join(DEPLOY, ".env"), OLD_ENV);
+c.file("docker-compose.yml stays restored", join(DEPLOY, "docker-compose.yml"), OLD_COMPOSE);
 const firstCompose = firstLine("compose ");
-const firstInspect = firstLine("inspect health ");
+const firstInspect = firstLine(INSPECT_HEALTH_PREFIX);
 const healthName = "the health is asked after compose started the old image";
 c.check(
   firstCompose !== "" && firstInspect !== "" && Number(firstCompose) < Number(firstInspect),
@@ -203,37 +237,37 @@ c.check(
 
 out("--- case 2: no file changed, so there are no backups");
 await runCase({ ...base, envBak: false, compBak: false });
-onlySummaryFails("only the summary fails");
-c.text("summary says completed", "Deployment failed and rollback completed.");
-c.log("files are left as they were: .env", "NEW-ENV", "compose-files.log");
-c.log("files are left as they were: docker-compose.yml", "NEW-COMPOSE", "compose-files.log");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
+c.log("files are left as they were: .env", NEW_ENV, COMPOSE_FILES_LOG);
+c.log("files are left as they were: docker-compose.yml", NEW_COMPOSE, COMPOSE_FILES_LOG);
 
 out("--- case 3: the old container stays unhealthy and nothing answers on HTTP");
 await runCase({ ...base, health: "unhealthy" });
-onlySummaryFails("only the summary fails");
-c.text("summary says FAILED", "Deployment failed and rollback FAILED.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 c.text("summary shows the real docker health", "Docker Health: unhealthy");
-c.text("summary asks for manual work", "MANUAL INTERVENTION REQUIRED!");
+c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
 c.noText("summary does not name a restored image", "Restored image");
 
 out("--- case 4: first deploy, no image ran before, and something answers 200 on the port");
 await runCase({ ...base, prev: "", up: true });
-onlySummaryFails("only the summary fails");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
 c.text("summary says not attempted", "was NOT ATTEMPTED");
 c.noText("summary does not say completed", "rollback completed");
-c.noLog("compose is not started", "compose ", "calls.log");
-c.noLog("the health of a container is not asked", "inspect health", "calls.log");
-c.text("summary asks for manual work", "MANUAL INTERVENTION REQUIRED!");
+c.noLog("compose is not started", "compose ", CALLS_LOG);
+c.noLog("the health of a container is not asked", INSPECT_HEALTH, CALLS_LOG);
+c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
 
 out("--- case 5: docker cannot tell the health, but HTTP answers 200");
 await runCase({ ...base, health: "ERROR", up: true });
-onlySummaryFails("only the summary fails");
-c.text("summary says completed", "Deployment failed and rollback completed.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
 
 out("--- case 6: docker compose fails during the rollback");
 await runCase({ ...base, health: "unhealthy", composeRc: 1 });
-onlySummaryFails("only the summary fails");
-c.text("summary says FAILED", "Deployment failed and rollback FAILED.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 
 // The container of the failed deploy can be up and healthy when docker compose fails. Its health says nothing about the
 // rollback: the summary must not call the rollback completed or name a restored image.
@@ -241,23 +275,23 @@ out(
   "--- case 7: docker compose fails during the rollback, the container is healthy and HTTP answers 200",
 );
 await runCase({ ...base, up: true, composeRc: 1 });
-onlySummaryFails("only the summary fails");
-c.text("summary says FAILED", "Deployment failed and rollback FAILED.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 c.text("summary shows the exit code of compose", "Docker Compose: failed, exit code 1");
-c.text("summary asks for manual work", "MANUAL INTERVENTION REQUIRED!");
+c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
 c.noText("summary does not name a restored image", "Restored image");
 c.noText("summary does not say completed", "rollback completed");
 c.noLog(
   "the health of the container is not asked after a failed compose",
-  "inspect health",
-  "calls.log",
+  INSPECT_HEALTH,
+  CALLS_LOG,
 );
 
 out(
   "--- case 8: docker compose fails during the rollback, docker cannot tell the health, HTTP answers 200",
 );
 await runCase({ ...base, health: "ERROR", up: true, composeRc: 1 });
-onlySummaryFails("only the summary fails");
-c.text("summary says FAILED", "Deployment failed and rollback FAILED.");
+onlySummaryFails(SUMMARY_ONLY_FAILS);
+c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 
 c.finish("check-rollback");

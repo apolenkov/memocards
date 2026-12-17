@@ -21,8 +21,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+
 import {
   commandExists,
+  envOr,
   err,
   exit,
   onCleanup,
@@ -34,6 +36,13 @@ import {
   tailToStderr,
 } from "./lib-check.ts";
 
+const PRIVATE_DIR_MODE = 0o700;
+const PRIVATE_FILE_MODE = 0o600;
+const EXECUTABLE_MODE = 0o755;
+const TAIL_LINES = 10;
+const AGE_KEYGEN = "age-keygen";
+const TEST_PASSWORD = "test-db-password";
+const CHANGED_PASSWORD = "changed-db-password";
 const SECRETS_TOOL = join(ROOT, "scripts/ansible-secrets.sh");
 const PLAY_TOOL = join(ROOT, "scripts/ansible-playbook.sh");
 // What scripts/ansible-playbook.sh needs to run from a copy of the repository.
@@ -46,63 +55,64 @@ const PLAY_FILES = [
   "lib-fake-docker.ts",
 ];
 
-for (const tool of ["age", "age-keygen", "python3"]) {
+for (const tool of ["age", AGE_KEYGEN, "python3"]) {
   if (!commandExists(tool)) {
     err(`check-ansible-age: ${tool} is required`);
     exit(2);
   }
 }
 
-const WORK = mkdtempSync(`${process.env.TMPDIR || "/tmp"}/memocards-age-check.`);
-chmodSync(WORK, 0o700);
+const WORK = mkdtempSync(`${envOr("TMPDIR", "/tmp")}/memocards-age-check.`);
+chmodSync(WORK, PRIVATE_DIR_MODE);
 onCleanup(() => {
   rmSync(WORK, { recursive: true, force: true });
 });
 
-let checks = 0;
-let failures = 0;
-let RC = 0;
-let OUT = "";
+const state = { checks: 0, failures: 0, rc: 0, out: "" };
 function ok(name: string): void {
-  checks++;
+  state.checks++;
   out(`ok    ${name}`);
 }
 function bad(name: string): void {
-  checks++;
-  failures++;
+  state.checks++;
+  state.failures++;
   out(`FAIL  ${name}`);
 }
 function expectOk(name: string): void {
-  if (RC === 0) {
+  if (state.rc === 0) {
     ok(name);
     return;
   }
-  bad(`${name} (rc ${String(RC)})`);
-  tailToStderr(OUT, 10);
+  bad(`${name} (rc ${String(state.rc)})`);
+  tailToStderr(state.out, TAIL_LINES);
 }
-const expectFail = (name: string) => {
-  if (RC !== 0) ok(name);
+const expectFail = (name: string): void => {
+  if (state.rc !== 0) ok(name);
   else bad(`${name} (rc 0, expected a failure)`);
 };
-const expectText = (name: string, text: string) => {
-  if (OUT.includes(text)) ok(name);
+const expectText = (name: string, text: string): void => {
+  if (state.out.includes(text)) ok(name);
   else bad(`${name} (no "${text}" in the output)`);
 };
-const expectNoText = (name: string, text: string) => {
-  if (OUT.includes(text)) bad(`${name} (found "${text}")`);
+const expectNoText = (name: string, text: string): void => {
+  if (state.out.includes(text)) bad(`${name} (found "${text}")`);
   else ok(name);
 };
-const expectNoTextInFile = (name: string, text: string, file: string) => {
+const expectNoTextInFile = (name: string, text: string, file: string): void => {
   if (readOr(file).includes(text)) bad(`${name} (found "${text}" in ${file})`);
   else ok(name);
 };
-const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+const sha256 = (file: string): string =>
+  createHash("sha256").update(readFileSync(file)).digest("hex");
 
 /** OUT="$(VARS... COMMAND 2>&1)" || RC=$? */
 async function tool(vars: Record<string, string>, command: string[]): Promise<void> {
   const result = await runMerged(command, { env: { ...process.env, ...vars } });
-  RC = result.rc;
-  OUT = result.out;
+  state.rc = result.rc;
+  state.out = result.out;
+}
+function closeIfOpen(fd: number | undefined): void {
+  if (fd !== undefined) closeSync(fd);
 }
 /** A command that must succeed, with stdout and stderr sent to files or inherited; set -e ends the script otherwise. */
 async function must(command: string[], stdout?: string, stderr?: string): Promise<void> {
@@ -113,22 +123,25 @@ async function must(command: string[], stdout?: string, stderr?: string): Promis
     const rc = await run(command, { stdio: ["inherit", fds[0] ?? "inherit", fds[1] ?? "inherit"] });
     if (rc !== 0) exit(rc);
   } finally {
-    for (const fd of fds) if (fd !== undefined) closeSync(fd);
+    for (const fd of fds) closeIfOpen(fd);
   }
 }
 /** age-keygen -o KEY 2>LOG; chmod 600 KEY; age-keygen -y KEY >RECIPIENTS (when asked) */
 async function keyPair(key: string, log: string, recipients?: string): Promise<void> {
-  await must(["age-keygen", "-o", key], undefined, log);
-  chmodSync(key, 0o600);
-  if (recipients) await must(["age-keygen", "-y", key], recipients);
+  await must([AGE_KEYGEN, "-o", key], undefined, log);
+  chmodSync(key, PRIVATE_FILE_MODE);
+  if (recipients) await must([AGE_KEYGEN, "-y", key], recipients);
 }
 
 const w = (name: string) => join(WORK, name);
 const KEY = w("key.txt");
 const RECIPIENTS = w("recipients.txt");
+const secretsAge = w("secrets.yml.age");
+const badEditor = w("editor-bad.sh");
+const goodEditor = w("editor-good.sh");
 const both = { AGE_IDENTITY: KEY, MEMOCARDS_AGE_RECIPIENTS: RECIPIENTS };
 const SECRETS_YAML = `secret_github_token: ""
-secret_db_password: test-db-password
+secret_db_password: ${TEST_PASSWORD}
 secret_grafana_admin_password: test-grafana-password
 secret_duckdns_token: test-duckdns-token
 secret_demo_admin_password: test-demo-admin-password
@@ -140,15 +153,15 @@ secret_test_user_password: test-user-password
 await keyPair(KEY, w("keygen.log"), RECIPIENTS);
 writeFileSync(w("secrets.yml"), SECRETS_YAML);
 
-await tool(both, [SECRETS_TOOL, "encrypt", w("secrets.yml"), w("secrets.yml.age")]);
+await tool(both, [SECRETS_TOOL, "encrypt", w("secrets.yml"), secretsAge]);
 expectOk("encrypt writes an age file");
-expectNoText("encrypt does not print a value", "test-db-password");
-expectNoTextInFile("the ciphertext has no plaintext", "test-db-password", w("secrets.yml.age"));
+expectNoText("encrypt does not print a value", TEST_PASSWORD);
+expectNoTextInFile("the ciphertext has no plaintext", TEST_PASSWORD, secretsAge);
 
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", w("secrets.yml.age")]);
+await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", secretsAge]);
 expectOk("check accepts the valid file");
 expectText("check reports the number of required keys", "ok: 6 required secrets present");
-expectNoText("check does not print a value", "test-db-password");
+expectNoText("check does not print a value", TEST_PASSWORD);
 
 // A placeholder from the example must fail, and the verdict names the key, not the value.
 await tool(both, [
@@ -177,38 +190,27 @@ expectFail("check rejects a missing required key");
 expectText("the verdict names the missing key", "missing: secret_db_password");
 
 // A broken edit leaves the previous file untouched.
-writeFileSync(w("editor-bad.sh"), "#!/usr/bin/env bash\nprintf ': broken: [\\n' >\"$1\"\n");
-chmodSync(w("editor-bad.sh"), 0o755);
-const before = sha256(w("secrets.yml.age"));
-await tool({ EDITOR: w("editor-bad.sh"), ...both }, [
-  SECRETS_TOOL,
-  "edit",
-  "--file",
-  w("secrets.yml.age"),
-]);
+writeFileSync(badEditor, "#!/usr/bin/env bash\nprintf ': broken: [\\n' >\"$1\"\n");
+chmodSync(badEditor, EXECUTABLE_MODE);
+const before = sha256(secretsAge);
+await tool({ EDITOR: badEditor, ...both }, [SECRETS_TOOL, "edit", "--file", secretsAge]);
 expectFail("a broken edit fails");
-if (before === sha256(w("secrets.yml.age")))
-  ok("a broken edit leaves the encrypted file unchanged");
+if (before === sha256(secretsAge)) ok("a broken edit leaves the encrypted file unchanged");
 else bad("a broken edit changed the encrypted file");
 
 // A valid edit replaces the file and keeps the new value usable.
 writeFileSync(
-  w("editor-good.sh"),
+  goodEditor,
   `#!/usr/bin/env bash
 cat >"$1" <<'YAML'
-${SECRETS_YAML.replace("test-db-password", "changed-db-password")}YAML
+${SECRETS_YAML.replace(TEST_PASSWORD, CHANGED_PASSWORD)}YAML
 `,
 );
-chmodSync(w("editor-good.sh"), 0o755);
-await tool({ EDITOR: w("editor-good.sh"), ...both }, [
-  SECRETS_TOOL,
-  "edit",
-  "--file",
-  w("secrets.yml.age"),
-]);
+chmodSync(goodEditor, EXECUTABLE_MODE);
+await tool({ EDITOR: goodEditor, ...both }, [SECRETS_TOOL, "edit", "--file", secretsAge]);
 expectOk("a valid edit succeeds");
-expectNoText("a valid edit does not print a value", "changed-db-password");
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", w("secrets.yml.age")]);
+expectNoText("a valid edit does not print a value", CHANGED_PASSWORD);
+await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", secretsAge]);
 expectOk("the edited file passes check");
 
 // The wrapper decrypts the secrets and a real ansible-playbook run sees them.
@@ -225,18 +227,18 @@ writeFileSync(
     - name: Assert the secret is loaded
       ansible.builtin.assert:
         that:
-          - secret_db_password == "changed-db-password"
+          - secret_db_password == "${CHANGED_PASSWORD}"
         fail_msg: "the wrapper did not load the decrypted secret"
 `,
 );
 const plainRun = {
   AGE_IDENTITY: KEY,
-  MEMOCARDS_SECRETS_AGE: w("secrets.yml.age"),
+  MEMOCARDS_SECRETS_AGE: secretsAge,
   MEMOCARDS_INVENTORY: w("hosts.ini"),
 };
 await tool(plainRun, [PLAY_TOOL, w("play.yml")]);
 expectOk("the wrapper runs ansible-playbook with the decrypted secret");
-expectNoText("the wrapper output has no secret", "changed-db-password");
+expectNoText("the wrapper output has no secret", CHANGED_PASSWORD);
 
 // The inventory can be age-encrypted too; the wrapper copies group_vars next to the decrypted copy.
 writeFileSync(
@@ -255,13 +257,13 @@ expectOk("the inventory can be encrypted");
 await tool(
   {
     AGE_IDENTITY: KEY,
-    MEMOCARDS_SECRETS_AGE: w("secrets.yml.age"),
+    MEMOCARDS_SECRETS_AGE: secretsAge,
     MEMOCARDS_INVENTORY_AGE: w("hosts.yml.age"),
   },
   [PLAY_TOOL, w("play.yml")],
 );
 expectOk("the wrapper decrypts an age inventory");
-expectNoText("the age-inventory output has no secret", "changed-db-password");
+expectNoText("the age-inventory output has no secret", CHANGED_PASSWORD);
 
 // An explicit plain inventory must win over the default age inventory next to the real scripts. Otherwise, once the
 // owner adds the tracked inventory/hosts.yml.age, this check would pick it instead of the throwaway hosts.ini and try to
@@ -294,31 +296,31 @@ writeFileSync(w("hosts-plain.ini"), HOSTS_INI);
 await tool(
   {
     AGE_IDENTITY: KEY,
-    MEMOCARDS_SECRETS_AGE: w("secrets.yml.age"),
+    MEMOCARDS_SECRETS_AGE: secretsAge,
     MEMOCARDS_INVENTORY: w("hosts-plain.ini"),
   },
   [join(COPY, "scripts/ansible-playbook.sh"), w("play.yml")],
 );
 expectOk("an explicit plain inventory wins over the default age inventory");
 expectNoText("the default age inventory is not decrypted", "cannot decrypt");
-expectNoText("the explicit-inventory output has no secret", "changed-db-password");
+expectNoText("the explicit-inventory output has no secret", CHANGED_PASSWORD);
 
 // A missing identity fails before ansible-playbook starts.
 await tool({ ...plainRun, AGE_IDENTITY: w("no-such-key.txt") }, [PLAY_TOOL, w("play.yml")]);
 expectFail("a missing identity fails");
 expectText("the missing identity is named", "age identity is not readable");
-expectNoText("the missing identity output has no secret", "changed-db-password");
+expectNoText("the missing identity output has no secret", CHANGED_PASSWORD);
 
 // A wrong identity cannot decrypt the file.
 await keyPair(w("other-key.txt"), "/dev/null");
 await tool({ ...plainRun, AGE_IDENTITY: w("other-key.txt") }, [PLAY_TOOL, w("play.yml")]);
 expectFail("a wrong identity fails");
 expectText("the wrong identity names the file", "cannot decrypt");
-expectNoText("the wrong identity output has no secret", "changed-db-password");
+expectNoText("the wrong identity output has no secret", CHANGED_PASSWORD);
 
-if (failures !== 0) {
-  err(`check-ansible-age: ${String(failures)} of ${String(checks)} check(s) failed`);
+if (state.failures !== 0) {
+  err(`check-ansible-age: ${String(state.failures)} of ${String(state.checks)} check(s) failed`);
   exit(1);
 }
-out(`check-ansible-age: all ${String(checks)} checks passed`);
+out(`check-ansible-age: all ${String(state.checks)} checks passed`);
 exit(0);

@@ -137,7 +137,7 @@ coverage: ## Generate test coverage report
 	$(GRADLE) jacocoTestReport
 
 coverage-verify: ## Verify test coverage meets requirements
-	$(GRADLE) jacocoTestCoverageVerification JacocoCoverageVerification
+	$(GRADLE) jacocoTestCoverageVerification jacocoAllClassesCoverageVerification
 
 # =============================================================================
 # DEPENDENCY MANAGEMENT

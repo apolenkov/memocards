@@ -11,6 +11,8 @@
 // Needs: docker compose and ansible (found on PATH, or run through uvx or pipx).
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { findAnsible, setupAnsible } from "./lib-ansible.ts";
 import {
   capture,
   commandExists,
@@ -24,7 +26,6 @@ import {
   ROOT,
   runToFile,
 } from "./lib-check.ts";
-import { findAnsible, setupAnsible } from "./lib-ansible.ts";
 
 // A variable exported in the shell outranks the environment file and would make the compose checks fail.
 delete process.env.APP_IMAGE;
@@ -33,6 +34,11 @@ delete process.env.APP_VERSION;
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const REPO = "ghcr.io/apolenkov/memocards";
 const DIGEST = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const COMPOSE_FILE = "docker-compose.yml";
+const COMPOSE_INFRASTRUCTURE_FILE = "docker-compose.infrastructure.yml";
+const COMPOSE_PROD_FILE = "docker-compose.prod.yml";
+const NAME_WIDTH = 52;
+const state = { failures: 0 };
 
 if (!commandExists("docker")) {
   err("check-image-tag: docker is required");
@@ -46,53 +52,48 @@ setupAnsible(work);
 
 // The compose files are copied next to the rendered environment file, the layout of /opt/memocards on the server.
 mkdirSync(app);
-for (const name of [
-  "docker-compose.yml",
-  "docker-compose.infrastructure.yml",
-  "docker-compose.prod.yml",
-]) {
+for (const name of [COMPOSE_FILE, COMPOSE_INFRASTRUCTURE_FILE, COMPOSE_PROD_FILE]) {
   copyFileSync(join(ROOT, name), join(app, name));
 }
 
-let failures = 0;
 function report(name: string, expected: string, actual: string): void {
   if (expected === actual) {
-    out(`ok    ${name.padEnd(52)} ${actual}`);
+    out(`ok    ${name.padEnd(NAME_WIDTH)} ${actual}`);
   } else {
-    out(`FAIL  ${name.padEnd(52)} expected ${expected}, got ${actual}`);
-    failures++;
+    out(`FAIL  ${name.padEnd(NAME_WIDTH)} expected ${expected}, got ${actual}`);
+    state.failures++;
   }
+}
+
+function renderArgs(extra: string): string[] {
+  const dummies =
+    '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
+  return [
+    ...ansible,
+    "localhost",
+    "-i",
+    "localhost,",
+    "-c",
+    "local",
+    "-m",
+    "ansible.builtin.template",
+    "-a",
+    `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`,
+    "-e",
+    `@${ANSIBLE_DIR}/inventory/group_vars/all.yml`,
+    "-e",
+    dummies,
+    "-e",
+    extra,
+    "-e",
+    "ansible_python_interpreter=auto_silent",
+  ];
 }
 
 // Renders env.prod.j2 with the real group_vars; extra is a JSON object of extra variables (--extra-vars outrank group_vars).
 async function renderEnv(extra: string): Promise<void> {
-  const dummies =
-    '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
   const log = join(work, "ansible.log");
-  const rc = await runToFile(
-    [
-      ...ansible,
-      "localhost",
-      "-i",
-      "localhost,",
-      "-c",
-      "local",
-      "-m",
-      "ansible.builtin.template",
-      "-a",
-      `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`,
-      "-e",
-      `@${ANSIBLE_DIR}/inventory/group_vars/all.yml`,
-      "-e",
-      dummies,
-      "-e",
-      extra,
-      "-e",
-      "ansible_python_interpreter=auto_silent",
-    ],
-    log,
-    { cwd: work },
-  );
+  const rc = await runToFile(renderArgs(extra), log, { cwd: work });
   if (rc !== 0) {
     err("check-image-tag: ansible could not render the template:");
     errRaw(readOr(log));
@@ -131,11 +132,11 @@ const prodImage = (env?: NodeJS.ProcessEnv) =>
       "-p",
       "memocards-prod",
       "-f",
-      "docker-compose.yml",
+      COMPOSE_FILE,
       "-f",
-      "docker-compose.infrastructure.yml",
+      COMPOSE_INFRASTRUCTURE_FILE,
       "-f",
-      "docker-compose.prod.yml",
+      COMPOSE_PROD_FILE,
       "--profile",
       "prod",
     ],
@@ -200,7 +201,7 @@ report(
 
 // The image line of docker-compose.yml alone, without the playbooks (local runs read env.sample copied to .env).
 const devImage = (envFile: string) =>
-  composeImage(["--env-file", envFile, "-f", "docker-compose.yml", "--profile", "dev"]);
+  composeImage(["--env-file", envFile, "-f", COMPOSE_FILE, "--profile", "dev"]);
 const unset = lines(readFileSync(join(ROOT, "env.sample"), "utf8")).filter(
   (line) => !line.startsWith("APP_IMAGE="),
 );
@@ -256,15 +257,15 @@ if (hits.length > 0) {
   out(
     "FAIL  playbooks, roles and tasks must use app_image_ref and must not set app_image or app_image_ref (see the lines above)",
   );
-  failures++;
+  state.failures++;
 } else {
   out(
-    `ok    ${"playbooks, roles and tasks use app_image_ref".padEnd(52)} no bare app_image, no override`,
+    `ok    ${"playbooks, roles and tasks use app_image_ref".padEnd(NAME_WIDTH)} no bare app_image, no override`,
   );
 }
 
-if (failures !== 0) {
-  err(`check-image-tag: ${String(failures)} check(s) failed`);
+if (state.failures !== 0) {
+  err(`check-image-tag: ${String(state.failures)} check(s) failed`);
   exit(1);
 }
 out("check-image-tag: all checks passed");
