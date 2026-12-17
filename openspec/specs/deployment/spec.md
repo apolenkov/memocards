@@ -1,6 +1,10 @@
 # deployment Specification
 
-## ADDED Requirements
+## Purpose
+
+Protect deployment secrets and validate the deployment workflow without live credentials.
+
+## Requirements
 
 ### Requirement: Secrets are stored only in age
 
