@@ -1,0 +1,75 @@
+---
+name: CodeQL Analysis
+
+# Static analysis of the Java services and the TypeScript scripts and frontend.
+# Pull requests get findings before merge; the weekly schedule also covers pushes
+# that bypass pull requests and refreshes the rules of the CodeQL bundle.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "20 3 * * 1" # Mondays, after the weekend merges settle
+  workflow_dispatch:
+
+# Read-only token; the analyze job raises only what SARIF upload needs.
+permissions:
+  contents: read
+
+# One analysis per branch or pull request; a new push supersedes the running one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Build Configuration
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # contents: checkout; actions: the CodeQL tool cache; security-events: SARIF upload.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Java needs a compilation for the CodeQL extractor; the frontend is extracted from source.
+          - language: java-kotlin
+            build-mode: autobuild
+          - language: javascript-typescript
+            build-mode: none
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same JDK, Node.js and Gradle caches as in the test workflow; the frontend
+      # leg extracts sources only and needs none of them.
+      - name: Setup Gradle environment
+        if: matrix.language == 'java-kotlin'
+        uses: ./.github/actions/setup-gradle
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Build the Java code for the extractor
+        if: matrix.build-mode == 'autobuild'
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"
