@@ -33,7 +33,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @DisplayName("Sign-in rate limit integration tests")
 class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
 
-    private static final String PASSWORD = "Passw0rd-limit";
+    private static final String PASSWORD = "Password-limit1";
     private static final String WRONG_PASSWORD = "wrong-password";
 
     // Documentation addresses (RFC 5737), one per test, so the counts of different tests do not mix

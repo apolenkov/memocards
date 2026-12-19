@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("ResetPasswordView invalid token")
 class ResetPasswordViewTest {
 
-    private static final String TOKEN = "4f6a2c8e-1d3b-4a5c-9e7f-0b1c2d3e4f5a";
+    private static final String TOKEN = "11111111-2222-4333-8444-555555555555";
 
     @Test
     @DisplayName("An invalid token is replaced by a fixed label in the error")

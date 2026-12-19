@@ -35,7 +35,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class PasswordResetServiceTest {
 
     private static final String EMAIL = "user@example.com";
-    private static final String PLAIN_TOKEN = "4f6a2c8e-1d3b-4a5c-9e7f-0b1c2d3e4f5a";
+    private static final String PLAIN_TOKEN = "11111111-2222-4333-8444-555555555555";
     private static final String NEW_PASSWORD = "New-passw0rd";
     private static final String ENCODED = "encoded-hash";
     private static final long TOKEN_ID = 5L;
@@ -175,7 +175,7 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("Should look up the reset token by its hash")
     void shouldValidateTokenByHash() {
-        final String plain = "4f6a2c8e-1d3b-4a5c-9e7f-0b1c2d3e4f5a";
+        final String plain = "11111111-2222-4333-8444-555555555555";
         final PasswordResetToken stored = new PasswordResetToken(
                 PasswordResetService.hashToken(plain), 7L, LocalDateTime.now().plusHours(1));
         when(tokenRepository.findByToken(PasswordResetService.hashToken(plain))).thenReturn(Optional.of(stored));
@@ -186,7 +186,7 @@ class PasswordResetServiceTest {
     @Test
     @DisplayName("Should reject the stored hash used as a link")
     void shouldRejectStoredHashAsToken() {
-        final String hash = PasswordResetService.hashToken("4f6a2c8e-1d3b-4a5c-9e7f-0b1c2d3e4f5a");
+        final String hash = PasswordResetService.hashToken("11111111-2222-4333-8444-555555555555");
         when(tokenRepository.findByToken(PasswordResetService.hashToken(hash))).thenReturn(Optional.empty());
 
         assertThat(service.isTokenValid(hash)).isFalse();

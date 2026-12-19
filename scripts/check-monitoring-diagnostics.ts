@@ -236,7 +236,7 @@ state("logs.memocards-app-prod", "FAKE-APP-LOG-1\nFAKE-APP-LOG-2\n");
 state(
   "env.memocards-app-prod",
   "SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\n" +
-    "DB_PASSWORD=probe-secret-123\nDB_PASSWD=probe-passwd-012\nAPP_CREDENTIALS=probe-cred-345\nAPP_API_KEY=probe-key-456\n" +
+    "DB_PASSWORD=probe-secret-123\nDB_PASSWD=probe-passwd-000\nAPP_CREDENTIALS=probe-cred-345\nAPP_API_KEY=probe-key-456\n" +
     "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n",
 );
 state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
@@ -256,7 +256,7 @@ c.text(
 );
 c.noText("the database password is not shown", "probe-secret-123");
 c.noText("an API key is not shown", "probe-key-456");
-c.noText("a short password name is not shown", "probe-passwd-012");
+c.noText("a short password name is not shown", "probe-passwd-000");
 c.noText("a credentials variable is not shown", "probe-cred-345");
 c.noText("a token is not shown", "probe-token-789");
 c.noText("other variables are not shown", "HOME=/root");
