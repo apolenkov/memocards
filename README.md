@@ -73,7 +73,7 @@ Documents:
   [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md): how development works
 
-## Run locally
+## Getting started: run locally
 
 The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
 The scripts in `scripts/` also need Node.js (version in `.nvmrc`).
