@@ -3,6 +3,11 @@ name: Security Audit
 
 on:
   workflow_dispatch:
+
+# Read-only by default; the Trivy job raises only what it needs.
+permissions:
+  contents: read
+
 # Prevent concurrent security scans of the same branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

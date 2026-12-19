@@ -18,6 +18,10 @@ on:
         default: "true"
         type: string
 
+# Read-only token for every job of this reusable workflow.
+permissions:
+  contents: read
+
 jobs:
   code-quality:
     name: Code Quality Checks
