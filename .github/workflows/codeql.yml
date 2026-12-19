@@ -2,8 +2,11 @@
 name: CodeQL Analysis
 
 # Static analysis of the Java services and the TypeScript scripts and frontend.
-# Pull requests get findings before merge; the weekly schedule also covers pushes
-# that bypass pull requests and refreshes the rules of the CodeQL bundle.
+# Pull requests get findings as annotations before merge; the weekly schedule also
+# covers pushes that bypass pull requests and refreshes the rules of the CodeQL bundle.
+# The repository already raises the alerts on the Security tab through the code
+# scanning default setup, so this workflow analyzes its own paths and stays
+# annotations-only: the default setup rejects SARIF from advanced configurations.
 on:
   push:
     branches: [master]
@@ -14,7 +17,7 @@ on:
     - cron: "20 3 * * 1" # Mondays, after the weekend merges settle
   workflow_dispatch:
 
-# Read-only token; the analyze job raises only what SARIF upload needs.
+# Read-only token; no job below writes to the repository.
 permissions:
   contents: read
 
@@ -32,11 +35,10 @@ jobs:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # contents: checkout; actions: the CodeQL tool cache; security-events: SARIF upload.
+    # contents: checkout; actions: the CodeQL tool cache.
     permissions:
       contents: read
       actions: read
-      security-events: write
 
     strategy:
       fail-fast: false
@@ -73,3 +75,5 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
+          # The default setup owns the Security tab; a second upload would be rejected.
+          upload: false
