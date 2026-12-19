@@ -14,14 +14,18 @@ on:
     types:
       - closed
 
+# Default to read-only; the one job below raises only what it needs.
 permissions:
-  actions: write  # Required to delete caches
+  contents: read
 
 jobs:
   cleanup:
     name: Delete PR Caches
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: write is required to delete caches.
+    permissions:
+      actions: write
 
     steps:
       - name: Cleanup caches

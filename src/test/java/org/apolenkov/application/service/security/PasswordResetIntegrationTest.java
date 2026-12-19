@@ -29,7 +29,7 @@ class PasswordResetIntegrationTest extends BaseIntegrationTest {
 
     private static final String OLD_PASSWORD = "Old-passw0rd";
     private static final String FIRST_PASSWORD = "First-passw0rd";
-    private static final String SECOND_PASSWORD = "Second-passw0rd";
+    private static final String SECOND_PASSWORD = "Second-password1";
 
     @Autowired
     private PasswordResetUseCase passwordResetUseCase;

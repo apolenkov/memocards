@@ -18,6 +18,10 @@ on:
         default: "true"
         type: string
 
+# Read-only token for every job of this reusable workflow.
+permissions:
+  contents: read
+
 jobs:
   code-quality:
     name: Code Quality Checks
@@ -54,10 +58,38 @@ jobs:
       - name: Setup Gradle environment
         uses: ./.github/actions/setup-gradle
 
-      - name: Run unit tests
-        uses: ./.github/actions/run-unit-tests
+      - name: Run unit tests (excluding integration tests)
+        env:
+          GRADLE_OPTS: ${{ inputs.gradle-opts }}
+        run: ./gradlew test -x integrationTest
+
+      - name: Upload test results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          gradle-opts: ${{ inputs.gradle-opts }}
+          name: unit-test-results
+          path: |
+            build/test-results/test/
+            build/reports/tests/test/
+          retention-days: 7  # Short retention (reviewed quickly)
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unit-test-coverage
+          path: build/reports/jacoco/test/html/
+          retention-days: 30  # Medium retention (trend analysis)
+
+      - name: Verify coverage floors (domain, model, service ≥63%; all main classes ≥24% lines)
+        env:
+          GRADLE_OPTS: ${{ inputs.gradle-opts }}
+        run: |
+          ./gradlew jacocoTestCoverageVerification jacocoAllClassesCoverageVerification || {
+            echo "::error::Coverage floor not met (domain, model, service: ≥63%; all main classes: ≥24% lines)"
+            echo "Check build/reports/jacoco/test/html/index.html for details"
+            exit 1
+          }
 
   integration-tests:
     name: Integration Tests
