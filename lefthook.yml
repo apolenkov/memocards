@@ -14,6 +14,8 @@ pre-commit:
       run: npx --no-install cspell --no-progress --no-summary {staged_files}
     ls-lint:
       run: npm run --silent ls-lint
+    standards:
+      run: npm run --silent standards:check
     types:
       run: npm run --silent typecheck
     stylelint:

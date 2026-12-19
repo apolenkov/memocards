@@ -110,7 +110,14 @@ export default defineConfig([
     ignores: ["src/main/frontend/generated/**"],
   },
   {
-    files: ["eslint.config.ts", "knip.ts", ".dependency-cruiser.ts", "scripts/**/*.ts"],
+    files: [
+      "eslint.config.ts",
+      "knip.ts",
+      ".dependency-cruiser.ts",
+      "scripts/**/*.ts",
+      // Hash-pinned copies of the shared standard; they are released lint-clean under these rules.
+      "standards/**/*.ts",
+    ],
     extends: [
       js.configs.recommended,
       tseslint.configs.strictTypeChecked,
