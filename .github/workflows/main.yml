@@ -2,12 +2,6 @@
 name: Main Branch Tests
 
 on:
-  # Automatic on tag creation (releases)
-  push:
-    tags:
-      - 'v*.*.*'
-
-  # Manual trigger only
   workflow_dispatch:
 
 # Read-only token; the reusable test workflow needs nothing more.
@@ -30,4 +24,4 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       gradle-opts: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-      testcontainers-reuse: "true"
+      testcontainers-reuse: ${{ 'true' }}

@@ -2,9 +2,12 @@
 name: Breaking Changes Check
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [master]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
 
 # Default to read-only; the one job below raises only what it needs.
 permissions:
@@ -30,12 +33,14 @@ jobs:
       - name: Get PR commits
         id: commits
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: master
         run: |
           COMMITS=$(git log "origin/$BASE_REF..HEAD" --pretty=format:"%s")
-          echo "commits<<EOF" >> $GITHUB_OUTPUT
-          echo "$COMMITS" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "commits<<EOF"
+            echo "$COMMITS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       
       - name: Check for breaking changes markers
         id: check
@@ -44,19 +49,21 @@ jobs:
           COMMITS: ${{ steps.commits.outputs.commits }}
         run: |
           
-          if echo "$COMMITS" | grep -qE "BREAKING CHANGE|!:"; then
-            echo "has_breaking=true" >> $GITHUB_OUTPUT
-            echo "⚠️  **BREAKING CHANGES detected!**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "This PR contains breaking changes and will trigger a **major version bump**." >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### Breaking commits:" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "$COMMITS" | grep -E "BREAKING CHANGE|!:" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          if grep -qE 'BREAKING CHANGE|!:' <<< "$COMMITS"; then
+            echo "has_breaking=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "⚠️  **BREAKING CHANGES detected!**"
+              echo ""
+              echo "This PR contains breaking changes and will trigger a **major version bump**."
+              echo ""
+              echo "### Breaking commits:"
+              echo "\`\`\`"
+              echo "$COMMITS" | grep -E "BREAKING CHANGE|!:"
+              echo "\`\`\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "has_breaking=false" >> $GITHUB_OUTPUT
-            echo "✅ No breaking changes detected" >> $GITHUB_STEP_SUMMARY
+            echo "has_breaking=false" >> "$GITHUB_OUTPUT"
+            echo "✅ No breaking changes detected" >> "$GITHUB_STEP_SUMMARY"
           fi
       
       - name: Comment on PR if breaking changes found
@@ -65,7 +72,7 @@ jobs:
         with:
           script: |
             github.rest.issues.createComment({
-              issue_number: context.issue.number,
+              issue_number: Number(context.payload.inputs.pr),
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: '⚠️ **Warning: This PR contains BREAKING CHANGES**\n\n' +

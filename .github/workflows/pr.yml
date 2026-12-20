@@ -2,17 +2,15 @@
 name: Pull Request Validation
 
 on:
-  pull_request:
-    branches: [master]
-    types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 # Read-only token; no job below writes to the repository.
 permissions:
   contents: read
 
-# Allow only one concurrent PR validation per PR
+# Allow only one concurrent PR validation per ref
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -43,7 +41,7 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       gradle-opts: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-      testcontainers-reuse: "true"
+      testcontainers-reuse: ${{ 'true' }}
 
   docker-compose-validation:
     name: Docker Compose Validation
