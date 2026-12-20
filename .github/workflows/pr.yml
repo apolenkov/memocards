@@ -3,14 +3,19 @@ name: Pull Request Validation
 
 on:
   workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number for Dependency Review
+        required: true
+        type: number
 
 # Read-only token; no job below writes to the repository.
 permissions:
   contents: read
 
-# Allow only one concurrent PR validation per ref
+# Allow only one concurrent PR validation per ref and pull request
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.pr }}
   cancel-in-progress: true
 
 env:
@@ -24,15 +29,40 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Resolve pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ github.event.inputs.pr }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER)
+            if (!Number.isSafeInteger(number) || number <= 0) {
+              throw new Error("A positive pull request number is required")
+            }
+            const { data } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: number
+            })
+            core.setOutput("base", data.base.sha)
+            core.setOutput("head", data.head.sha)
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.pr.outputs.head }}
           persist-credentials: false
 
       - name: Dependency Review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        env:
+          BASE_SHA: ${{ steps.pr.outputs.base }}
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
         with:
+          base-ref: ${{ env.BASE_SHA }}
+          head-ref: ${{ env.HEAD_SHA }}
           fail-on-severity: moderate
           deny-licenses: GPL-3.0, AGPL-3.0
 
