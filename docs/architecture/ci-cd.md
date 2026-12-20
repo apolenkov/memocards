@@ -4,7 +4,7 @@
 
 | Workflow | File | Runs on | What it does |
 |----------|------|---------|--------------|
-| Pull Request Validation | `pr.yml` | manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job use the manually selected workflow ref. The latter runs `docker compose config` for the base, dev, prod and infrastructure compose files with `env.sample`. The compose job also runs `scripts/check-image-tag.sh`, `scripts/check-image-trim.sh` and `scripts/check-ansible-age.sh`, see [Release flow](release-and-environments.md#release-flow) |
+| Pull Request Validation | `pr.yml` | manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job check the same PR head SHA as Dependency Review, regardless of the dispatch branch. The Compose job runs `docker compose config` for the base, dev, prod and infrastructure compose files with `env.sample`. The compose job also runs `scripts/check-image-tag.sh`, `scripts/check-image-trim.sh` and `scripts/check-ansible-age.sh`, see [Release flow](release-and-environments.md#release-flow) |
 | Breaking Changes Check | `breaking-changes.yml` | manual, with a pull request number | Looks for `BREAKING CHANGE` or `!:` in the commit subjects of the pull request and comments on it when it finds one |
 | CI | `ci.yml` | manual | The Test Suite |
 | Main Branch Tests | `main.yml` | manual | The Test Suite |

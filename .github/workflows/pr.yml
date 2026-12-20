@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number for Dependency Review
+        description: Pull request number
         required: true
         type: number
 
@@ -24,8 +24,11 @@ env:
   TESTCONTAINERS_REUSE_ENABLE: "true"
 
 jobs:
-  dependency-review:
-    name: Dependency Review
+  resolve:
+    name: Resolve pull request revisions
+    outputs:
+      base: ${{ steps.pr.outputs.base }}
+      head: ${{ steps.pr.outputs.head }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,17 +52,22 @@ jobs:
             core.setOutput("base", data.base.sha)
             core.setOutput("head", data.head.sha)
 
+  dependency-review:
+    needs: resolve
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.pr.outputs.head }}
+          ref: ${{ needs.resolve.outputs.head }}
           persist-credentials: false
 
       - name: Dependency Review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         env:
-          BASE_SHA: ${{ steps.pr.outputs.base }}
-          HEAD_SHA: ${{ steps.pr.outputs.head }}
+          BASE_SHA: ${{ needs.resolve.outputs.base }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head }}
         with:
           base-ref: ${{ env.BASE_SHA }}
           head-ref: ${{ env.HEAD_SHA }}
@@ -67,13 +75,16 @@ jobs:
           deny-licenses: GPL-3.0, AGPL-3.0
 
   test:
+    needs: resolve
     name: Run Test Suite
     uses: ./.github/workflows/test.yml
     with:
+      checkout-ref: ${{ needs.resolve.outputs.head }}
       gradle-opts: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
       testcontainers-reuse: ${{ 'true' }}
 
   docker-compose-validation:
+    needs: resolve
     name: Docker Compose Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -81,6 +92,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.resolve.outputs.head }}
           persist-credentials: false
 
       - name: Set up Docker Buildx

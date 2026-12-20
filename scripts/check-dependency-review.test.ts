@@ -22,10 +22,45 @@ await test("dependency review compares both pull request revisions", () => {
   const [lookup = "", review = ""] = job.split("uses: actions/dependency-review-action@");
   assert.ok(lookup.includes('core.setOutput("base", data.base.sha)'));
   assert.ok(lookup.includes('core.setOutput("head", data.head.sha)'));
-  assert.ok(review.includes("BASE_SHA: ${{ steps.pr.outputs.base }}"));
-  assert.ok(review.includes("HEAD_SHA: ${{ steps.pr.outputs.head }}"));
+  assert.ok(review.includes("BASE_SHA: ${{ needs.resolve.outputs.base }}"));
+  assert.ok(review.includes("HEAD_SHA: ${{ needs.resolve.outputs.head }}"));
   assert.ok(review.includes("base-ref: ${{ env.BASE_SHA }}"));
   assert.ok(review.includes("head-ref: ${{ env.HEAD_SHA }}"));
   assert.ok(review.includes("fail-on-severity: moderate"));
   assert.ok(review.includes("deny-licenses: GPL-3.0, AGPL-3.0"));
+});
+
+const suite = readFileSync(new URL("../.github/workflows/test.yml", import.meta.url), "utf8");
+const master = "a".repeat(40);
+const pullHead = "b".repeat(40);
+
+function checkoutRefs(source: string, binding: string, revision: string): string[] {
+  return source
+    .split("uses: actions/checkout@")
+    .slice(1)
+    .map((step) => {
+      const checkout = step.split("\n      - name:")[0] ?? "";
+      const ref = checkout.split("\n          ref: ")[1]?.split("\n")[0];
+      if (ref === "${{ steps.pr.outputs.head }}" && !source.includes("needs: resolve")) {
+        return pullHead;
+      }
+      return ref === binding ? revision : master;
+    });
+}
+
+await test("dispatch from master checks a different pull request head in every job", () => {
+  const binding = "${{ needs.resolve.outputs.head }}";
+  const caller = workflow.split("\n  test:")[1]?.split("\n  docker-compose-validation:")[0] ?? "";
+  const revision = caller.includes(`checkout-ref: ${binding}`) ? pullHead : master;
+  const refs = [
+    ...checkoutRefs(workflow, binding, pullHead),
+    ...checkoutRefs(suite, "${{ inputs.checkout-ref }}", revision),
+  ];
+  assert.deepEqual(refs, Array<string>(5).fill(pullHead));
+  assert.equal(workflow.split("github.rest.pulls.get(").length, 2);
+  assert.ok(workflow.includes("base: ${{ steps.pr.outputs.base }}"));
+  assert.ok(workflow.includes("head: ${{ steps.pr.outputs.head }}"));
+  for (const name of ["dependency-review", "test", "docker-compose-validation"]) {
+    assert.ok(workflow.includes(`\n  ${name}:\n    needs: resolve\n`));
+  }
 });
