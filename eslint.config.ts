@@ -7,6 +7,8 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
+import { testOptionsRule } from "./scripts/eslint-test-options.ts";
+
 const LATIN_IDENTIFIER = "^[A-Za-z_$][A-Za-z0-9_$]*$";
 const CYRILLIC = "[\\u0400-\\u04FF]";
 const MAX_COMPLEXITY = 5;
@@ -21,8 +23,6 @@ const namedColor = {
 const TEST_NAME_PATTERN = "/^(test|it|describe|suite)$/";
 const TEST_MODIFIER_MESSAGE =
   "Do not use only or todo on tests; keep the test running or remove it.";
-const TEST_OPTION_MESSAGE =
-  "Do not pass only, skip or todo options to node:test calls; keep the test running or remove it.";
 const TEST_CONDITIONAL_MESSAGE =
   "Do not register tests inside if or a ternary; use a loop or a visible t.skip() with a reason.";
 const TEST_SKIP_MESSAGE =
@@ -30,8 +30,6 @@ const TEST_SKIP_MESSAGE =
 const TEST_SKIP_CONDITION_MESSAGE =
   "Do not call skip under a constant condition such as if (true).";
 const TEST_SKIP_REASON_MESSAGE = "Pass a non-empty string reason to skip.";
-const TEST_OPTION_PROPERTY =
-  "Property:matches([key.name=/^(only|skip|todo)$/], [key.value=/^(only|skip|todo)$/]):not([value.type='Literal'][value.value=false])";
 const MEMBER_CALL = "CallExpression[callee.type='MemberExpression']";
 const TEST_IDENTIFIER_CALL = `CallExpression[callee.type='Identifier'][callee.name=${TEST_NAME_PATTERN}]`;
 const TEST_MEMBER_CALL = `${MEMBER_CALL}[callee.computed=false][callee.object.type='Identifier'][callee.property.name=${TEST_NAME_PATTERN}]`;
@@ -51,16 +49,6 @@ const testSyntaxRules = [
       `${MEMBER_CALL}[callee.computed=true][callee.object.type='Identifier']` +
       "[callee.property.value=/^(only|todo)$/]",
     message: TEST_MODIFIER_MESSAGE,
-  },
-  {
-    selector:
-      "CallExpression:matches(" +
-      `[callee.type='Identifier'][callee.name=${TEST_NAME_PATTERN}], ` +
-      `${TEST_MEMBER_CALL})` +
-      ":matches([arguments.0.type='ObjectExpression'], [arguments.1.type='ObjectExpression'])" +
-      " > ObjectExpression > " +
-      TEST_OPTION_PROPERTY,
-    message: TEST_OPTION_MESSAGE,
   },
   {
     selector: `IfStatement ${TEST_IDENTIFIER_CALL}`,
@@ -224,7 +212,9 @@ export default defineConfig([
   },
   {
     files: ["scripts/**/*.test.ts"],
+    plugins: { local: { rules: { "test-options": testOptionsRule } } },
     rules: {
+      "local/test-options": "error",
       "sonarjs/no-exclusive-tests": "error",
       "sonarjs/no-skipped-tests": "error",
       "sonarjs/no-duplicate-test-title": "error",
