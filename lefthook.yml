@@ -7,7 +7,7 @@ pre-commit:
   commands:
     eslint:
       glob: "**/*.ts"
-      run: npx --no-install eslint --max-warnings 0 --no-warn-ignored {staged_files}
+      run: npx --no-install eslint --max-warnings 0 {staged_files}
     prettier:
       glob: "**/*.ts"
       run: npx --no-install prettier --check {staged_files}

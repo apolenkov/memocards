@@ -99,8 +99,7 @@ export default defineConfig([
   },
   {
     files: [
-      "eslint.config.ts",
-      "knip.ts",
+      "*.ts",
       ".dependency-cruiser.ts",
       "scripts/**/*.ts",
       // Hash-pinned copies of the shared standard; they are released lint-clean under these rules.
