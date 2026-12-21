@@ -1,5 +1,7 @@
 # Hooks are installed on `npm ci` in a fresh clone.
 # Pre-commit: fast checks on changed files, within 10 seconds; the hook does not modify files.
+# Use doublestar globs so **/ patterns also match files at the repository root.
+glob_matcher: doublestar
 pre-commit:
   parallel: true
   commands:
