@@ -13,11 +13,13 @@ interface TypedServices {
 
 const SOURCE = "node:test";
 const DISABLING = ["only", "skip", "todo"];
+const CALLS = new Set(["test", "it", "describe", "suite"]);
 const RUNNERS = new Set(["default", "test", "it", "describe", "suite", ...DISABLING]);
 const HARMLESS_TYPES = ts.TypeFlags.StringLike | ts.TypeFlags.Undefined;
 const MESSAGES = {
   disabled: "Do not pass only, skip or todo options to node:test calls; keep the test running.",
   literal: "Write test options only as an inline object literal, without spread or computed keys.",
+  computed: "Do not reach test, it, describe or their methods through computed access.",
   direct: "Call node:test functions directly through a static import; do not rename them by value.",
 };
 
@@ -81,50 +83,55 @@ function isStored({ parent }: Rule.Node): boolean {
   return ["VariableDeclarator", "AssignmentExpression", "Property"].includes(parent.type);
 }
 
-function inlineBodies({ arguments: list }: Call): Rule.Node[] {
-  const bodies = list.filter((argument) => argument.type.endsWith("FunctionExpression"));
-  return bodies as Rule.Node[];
+// The last written name of "x.test" or "test.only", with only, skip and todo dropped.
+function runnerName(node: Rule.Node): { name: string; modified: boolean } {
+  if (node.type === "Identifier") return { name: node.name, modified: false };
+  if (node.type !== "MemberExpression" || node.property.type !== "Identifier" || node.computed) {
+    return { name: "", modified: false };
+  }
+  if (!DISABLING.includes(node.property.name)) {
+    return { name: node.property.name, modified: false };
+  }
+  return { name: runnerName(node.object as Rule.Node).name, modified: true };
 }
 
-// The first parameter of an inline test body is the test context; "t.test" is node:test too.
-function checkContext(
-  context: Rule.RuleContext,
-  body: Rule.Node,
-  checkCall: (call: Call) => void,
-): void {
-  const [first] = (body as Extract<Rule.Node, { type: "ArrowFunctionExpression" }>).params;
-  if (first?.type !== "Identifier") return;
-  const variables = context.sourceCode.getDeclaredVariables(body);
-  const parameter = variables.find((variable) => variable.name === first.name);
-  parameter?.references.forEach(({ identifier }) => {
-    const { node, names } = memberChain(identifier as Rule.Node);
-    const { parent } = node;
-    if (names[0] === "test" && parent?.type === "CallExpression") checkCall(parent);
-  });
+interface Checker {
+  checkReference: (reference: Rule.Node, path: string[]) => void;
+  checkCall: (call: Call, modified: boolean) => void;
 }
 
-function createChecker(context: Rule.RuleContext): (reference: Rule.Node, path: string[]) => void {
-  function checkCall(call: Call): void {
+function createChecker(context: Rule.RuleContext): Checker {
+  const checked = new Set<Call>();
+  function checkCall(call: Call, modified: boolean): void {
+    if (checked.has(call)) return;
+    checked.add(call);
+    if (modified) report(context, call, "disabled");
     call.arguments.slice(0, 2).forEach((argument) => {
       checkArgument(context, argument);
     });
-    inlineBodies(call).forEach((body) => {
-      checkContext(context, body, checkCall);
-    });
   }
   // "path" is the imported name, empty for a namespace import.
-  return (reference, path) => {
+  function checkReference(reference: Rule.Node, path: string[]): void {
     const { node, names } = memberChain(reference);
     const full = [...path, ...names];
     if (!full.every((name) => RUNNERS.has(name))) return;
     const { parent } = node;
-    if (parent?.type !== "CallExpression" || parent.callee !== node) {
-      if (isStored(node)) report(context, node, "direct");
-      return;
-    }
-    if (full.some((name) => DISABLING.includes(name))) report(context, node, "disabled");
-    checkCall(parent);
-  };
+    if (parent?.type === "CallExpression" && parent.callee === node) {
+      checkCall(
+        parent,
+        full.some((name) => DISABLING.includes(name)),
+      );
+    } else if (isStored(node)) report(context, node, "direct");
+  }
+  return { checkReference, checkCall };
+}
+
+// "test[mode]", "x.it[0]" or x["describe"]: computed access that could pick a modifier.
+function isComputedRunner(node: Rule.Node, imported: ReadonlySet<unknown>): boolean {
+  if (node.type !== "MemberExpression" || !node.computed) return false;
+  const { object, property } = node;
+  if (property.type === "Literal" && CALLS.has(String(property.value))) return true;
+  return imported.has(object) || CALLS.has(runnerName(object as Rule.Node).name);
 }
 
 type Specifier = Extract<Rule.Node, { type: "ImportDeclaration" }>["specifiers"][number];
@@ -144,15 +151,27 @@ function variableReferences(context: Rule.RuleContext, node: Specifier): Scope.R
 export const testOptionsRule: Rule.RuleModule = {
   meta: { type: "problem", schema: [], messages: MESSAGES },
   create(context) {
-    const check = createChecker(context);
+    const { checkReference, checkCall } = createChecker(context);
+    const imported = new Set<unknown>();
     return {
       ImportDeclaration(node) {
         if (node.source.value !== SOURCE) return;
         node.specifiers.forEach((specifier) => {
+          const path = importedPath(specifier);
           variableReferences(context, specifier).forEach(({ identifier }) => {
-            check(identifier as Rule.Node, importedPath(specifier));
+            if (path.every((name) => RUNNERS.has(name))) imported.add(identifier);
+            checkReference(identifier as Rule.Node, path);
           });
         });
+      },
+      // Any "x.test(...)", "x.it(...)" or "x.describe(...)" is checked, whatever "x" is.
+      CallExpression(node) {
+        if (node.callee.type !== "MemberExpression") return;
+        const { name, modified } = runnerName(node.callee as Rule.Node);
+        if (CALLS.has(name)) checkCall(node, modified);
+      },
+      MemberExpression(node) {
+        if (isComputedRunner(node, imported)) report(context, node, "computed");
       },
       ImportExpression(node) {
         const { source } = node;

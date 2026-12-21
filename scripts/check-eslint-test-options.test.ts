@@ -53,6 +53,22 @@ const REJECTED: Record<string, string> = {
   "a stored function": `${IMPORT}\nconst run = test;\nvoid run("p", { skip: true });`,
   "a dynamic import": 'const { test } = await import("node:test");\nvoid test("p");',
   "a subtest": `${IMPORT}\nvoid test("p", async (t) => { await t.test("s", { skip: true }); });`,
+  "a subtest in a named callback": [
+    'import { test, type TestContext } from "node:test";',
+    'async function body(t: TestContext): Promise<void> { await t.test("s", { skip: true }); }',
+    'void test("p", body);',
+  ].join("\n"),
+  "a method named test with a variable": [
+    "const opts = { skip: true };",
+    "const matcher = { test: (value: typeof opts) => value.skip };",
+    "matcher.test(opts);",
+  ].join("\n"),
+  "a modifier on any object":
+    'declare const t: { it: { only: (name: string) => void } };\nt.it.only("p");',
+  "a computed modifier": `${IMPORT}\nconst mode = "skip";\nvoid test[mode]("p", ${BODY});`,
+  "a computed modifier on a renamed import":
+    'import { test as run } from "node:test";\nconst mode = "skip";\nvoid run[mode]("p");',
+  "a computed method of a context": `${IMPORT}\nvoid test("p", async (t) => { await t["test"]("s"); });`,
 };
 
 const ACCEPTED: Record<string, string> = {
@@ -67,11 +83,8 @@ const ACCEPTED: Record<string, string> = {
     "test(opts);",
     "test({ skip: true });",
   ].join("\n"),
-  "a local method named test": [
-    "const opts = { skip: true };",
-    "const matcher = { test: (value: typeof opts) => value.skip };",
-    "matcher.test(opts);",
-  ].join("\n"),
+  "a regular expression test": 'const found = /a/.test("abc");\nString(found);',
+  "computed access elsewhere": "const list = [1];\nString(list[0]);",
   "other node:test tools": 'import { mock } from "node:test";\nconst spy = mock.fn();\nspy();',
 };
 
