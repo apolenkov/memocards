@@ -1,5 +1,6 @@
 // ESLint for the repository: JavaScript recommended, strict and stylistic type-aware TypeScript rules, and English comments.
 import js from "@eslint/js";
+import type { Rule, Scope } from "eslint";
 import { defineConfig } from "eslint/config";
 import functional from "eslint-plugin-functional";
 import security from "eslint-plugin-security";
@@ -39,6 +40,54 @@ const SKIP_CALL = `${MEMBER_CALL}[callee.computed=false][callee.property.name='s
 const SKIP_COMPUTED_CALL = `${MEMBER_CALL}[callee.computed=true][callee.property.value='skip']`;
 const SKIP_REASON_OK =
   "[arguments.0.type='Literal'][arguments.0.raw=/^['\"]/][arguments.0.value=/\\S/]";
+type CallNode = Extract<Rule.Node, { type: "CallExpression" }>;
+type ObjectNode = Extract<Rule.Node, { type: "ObjectExpression" }>;
+type ObjectMember = ObjectNode["properties"][number];
+
+const DISABLING_OPTION = /^(only|skip|todo)$/;
+
+function keyName(property: Extract<ObjectMember, { type: "Property" }>): string {
+  const { key, computed } = property;
+  if (key.type === "Literal") return String(key.value);
+  return key.type === "Identifier" && !computed ? key.name : "";
+}
+
+function isDisablingMember(member: ObjectMember): boolean {
+  if (member.type !== "Property" || !DISABLING_OPTION.test(keyName(member))) return false;
+  return member.value.type !== "Literal" || member.value.value !== false;
+}
+
+function isDisablingDefinition(definition: Scope.Definition | undefined): boolean {
+  if (definition?.type !== "Variable" || definition.parent.kind !== "const") return false;
+  const { id, init } = definition.node;
+  if (id.type !== "Identifier" || init?.type !== "ObjectExpression") return false;
+  return init.properties.some(isDisablingMember);
+}
+
+// The selector below sees only inline option objects; this rule follows a name to its const object.
+const testOptionsRule: Rule.RuleModule = {
+  meta: { type: "problem", schema: [], messages: { disabled: TEST_OPTION_MESSAGE } },
+  create(context) {
+    function isDisablingArgument(argument: CallNode["arguments"][number]): boolean {
+      if (argument.type !== "Identifier") return false;
+      const { references } = context.sourceCode.getScope(argument);
+      const reference = references.find((candidate) => candidate.identifier === argument);
+      return isDisablingDefinition(reference?.resolved?.defs[0]);
+    }
+    return {
+      [`${TEST_IDENTIFIER_CALL}, ${TEST_MEMBER_CALL}`](node: Rule.Node) {
+        const call = node as CallNode;
+        call.arguments
+          .slice(0, 2)
+          .filter(isDisablingArgument)
+          .forEach((argument) => {
+            context.report({ node: argument, messageId: "disabled" });
+          });
+      },
+    };
+  },
+};
+
 const testSyntaxRules = [
   {
     selector:
@@ -224,7 +273,9 @@ export default defineConfig([
   },
   {
     files: ["scripts/**/*.test.ts"],
+    plugins: { local: { rules: { "test-options": testOptionsRule } } },
     rules: {
+      "local/test-options": "error",
       "sonarjs/no-exclusive-tests": "error",
       "sonarjs/no-skipped-tests": "error",
       "sonarjs/no-duplicate-test-title": "error",
