@@ -1,145 +1,43 @@
-// ESLint rule: node:test options must not disable a test, however the options object is written.
+// ESLint rule: options of node:test calls are inline object literals without only, skip and todo.
 import type { Rule, Scope } from "eslint";
 import ts from "typescript";
 
-type Expression = Extract<Rule.Node, { type: "ObjectExpression" }>;
-type Member = Expression["properties"][number];
-type Property = Extract<Member, { type: "Property" }>;
 type Call = Extract<Rule.Node, { type: "CallExpression" }>;
 type Argument = Call["arguments"][number];
-type Node = Argument | Property["value"] | Member;
+type ObjectNode = Extract<Argument, { type: "ObjectExpression" }>;
+type Member = ObjectNode["properties"][number];
 
 interface TypedServices {
   getTypeAtLocation: (node: Argument) => ts.Type;
 }
 
-type State = "off" | "on" | "unknown";
-type Options = Readonly<Partial<Record<string, State>>>;
-
-const KEYS = ["only", "skip", "todo"];
-const UNSET: Options = Object.fromEntries(KEYS.map((key) => [key, "off"]));
-const UNKNOWN: Options = Object.fromEntries(KEYS.map((key) => [key, "unknown"]));
+const SOURCE = "node:test";
+const DISABLING = ["only", "skip", "todo"];
+const RUNNERS = new Set(["default", "test", "it", "describe", "suite", ...DISABLING]);
 const HARMLESS_TYPES = ts.TypeFlags.StringLike | ts.TypeFlags.Undefined;
+const MESSAGES = {
+  disabled: "Do not pass only, skip or todo options to node:test calls; keep the test running.",
+  literal: "Write test options only as an inline object literal, without spread or computed keys.",
+  direct: "Call node:test functions directly through a static import; do not rename them by value.",
+};
 
-// Drops "as const", "satisfies" and other TypeScript wrappers, which keep the value unchanged.
-function unwrap(node: Node): Node {
-  return node.type.startsWith("TS") && "expression" in node
-    ? unwrap(node.expression as Node)
-    : node;
+type Problem = keyof typeof MESSAGES;
+
+function report(context: Rule.RuleContext, node: unknown, messageId: Problem): void {
+  context.report({ node: node as Rule.Node, messageId });
 }
 
-function keyName(property: Property): string {
-  const { key, computed } = property;
+// The written name of a property key, or undefined for a computed one.
+function keyName({ key, computed }: Extract<Member, { type: "Property" }>): string | undefined {
   if (key.type === "Literal") return String(key.value);
-  return key.type === "Identifier" && !computed ? key.name : "";
+  return key.type === "Identifier" && !computed ? key.name : undefined;
 }
 
-function variableOf(context: Rule.RuleContext, node: Rule.Node): Scope.Variable | undefined {
-  const scope = context.sourceCode.getScope(node);
-  const reference = scope.references.find((candidate) => candidate.identifier === node);
-  return reference?.resolved ?? undefined;
-}
-
-type Resolve = (node: Node) => Node | undefined;
-
-function memberValue(owner: Node | undefined, name: string, resolve: Resolve): Node | undefined {
-  if (owner?.type !== "ObjectExpression") return undefined;
-  if (owner.properties.some((entry) => entry.type !== "Property")) return undefined;
-  const found = (owner.properties as Property[]).findLast((entry) => keyName(entry) === name);
-  return found && resolve(found.value);
-}
-
-function constValue(definition: Scope.Definition, resolve: Resolve): Node | undefined {
-  const { type, parent, node, name } = definition;
-  if (type !== "Variable" || parent.kind !== "const" || !node.init) return undefined;
-  const value = resolve(node.init);
-  if (node.id.type === "Identifier") return value;
-  if (node.id.type !== "ObjectPattern") return undefined;
-  const entry = node.id.properties.find((it) => it.type === "Property" && it.value === name);
-  return entry?.type === "Property" ? memberValue(value, keyName(entry), resolve) : undefined;
-}
-
-// The name written by 'options.name = value' or 'options["name"] = value', else "".
-function writtenName(identifier: Rule.Node): string {
-  const member = identifier.parent;
-  if (member?.type !== "MemberExpression") return "";
-  const { parent, property, computed } = member;
-  if (parent.type !== "AssignmentExpression" || parent.left !== member) return "";
-  if (property.type === "Literal") return String(property.value);
-  return property.type === "Identifier" && !computed ? property.name : "";
-}
-
-// After such a write to only, skip or todo, the const no longer holds what was declared.
-function isRewritten({ references }: Scope.Variable): boolean {
-  return references.some(({ identifier }) => KEYS.includes(writtenName(identifier as Rule.Node)));
-}
-
-function namedValue(
-  context: Rule.RuleContext,
-  node: Rule.Node,
-  resolve: Resolve,
-): Node | undefined {
-  const variable = variableOf(context, node);
-  const found = variable?.defs[0];
-  return found && !isRewritten(variable) ? constValue(found, resolve) : undefined;
-}
-
-// Follows const names, destructuring and member access to the written value, or undefined.
-function createResolver(context: Rule.RuleContext): Resolve {
-  const seen = new Set<Node>();
-  function follow(node: Node): Node | undefined {
-    if (node.type === "Identifier") return namedValue(context, node as Rule.Node, resolve);
-    if (node.type !== "MemberExpression") return node;
-    const { object, property, computed } = node;
-    if (computed || property.type !== "Identifier") return undefined;
-    return memberValue(resolve(object as Node), property.name, resolve);
-  }
-  function resolve(node: Node): Node | undefined {
-    const bare = unwrap(node);
-    if (seen.has(bare)) return undefined;
-    seen.add(bare);
-    const result = follow(bare);
-    seen.delete(bare);
-    return result;
-  }
-  return resolve;
-}
-
-// The property name, or undefined for a computed key that cannot be read.
-function propertyName(property: Property, resolve: Resolve): string | undefined {
-  if (!property.computed || property.key.type === "Literal") return keyName(property);
-  const key = resolve(property.key);
-  return key?.type === "Literal" ? String(key.value) : undefined;
-}
-
-// Reads the object in source order, so a later property or spread overrides an earlier one.
-function createReader(context: Rule.RuleContext): (node: Node) => Options {
-  const resolve = createResolver(context);
-  const open = new Set<Node>();
-  function apply(options: Options, entry: Member): Options {
-    return { ...options, ...(entry.type === "Property" ? own(entry) : spread(entry.argument)) };
-  }
-  function own(property: Property): Options {
-    const name = propertyName(property, resolve);
-    if (name === undefined) return UNKNOWN;
-    if (!KEYS.includes(name)) return {};
-    const value = resolve(property.value);
-    const off = value?.type === "Literal" && value.value === false;
-    return { [name]: off ? "off" : "on" };
-  }
-  // A spread changes only the keys that its object writes; an unreadable one may write any.
-  function spread(node: Node): Options {
-    const value = resolve(node);
-    if (value?.type !== "ObjectExpression" || open.has(value)) return UNKNOWN;
-    open.add(value);
-    const written = value.properties.reduce(apply, {});
-    open.delete(value);
-    return written;
-  }
-  return (node) => {
-    const value = resolve(node);
-    return value?.type === "ObjectExpression" ? value.properties.reduce(apply, UNSET) : UNKNOWN;
-  };
+// Returns the problem of one property of an options literal, if it has one.
+function memberProblem(member: Member): Problem | undefined {
+  const name = member.type === "Property" ? keyName(member) : undefined;
+  if (name === undefined) return "literal";
+  return DISABLING.includes(name) ? "disabled" : undefined;
 }
 
 // Test names are strings and test bodies are functions; any other value can carry options.
@@ -148,46 +46,118 @@ function canCarryOptions(type: ts.Type): boolean {
   return !parts.every((part) => part.flags & HARMLESS_TYPES || part.getCallSignatures().length);
 }
 
-// A method written in a local object, such as a matcher with its own "test", is not node:test.
-function isLocalMethod(context: Rule.RuleContext, { callee }: Call): boolean {
-  if (callee.type !== "MemberExpression" || callee.object.type !== "Identifier") return false;
-  const definition = variableOf(context, callee.object as Rule.Node)?.defs[0];
-  if (definition?.type !== "Variable" || definition.parent.kind !== "const") return false;
-  const { init } = definition.node;
-  if (init?.type !== "ObjectExpression" || callee.property.type !== "Identifier") return false;
-  const { name } = callee.property;
-  return init.properties.some(
-    (entry) =>
-      entry.type === "Property" &&
-      keyName(entry) === name &&
-      entry.value.type.endsWith("FunctionExpression"),
-  );
+function checkArgument(context: Rule.RuleContext, argument: Argument): void {
+  if (argument.type === "ObjectExpression") {
+    argument.properties.forEach((member) => {
+      const problem = memberProblem(member);
+      if (problem) report(context, member, problem);
+    });
+    return;
+  }
+  const services = context.sourceCode.parserServices as TypedServices;
+  const spread = argument.type === "SpreadElement";
+  if (spread || canCarryOptions(services.getTypeAtLocation(argument))) {
+    report(context, argument, "literal");
+  }
 }
 
-export function testOptionsRule(calls: string, message: string): Rule.RuleModule {
-  return {
-    meta: { type: "problem", schema: [], messages: { disabled: message } },
-    create(context) {
-      const read = createReader(context);
-      const services = context.sourceCode.parserServices as TypedServices;
-      function disables(argument: Argument): boolean {
-        if (argument.type === "SpreadElement") return false;
-        const states = Object.values(read(argument));
-        if (states.includes("on")) return true;
-        return states.includes("unknown") && canCarryOptions(services.getTypeAtLocation(argument));
-      }
-      return {
-        [calls](node: Rule.Node) {
-          const call = node as Call;
-          if (isLocalMethod(context, call)) return;
-          call.arguments
-            .slice(0, 2)
-            .filter(disables)
-            .forEach((argument) => {
-              context.report({ node: argument, messageId: "disabled" });
-            });
-        },
-      };
-    },
+// Climbs from a reference over member access, such as "test.only", and collects the names.
+function memberChain(start: Rule.Node): { node: Rule.Node; names: string[] } {
+  const { parent } = start;
+  if (parent?.type !== "MemberExpression" || parent.object !== start) {
+    return { node: start, names: [] };
+  }
+  const { property, computed } = parent;
+  const name = property.type === "Identifier" && !computed ? property.name : "";
+  const rest = memberChain(parent);
+  const literal = property.type === "Literal" ? String(property.value) : name;
+  return { node: rest.node, names: [literal, ...rest.names] };
+}
+
+// "const run = test" or "run = test" would hide later calls from this rule.
+function isStored({ parent }: Rule.Node): boolean {
+  if (!parent) return false;
+  if (parent.type.startsWith("TS")) return isStored(parent);
+  return ["VariableDeclarator", "AssignmentExpression", "Property"].includes(parent.type);
+}
+
+function inlineBodies({ arguments: list }: Call): Rule.Node[] {
+  const bodies = list.filter((argument) => argument.type.endsWith("FunctionExpression"));
+  return bodies as Rule.Node[];
+}
+
+// The first parameter of an inline test body is the test context; "t.test" is node:test too.
+function checkContext(
+  context: Rule.RuleContext,
+  body: Rule.Node,
+  checkCall: (call: Call) => void,
+): void {
+  const [first] = (body as Extract<Rule.Node, { type: "ArrowFunctionExpression" }>).params;
+  if (first?.type !== "Identifier") return;
+  const variables = context.sourceCode.getDeclaredVariables(body);
+  const parameter = variables.find((variable) => variable.name === first.name);
+  parameter?.references.forEach(({ identifier }) => {
+    const { node, names } = memberChain(identifier as Rule.Node);
+    const { parent } = node;
+    if (names[0] === "test" && parent?.type === "CallExpression") checkCall(parent);
+  });
+}
+
+function createChecker(context: Rule.RuleContext): (reference: Rule.Node, path: string[]) => void {
+  function checkCall(call: Call): void {
+    call.arguments.slice(0, 2).forEach((argument) => {
+      checkArgument(context, argument);
+    });
+    inlineBodies(call).forEach((body) => {
+      checkContext(context, body, checkCall);
+    });
+  }
+  // "path" is the imported name, empty for a namespace import.
+  return (reference, path) => {
+    const { node, names } = memberChain(reference);
+    const full = [...path, ...names];
+    if (!full.every((name) => RUNNERS.has(name))) return;
+    const { parent } = node;
+    if (parent?.type !== "CallExpression" || parent.callee !== node) {
+      if (isStored(node)) report(context, node, "direct");
+      return;
+    }
+    if (full.some((name) => DISABLING.includes(name))) report(context, node, "disabled");
+    checkCall(parent);
   };
 }
+
+type Specifier = Extract<Rule.Node, { type: "ImportDeclaration" }>["specifiers"][number];
+
+function importedPath(specifier: Specifier): string[] {
+  if (specifier.type === "ImportNamespaceSpecifier") return [];
+  if (specifier.type === "ImportDefaultSpecifier") return ["default"];
+  const { imported } = specifier;
+  return [imported.type === "Identifier" ? imported.name : String(imported.value)];
+}
+
+function variableReferences(context: Rule.RuleContext, node: Specifier): Scope.Reference[] {
+  const variables = context.sourceCode.getDeclaredVariables(node);
+  return variables.flatMap((variable) => variable.references);
+}
+
+export const testOptionsRule: Rule.RuleModule = {
+  meta: { type: "problem", schema: [], messages: MESSAGES },
+  create(context) {
+    const check = createChecker(context);
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== SOURCE) return;
+        node.specifiers.forEach((specifier) => {
+          variableReferences(context, specifier).forEach(({ identifier }) => {
+            check(identifier as Rule.Node, importedPath(specifier));
+          });
+        });
+      },
+      ImportExpression(node) {
+        const { source } = node;
+        if (source.type === "Literal" && source.value === SOURCE) report(context, node, "direct");
+      },
+    };
+  },
+};
