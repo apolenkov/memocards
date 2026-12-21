@@ -25,6 +25,8 @@ const REJECTED: Record<string, string> = {
   destructured: "const { opts } = { opts: { skip: true } };",
   alias: "const base = { skip: true };\nconst opts = base;",
   mutated: "const opts = { skip: false };\nopts.skip = true;",
+  "computed key": 'const key = "skip";\nconst opts = { [key]: true };',
+  "bracket write": 'const opts = { skip: false };\nopts["skip"] = true;',
   "self spread": "const opts: object = { ...opts };",
 };
 

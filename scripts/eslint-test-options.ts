@@ -59,13 +59,14 @@ function constValue(definition: Scope.Definition, resolve: Resolve): Node | unde
   return entry?.type === "Property" ? memberValue(value, keyName(entry), resolve) : undefined;
 }
 
-// The name written by "options.name = value" when the identifier is "options", else "".
+// The name written by 'options.name = value' or 'options["name"] = value', else "".
 function writtenName(identifier: Rule.Node): string {
   const member = identifier.parent;
-  if (member?.type !== "MemberExpression" || member.property.type !== "Identifier") return "";
-  const { parent } = member;
-  const written = parent.type === "AssignmentExpression" && parent.left === member;
-  return written ? member.property.name : "";
+  if (member?.type !== "MemberExpression") return "";
+  const { parent, property, computed } = member;
+  if (parent.type !== "AssignmentExpression" || parent.left !== member) return "";
+  if (property.type === "Literal") return String(property.value);
+  return property.type === "Identifier" && !computed ? property.name : "";
 }
 
 // After such a write to only, skip or todo, the const no longer holds what was declared.
@@ -104,30 +105,36 @@ function createResolver(context: Rule.RuleContext): Resolve {
   return resolve;
 }
 
+// The property name, or undefined for a computed key that cannot be read.
+function propertyName(property: Property, resolve: Resolve): string | undefined {
+  if (!property.computed || property.key.type === "Literal") return keyName(property);
+  const key = resolve(property.key);
+  return key?.type === "Literal" ? String(key.value) : undefined;
+}
+
 // Reads the object in source order, so a later property or spread overrides an earlier one.
 function createReader(context: Rule.RuleContext): (node: Node) => Options {
   const resolve = createResolver(context);
   const open = new Set<Node>();
   function apply(options: Options, entry: Member): Options {
-    if (entry.type !== "Property") return { ...options, ...spread(entry.argument) };
-    const name = keyName(entry);
-    if (!KEYS.includes(name)) return options;
-    const value = resolve(entry.value);
+    return { ...options, ...(entry.type === "Property" ? own(entry) : spread(entry.argument)) };
+  }
+  function own(property: Property): Options {
+    const name = propertyName(property, resolve);
+    if (name === undefined) return UNKNOWN;
+    if (!KEYS.includes(name)) return {};
+    const value = resolve(property.value);
     const off = value?.type === "Literal" && value.value === false;
-    return { ...options, [name]: off ? "off" : "on" };
+    return { [name]: off ? "off" : "on" };
   }
   // A spread changes only the keys that its object writes; an unreadable one may write any.
   function spread(node: Node): Options {
     const value = resolve(node);
     if (value?.type !== "ObjectExpression" || open.has(value)) return UNKNOWN;
     open.add(value);
-    const result = value.properties.reduce<Options>((written, entry) => {
-      if (entry.type !== "Property") return { ...written, ...spread(entry.argument) };
-      const next = apply(UNSET, entry)[keyName(entry)];
-      return next ? { ...written, [keyName(entry)]: next } : written;
-    }, {});
+    const written = value.properties.reduce(apply, {});
     open.delete(value);
-    return result;
+    return written;
   }
   return (node) => {
     const value = resolve(node);
