@@ -2,17 +2,20 @@
 name: Pull Request Validation
 
 on:
-  pull_request:
-    branches: [master]
-    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
 
 # Read-only token; no job below writes to the repository.
 permissions:
   contents: read
 
-# Allow only one concurrent PR validation per PR
+# Allow only one concurrent PR validation per ref and pull request
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.pr }}
   cancel-in-progress: true
 
 env:
@@ -21,31 +24,67 @@ env:
   TESTCONTAINERS_REUSE_ENABLE: "true"
 
 jobs:
-  dependency-review:
-    name: Dependency Review
+  resolve:
+    name: Resolve pull request revisions
+    outputs:
+      base: ${{ steps.pr.outputs.base }}
+      head: ${{ steps.pr.outputs.head }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
+    steps:
+      - name: Resolve pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ github.event.inputs.pr }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER)
+            if (!Number.isSafeInteger(number) || number <= 0) {
+              throw new Error("A positive pull request number is required")
+            }
+            const { data } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: number
+            })
+            core.setOutput("base", data.base.sha)
+            core.setOutput("head", data.head.sha)
+
+  dependency-review:
+    needs: resolve
+    name: Dependency Review
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.resolve.outputs.head }}
           persist-credentials: false
 
       - name: Dependency Review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        env:
+          BASE_SHA: ${{ needs.resolve.outputs.base }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head }}
         with:
+          base-ref: ${{ env.BASE_SHA }}
+          head-ref: ${{ env.HEAD_SHA }}
           fail-on-severity: moderate
           deny-licenses: GPL-3.0, AGPL-3.0
 
   test:
+    needs: resolve
     name: Run Test Suite
     uses: ./.github/workflows/test.yml
     with:
+      checkout-ref: ${{ needs.resolve.outputs.head }}
       gradle-opts: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-      testcontainers-reuse: "true"
+      testcontainers-reuse: ${{ 'true' }}
 
   docker-compose-validation:
+    needs: resolve
     name: Docker Compose Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -53,6 +92,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.resolve.outputs.head }}
           persist-credentials: false
 
       - name: Set up Docker Buildx

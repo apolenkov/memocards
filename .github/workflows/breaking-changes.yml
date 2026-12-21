@@ -2,9 +2,12 @@
 name: Breaking Changes Check
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [master]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
 
 # Default to read-only; the one job below raises only what it needs.
 permissions:
@@ -21,42 +24,58 @@ jobs:
       pull-requests: write
     
     steps:
-      - name: Checkout code
+      - name: Resolve pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ inputs.pr }}
+        with:
+          script: |
+            const number = Number(process.env.PR_NUMBER)
+            if (!Number.isSafeInteger(number) || number <= 0) {
+              throw new Error("A positive pull request number is required")
+            }
+            const { data } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: number
+            })
+            core.setOutput("base", data.base.sha)
+            core.setOutput("head", data.head.sha)
+
+      - name: Checkout pull request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/pull/${{ inputs.pr }}/head
           fetch-depth: 0
           persist-credentials: false
-      
-      - name: Get PR commits
-        id: commits
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          COMMITS=$(git log "origin/$BASE_REF..HEAD" --pretty=format:"%s")
-          echo "commits<<EOF" >> $GITHUB_OUTPUT
-          echo "$COMMITS" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      
+
       - name: Check for breaking changes markers
         id: check
         env:
-          # Commit subjects come from the PR author: pass them as data, never inline.
-          COMMITS: ${{ steps.commits.outputs.commits }}
+          BASE_SHA: ${{ steps.pr.outputs.base }}
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
         run: |
-          
-          if echo "$COMMITS" | grep -qE "BREAKING CHANGE|!:"; then
-            echo "has_breaking=true" >> $GITHUB_OUTPUT
-            echo "⚠️  **BREAKING CHANGES detected!**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "This PR contains breaking changes and will trigger a **major version bump**." >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### Breaking commits:" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "$COMMITS" | grep -E "BREAKING CHANGE|!:" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
+            echo "::error::Pull request head changed during checkout. Run the check again."
+            exit 1
+          fi
+          BASE=$(git merge-base "$BASE_SHA" HEAD)
+          COMMITS=$(git log "$BASE..HEAD" --format=%s)
+          if grep -qE 'BREAKING CHANGE|!:' <<< "$COMMITS"; then
+            echo "has_breaking=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "⚠️  **BREAKING CHANGES detected!**"
+              echo ""
+              echo "This PR contains breaking changes and will trigger a **major version bump**."
+              echo ""
+              echo "### Breaking commits:"
+              echo "\`\`\`"
+              grep -E "BREAKING CHANGE|!:" <<< "$COMMITS"
+              echo "\`\`\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "has_breaking=false" >> $GITHUB_OUTPUT
-            echo "✅ No breaking changes detected" >> $GITHUB_STEP_SUMMARY
+            echo "has_breaking=false" >> "$GITHUB_OUTPUT"
+            echo "✅ No breaking changes detected" >> "$GITHUB_STEP_SUMMARY"
           fi
       
       - name: Comment on PR if breaking changes found
@@ -64,8 +83,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
+            await github.rest.issues.createComment({
+              issue_number: Number(context.payload.inputs.pr),
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: '⚠️ **Warning: This PR contains BREAKING CHANGES**\n\n' +
@@ -76,5 +95,3 @@ jobs:
                     '- [ ] Migration guide is provided\n' +
                     '- [ ] All stakeholders are notified'
             })
-
-

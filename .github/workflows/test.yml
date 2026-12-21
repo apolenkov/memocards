@@ -2,11 +2,15 @@
 name: Test Suite
 
 # Reusable workflow for running all tests and quality checks
-# Used by both main.yml and pr.yml to avoid duplication
+# Used by ci.yml, main.yml and pr.yml to avoid duplication
 
 on:
   workflow_call:
     inputs:
+      checkout-ref:
+        description: "Commit to test, defaulting to the caller's revision"
+        required: false
+        type: string
       gradle-opts:
         description: "Gradle JVM options"
         required: false
@@ -32,6 +36,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.checkout-ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -52,6 +57,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.checkout-ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -102,6 +108,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.checkout-ref }}
           fetch-depth: 0
           persist-credentials: false
 

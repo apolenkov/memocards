@@ -1,7 +1,7 @@
 ---
 name: Cleanup PR Caches
 
-# Automatically cleanup caches when PR is closed to free up storage quota
+# Manually clean up caches after closing a PR to free up storage quota
 # This prevents accumulation of unused caches and keeps the cache size manageable
 #
 # Benefits:
@@ -10,9 +10,12 @@ name: Cleanup PR Caches
 # - Saves costs for private repositories
 
 on:
-  pull_request:
-    types:
-      - closed
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
 
 # Default to read-only; the one job below raises only what it needs.
 permissions:
@@ -30,12 +33,11 @@ jobs:
     steps:
       - name: Cleanup caches
         run: |
-          echo "🧹 Cleaning up caches for PR #${{ github.event.pull_request.number }}"
-          echo "📋 Branch: $HEAD_REF"
+          echo "🧹 Cleaning up caches for PR #$PR_NUMBER"
           echo ""
           
           # Fetch list of cache keys for this PR branch
-          BRANCH="refs/pull/${{ github.event.pull_request.number }}/merge"
+          BRANCH="refs/pull/$PR_NUMBER/merge"
           echo "🔍 Fetching cache list for $BRANCH (limit: 100)..."
           
           CACHE_KEYS=$(gh cache list --ref "$BRANCH" --limit 100 --json id --jq '.[].id' || echo "")
@@ -78,7 +80,7 @@ jobs:
           echo ""
           
           if [ "$DELETED" -gt 0 ]; then
-            echo "✅ Successfully cleaned up $DELETED cache(s) for PR #${{ github.event.pull_request.number }}"
+            echo "✅ Successfully cleaned up $DELETED cache(s) for PR #$PR_NUMBER"
           else
             echo "ℹ️  No caches were deleted (might have been cleaned up already)"
           fi
@@ -86,18 +88,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           # A fork controls the branch name: pass it as data, never inline.
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ inputs.pr }}
 
       - name: Summary
         if: always()
         run: |
-          echo "## 🧹 Cache Cleanup Completed" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**PR:** #${{ github.event.pull_request.number }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Branch:** \`$HEAD_REF\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Status:** ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Cache storage has been freed up for this PR branch." >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## 🧹 Cache Cleanup Completed"
+            echo ""
+            echo "**PR:** #$PR_NUMBER"
+            echo "**Status:** ${{ job.status }}"
+            echo ""
+            echo "Cache storage has been freed up for this PR branch."
+          } >> "$GITHUB_STEP_SUMMARY"
         env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ inputs.pr }}
 
