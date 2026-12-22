@@ -27,30 +27,44 @@ pre-commit:
       glob: "infrastructure/ansible/**/*.yml"
       run: npx --no-install yamllint {staged_files}
 # Pre-push: every script of standards/checks.json by name, the tests and the style checks, within 1 minute.
+# A constant file keeps each job enabled when lefthook sees no push files (an empty commit, a branch that is
+# not checked out); the command ignores it.
 pre-push:
   parallel: true
   commands:
     format:
-      run: npm run format
+      files: echo package.json
+      run: ": {files} && node --run format"
     lint:
-      run: npm run lint
+      files: echo package.json
+      run: ": {files} && node --run lint"
     typecheck:
-      run: npm run typecheck
+      files: echo package.json
+      run: ": {files} && node --run typecheck"
     layers:
-      run: npm run layers
+      files: echo package.json
+      run: ": {files} && node --run layers"
     ls-lint:
-      run: npm run ls-lint
+      files: echo package.json
+      run: ": {files} && node --run ls-lint"
     unused:
-      run: npm run unused
+      files: echo package.json
+      run: ": {files} && node --run unused"
     copies:
-      run: npm run copies
+      files: echo package.json
+      run: ": {files} && node --run copies"
     spell:
-      run: npm run spell
+      files: echo package.json
+      run: ": {files} && node --run spell"
     standards-verify:
-      run: npm run standards:verify
+      files: echo package.json
+      run: ": {files} && node --run standards:verify"
     test:
-      run: npm run test
+      files: echo package.json
+      run: ": {files} && node --run test"
     lint-css:
-      run: npm run lint:css
+      files: echo package.json
+      run: ": {files} && node --run lint:css"
     lint-yaml:
-      run: npm run lint:yaml
+      files: echo package.json
+      run: ": {files} && node --run lint:yaml"
