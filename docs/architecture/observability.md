@@ -25,7 +25,7 @@
 ## Grafana dashboards
 - Dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json),
   provisioned by the monitoring stack (`docker-compose.infrastructure.yml`), served under `/grafana`.
-- Panel guide: [grafana-dashboard-guide.md](./grafana-dashboard-guide.md).
+- What a panel shows, its target and what to check: the description of the panel (the "i" icon in Grafana).
 
 ## Links
 - Cache metrics collector: [CacheMetricsCollector.java](../../src/main/java/org/apolenkov/application/service/stats/metrics/CacheMetricsCollector.java)

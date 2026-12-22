@@ -40,6 +40,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "1 (green): Prometheus reaches the application. 0 (red): the application is down or does not answer on /actuator/prometheus.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -172,7 +173,7 @@
       ],
       "title": "Application Uptime",
       "type": "stat",
-      "description": "Application uptime since last restart. Updates every refresh interval."
+      "description": "Application uptime since last restart. Updates every refresh interval. A drop to zero means a restart of the container: a deploy, an OOM kill or a crash."
     },
     {
       "datasource": {
@@ -263,7 +264,7 @@
       ],
       "title": "HTTP Request Rate (RED) - Requests/sec",
       "type": "timeseries",
-      "description": "Server request rate per second. Shows traffic volume by method and URI."
+      "description": "Server request rate per second. Shows traffic volume by method and URI. A sudden spike can be a client that repeats requests."
     },
     {
       "datasource": {
@@ -364,7 +365,7 @@
       ],
       "title": "HTTP Error Rate (RED) - % Failed Requests",
       "type": "timeseries",
-      "description": "Percentage of failed requests (with exceptions). Target: < 1% (warning), < 5% (critical)."
+      "description": "Percentage of failed requests (with exceptions). Target: < 1% (warning), < 5% (critical). Above 1% read the logs and the recent changes."
     },
     {
       "datasource": {
@@ -501,7 +502,7 @@
       ],
       "title": "HTTP Response Time (RED) - Avg/P50/P95/P99/Max",
       "type": "timeseries",
-      "description": "Average, percentiles (P50, P95, P99), and maximum server response time to client. Shows latency from server perspective. P95 target: \u2264400ms (SLO)."
+      "description": "Average, percentiles (P50, P95, P99), and maximum server response time to client. Shows latency from server perspective. P95 target: \u2264400ms (SLO). P99 far above P95: single heavy requests, look for the URI and its log lines. A high max with a normal P95: one request or a GC pause."
     },
     {
       "collapsed": false,
@@ -582,7 +583,7 @@
       ],
       "title": "Latency SLO (/decks) - P95 \u2264400ms",
       "type": "gauge",
-      "description": "SLO: P95 latency for /decks endpoint. Target: \u2264400ms. Current value shown in ms."
+      "description": "SLO: P95 latency of the Vaadin UI requests (uri \"/**\"), the /decks page among them. Target: \u2264400ms. Current value shown in ms."
     },
     {
       "datasource": {
@@ -718,7 +719,7 @@
       ],
       "title": "Database SLO - P95 Query \u226450ms",
       "type": "gauge",
-      "description": "SLO: P95 database query time. Target: \u226450ms. Current value shown in ms. Note: Requires histogram metrics enabled in application.yml (management.metrics.distribution.percentiles-histogram[hikaricp.connections.usage]=true)."
+      "description": "SLO: average time a database connection is in use over 5 minutes. The query computes an average, not a P95. Target: \u226450ms. Above it look for slow queries and missing indexes."
     },
     {
       "datasource": {
@@ -786,7 +787,7 @@
       ],
       "title": "Availability SLO - Uptime 99.9%",
       "type": "gauge",
-      "description": "SLO: Application availability. Target: \u226599.9% (30 days). Current instant value shown."
+      "description": "SLO: Application availability. Target: \u226599.9% (30 days). Current instant value shown. 99.9% allows about 43 minutes of downtime a month."
     },
     {
       "collapsed": false,
@@ -868,13 +869,14 @@
       ],
       "title": "HikariCP Pool Usage (USE)",
       "type": "gauge",
-      "description": "Percentage of connections in use (active) vs maximum pool size, the same ratio the HikariCP alerts use. Warning at 70%, critical at 90%"
+      "description": "Percentage of connections in use (active) vs maximum pool size, the same ratio the HikariCP alerts use. Warning at 70%, critical at 90%. Above 70% check the pool size; above 90% look for connection leaks and long transactions."
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Active connections run queries, idle ones are free, max is the pool limit, pending requests wait for a connection. Pending above 0 or active close to max: the pool is full and latency grows.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1053,7 +1055,7 @@
       ],
       "title": "JVM Heap Usage (USE)",
       "type": "gauge",
-      "description": "JVM heap memory usage percentage. Note: Some heap regions (Eden/Survivor) may have max_bytes=-1 (unlimited) in G1 GC, which is normal."
+      "description": "JVM heap memory usage percentage. Note: Some heap regions (Eden/Survivor) may have max_bytes=-1 (unlimited) in G1 GC, which is normal. A steady rise that garbage collection does not bring back points to a memory leak."
     },
     {
       "collapsed": false,
@@ -1177,7 +1179,7 @@
       ],
       "title": "SQL Query Execution Time",
       "type": "timeseries",
-      "description": "Average and maximum time for SQL query execution (connection usage time). Target: avg < 50ms, max < 100ms"
+      "description": "Average and maximum time for SQL query execution (connection usage time). Target: avg < 50ms, max < 100ms. A rising average points to query plans or missing indexes, a high max to single heavy queries or locks."
     },
     {
       "datasource": {
@@ -1268,7 +1270,7 @@
       ],
       "title": "SQL Query Rate",
       "type": "timeseries",
-      "description": "Number of SQL queries executed per second. Shows database load."
+      "description": "Number of SQL queries executed per second. Shows database load. Growth out of step with the HTTP request rate points to N+1 queries or to caches that stopped helping."
     },
     {
       "datasource": {
@@ -1368,7 +1370,7 @@
       ],
       "title": "Connection Acquisition Time",
       "type": "timeseries",
-      "description": "Time to acquire connection from pool. High values indicate pool saturation."
+      "description": "Time to acquire connection from pool. High values indicate pool saturation. Above 10 ms check long queries and the pool size."
     },
     {
       "datasource": {
@@ -1434,7 +1436,7 @@
       ],
       "title": "Connection Timeouts (5m)",
       "type": "gauge",
-      "description": "Connection acquisition timeouts in last 5 minutes. Indicates pool exhaustion."
+      "description": "Connection acquisition timeouts in last 5 minutes. Indicates pool exhaustion. Any value above 0 needs a look at connection leaks, stuck transactions and the pool size."
     },
     {
       "datasource": {
@@ -1545,6 +1547,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "JVM memory used, committed and max in bytes. Used memory close to max without drops after garbage collection means a risk of OutOfMemoryError or a leak.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1653,6 +1656,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Live, peak and daemon threads. A sharp rise in live threads points to stuck calls, a peak that keeps growing to a thread leak.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1845,7 +1849,7 @@
       ],
       "title": "GC Pause Time (USE)",
       "type": "timeseries",
-      "description": "Total GC pause time per second. High values indicate memory pressure."
+      "description": "Total GC pause time per second. High values indicate memory pressure. Spikes go together with a higher P99 and max HTTP latency."
     },
     {
       "collapsed": false,
@@ -1926,7 +1930,7 @@
       ],
       "title": "Cache Hit Rate (Spring Cache)",
       "type": "gauge",
-      "description": "Cache hit rate for Spring Cache (users, usersByEmail) over 5 minutes. Formula: hits / total * 100. Shows 0% if no cache activity or metrics not available."
+      "description": "Cache hit rate for Spring Cache (users, usersByEmail) over 5 minutes. Formula: hits / total * 100. Shows 0% if no cache activity or metrics not available. Below 80% check the TTL, the cache size and the invalidations."
     },
     {
       "datasource": {
@@ -2035,7 +2039,7 @@
       ],
       "title": "Cache Operations Rate (Spring Cache)",
       "type": "timeseries",
-      "description": "Spring Cache metrics (users, usersByEmail). Shows gets (hit/miss), puts, and evictions per second."
+      "description": "Spring Cache metrics (users, usersByEmail). Shows gets (hit/miss), puts, and evictions per second. Steady evictions mean that the size limit removes entries before their TTL ends."
     },
     {
       "datasource": {
@@ -2126,7 +2130,7 @@
       ],
       "title": "Cache Size",
       "type": "timeseries",
-      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the session cache that last evicted or dropped entries. The query copies cache_type into cache, so every series has the label that the legend uses."
+      "description": "Entries in the user caches (cache label) and, as cache_type=pagination-count, in the session cache that last evicted or dropped entries. The query copies cache_type into cache, so every series has the label that the legend uses. A new entry without an eviction does not update the pagination-count series."
     },
     {
       "datasource": {
@@ -2368,7 +2372,7 @@
       ],
       "title": "Container CPU Usage (%)",
       "type": "gauge",
-      "description": "CPU usage percentage for all containers (grouped by service name to avoid duplicates when viewing 24h+). Shows max usage across container instances. Target: <70%"
+      "description": "CPU usage percentage for all containers (grouped by service name to avoid duplicates when viewing 24h+). Shows max usage across container instances. Target: <70%. Above 90% the container runs out of CPU."
     },
     {
       "datasource": {
@@ -2437,7 +2441,7 @@
       ],
       "title": "Container Memory Usage (%)",
       "type": "gauge",
-      "description": "Memory usage percentage for all containers (grouped by service name to avoid duplicates when viewing 24h+). Shows max usage across container instances. Target: <80%"
+      "description": "Memory usage percentage for all containers (grouped by service name to avoid duplicates when viewing 24h+). Shows max usage across container instances. Target: <80%. Above 90% Docker can kill the container (OOMKilled)."
     },
     {
       "datasource": {
@@ -2618,7 +2622,7 @@
       ],
       "title": "CPU Usage (%)",
       "type": "gauge",
-      "description": "Total CPU usage percentage. Calculated as 100 - idle time. Target: <70%"
+      "description": "Total CPU usage percentage. Calculated as 100 - idle time. Target: <70%. Above 90% the host is short of CPU."
     },
     {
       "datasource": {
@@ -2686,7 +2690,7 @@
       ],
       "title": "Memory Usage (%)",
       "type": "gauge",
-      "description": "Memory usage percentage. Target: <80%"
+      "description": "Memory usage percentage. Target: <80%. Above 90% the host can start to swap."
     },
     {
       "datasource": {
@@ -2754,7 +2758,7 @@
       ],
       "title": "Disk Usage (%)",
       "type": "gauge",
-      "description": "Disk usage percentage for root filesystem. Target: <85%"
+      "description": "Disk usage percentage for root filesystem. Target: <85%. Above 95% the database and the logs can fail to write."
     },
     {
       "datasource": {
@@ -2854,7 +2858,7 @@
       ],
       "title": "Disk I/O (IOPS)",
       "type": "timeseries",
-      "description": "Disk read and write operations per second (IOPS)"
+      "description": "Disk read and write operations per second (IOPS). Spikes slow PostgreSQL down."
     },
     {
       "datasource": {
@@ -2963,7 +2967,7 @@
       ],
       "title": "Load Average",
       "type": "timeseries",
-      "description": "System load average (1, 5, 15 minutes). Should be < number of CPU cores"
+      "description": "System load average (1, 5, 15 minutes). Should be < number of CPU cores. A lasting excess means a queue for CPU or disk."
     },
     {
       "datasource": {
@@ -3125,7 +3129,7 @@
       ],
       "title": "\ud83d\udd34 ERROR Logs",
       "type": "logs",
-      "description": "Critical errors requiring immediate attention"
+      "description": "Critical errors requiring immediate attention. Look here first when 5xx responses grow."
     },
     {
       "datasource": {
@@ -3174,7 +3178,7 @@
       ],
       "title": "\u26a0\ufe0f WARN Logs",
       "type": "logs",
-      "description": "Warnings that may indicate potential issues"
+      "description": "Warnings that may indicate potential issues. Timeouts and retries show up here."
     },
     {
       "datasource": {
@@ -3223,7 +3227,7 @@
       ],
       "title": "\u2139\ufe0f INFO Logs",
       "type": "logs",
-      "description": "General information logs"
+      "description": "General information logs. Lifecycle events and background jobs."
     },
     {
       "datasource": {
@@ -3272,7 +3276,7 @@
       ],
       "title": "\ud83d\udccb All Application Logs",
       "type": "logs",
-      "description": "Complete application logs (all levels)"
+      "description": "Complete application logs (all levels). Follow one request by its requestId."
     }
   ],
   "refresh": "30s",

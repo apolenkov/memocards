@@ -51,7 +51,7 @@ changelogs/
 # CI/CD
 .github/secrets/
 
-# Ansible credentials. The age-encrypted secrets.yml.age and inventory/hosts.yml.age are tracked.
+# Ansible credentials. Only the age-encrypted secrets.yml.age and inventory/hosts.yml.age may be committed.
 infrastructure/ansible/.vault_pass
 infrastructure/ansible/secrets.yml
 infrastructure/ansible/secrets.yml.decrypted

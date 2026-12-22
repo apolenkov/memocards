@@ -4,7 +4,7 @@
 .vault_pass
 .vault_password
 
-# Plaintext secrets and inventory. The age-encrypted files are tracked:
+# Plaintext secrets and inventory. Only the age-encrypted files may be committed:
 #   secrets.yml.age
 #   inventory/hosts.yml.age
 secrets.yml

@@ -1,7 +1,7 @@
 # Ansible deployment: age secrets and inventory
 
-The production stand is deployed by hand. Secrets and the server address are stored in two age-encrypted files that the
-repository tracks:
+The production stand is deployed by hand. Secrets and the server address belong in two age-encrypted files. The repository
+does not have them yet: they are added by the one-time migration below, and until then the wrapper refuses to start.
 
 | File | Contains | Plaintext variant (ignored) |
 |------|----------|-----------------------------|

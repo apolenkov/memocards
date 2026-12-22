@@ -12,10 +12,12 @@ There is no separate staging environment.
 
 ## Secrets and the server address
 
-Production secrets live in `infrastructure/ansible/secrets.yml.age`, encrypted with [age](https://age-encryption.org/)
-to the public recipients in `infrastructure/ansible/age-recipients.txt`. The inventory with the server address lives in
-`inventory/hosts.yml.age`. Both files are tracked; the plaintext variants are ignored. The private age identity stays
-outside the repository, in the private dotfiles.
+Production secrets belong in `infrastructure/ansible/secrets.yml.age`, encrypted with [age](https://age-encryption.org/)
+to the public recipients in `infrastructure/ansible/age-recipients.txt`. The inventory with the server address belongs
+in `inventory/hosts.yml.age`. The repository has neither file yet: they are added by the
+[one-time migration](../../infrastructure/ansible/README.md#one-time-migration-from-the-lost-ansible-vault), and until then the
+wrapper below refuses to start. Git ignores the plaintext variants. The private age identity stays outside the
+repository, in the private dotfiles.
 
 Run every playbook through the wrapper, from the repository root:
 
