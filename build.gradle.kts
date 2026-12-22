@@ -250,9 +250,15 @@ tasks.withType<Test> {
 
             override fun beforeTest(testDescriptor: TestDescriptor) = Unit
 
-            override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = Unit
+            override fun afterTest(
+                testDescriptor: TestDescriptor,
+                result: TestResult,
+            ) = Unit
 
-            override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            override fun afterSuite(
+                suite: TestDescriptor,
+                result: TestResult,
+            ) {
                 if (suite.parent == null) skipped = result.skippedTestCount
             }
         },

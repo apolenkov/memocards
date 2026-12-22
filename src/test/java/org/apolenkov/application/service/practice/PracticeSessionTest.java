@@ -71,10 +71,8 @@ class PracticeSessionTest {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
 
         final PracticeSession session = PracticeSession.create(1L, cards, Instant.now());
-        final PracticeSessionRecords.SessionState newState = PracticeSessionRecords.SessionState.initial()
-                .withIndex(1)
-                .withShowingAnswer(true)
-                .withCorrectCount(1);
+        final SessionState newState =
+                SessionState.initial().withIndex(1).withShowingAnswer(true).withCorrectCount(1);
 
         final PracticeSession updated = session.withState(newState);
 
@@ -90,9 +88,7 @@ class PracticeSessionTest {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
 
         final PracticeSession session = PracticeSession.create(1L, cards, Instant.now());
-        final PracticeSessionRecords.SessionData newData = PracticeSessionRecords.SessionData.create(
-                        2L, cards, Instant.now())
-                .addKnownCard(1L);
+        final SessionData newData = SessionData.create(2L, cards, Instant.now()).addKnownCard(1L);
 
         final PracticeSession updated = session.withData(newData);
 

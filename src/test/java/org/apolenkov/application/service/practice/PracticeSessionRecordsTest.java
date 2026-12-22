@@ -17,8 +17,7 @@ class PracticeSessionRecordsTest {
     void shouldCreateSessionDataWithValidParameters() {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
 
-        final PracticeSessionRecords.SessionData sessionData =
-                PracticeSessionRecords.SessionData.create(1L, cards, Instant.now());
+        final SessionData sessionData = SessionData.create(1L, cards, Instant.now());
 
         assertThat(sessionData.deckId()).isEqualTo(1L);
         assertThat(sessionData.cards()).hasSize(1);
@@ -33,7 +32,7 @@ class PracticeSessionRecordsTest {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
         final Instant now = Instant.now();
 
-        assertThatThrownBy(() -> PracticeSessionRecords.SessionData.create(0L, cards, now))
+        assertThatThrownBy(() -> SessionData.create(0L, cards, now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Deck ID must be positive");
     }
@@ -43,7 +42,7 @@ class PracticeSessionRecordsTest {
     void shouldThrowExceptionForNullCards() {
         final Instant now = Instant.now();
 
-        assertThatThrownBy(() -> PracticeSessionRecords.SessionData.create(1L, null, now))
+        assertThatThrownBy(() -> SessionData.create(1L, null, now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Cards list cannot be null");
     }
@@ -54,7 +53,7 @@ class PracticeSessionRecordsTest {
         final List<Card> emptyCards = List.of();
         final Instant now = Instant.now();
 
-        assertThatThrownBy(() -> PracticeSessionRecords.SessionData.create(1L, emptyCards, now))
+        assertThatThrownBy(() -> SessionData.create(1L, emptyCards, now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Cards list cannot be empty");
     }
@@ -64,10 +63,9 @@ class PracticeSessionRecordsTest {
     void shouldAddKnownCardToSessionData() {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
 
-        final PracticeSessionRecords.SessionData sessionData =
-                PracticeSessionRecords.SessionData.create(1L, cards, Instant.now());
+        final SessionData sessionData = SessionData.create(1L, cards, Instant.now());
 
-        final PracticeSessionRecords.SessionData updated = sessionData.addKnownCard(1L);
+        final SessionData updated = sessionData.addKnownCard(1L);
 
         assertThat(updated.knownCardIdsDelta()).hasSize(1).contains(1L);
         assertThat(updated.failedCardIds()).isEmpty();
@@ -78,10 +76,9 @@ class PracticeSessionRecordsTest {
     void shouldAddFailedCardToSessionData() {
         final List<Card> cards = List.of(new Card(1L, 1L, "Front", "Back", "Example"));
 
-        final PracticeSessionRecords.SessionData sessionData =
-                PracticeSessionRecords.SessionData.create(1L, cards, Instant.now());
+        final SessionData sessionData = SessionData.create(1L, cards, Instant.now());
 
-        final PracticeSessionRecords.SessionData updated = sessionData.addFailedCard(1L);
+        final SessionData updated = sessionData.addFailedCard(1L);
 
         assertThat(updated.failedCardIds()).hasSize(1).contains(1L);
         assertThat(updated.knownCardIdsDelta()).isEmpty();
@@ -90,7 +87,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should create initial SessionState")
     void shouldCreateInitialSessionState() {
-        final PracticeSessionRecords.SessionState state = PracticeSessionRecords.SessionState.initial();
+        final SessionState state = SessionState.initial();
 
         assertThat(state.index()).isZero();
         assertThat(state.showingAnswer()).isFalse();
@@ -104,9 +101,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with new index")
     void shouldUpdateSessionStateWithNewIndex() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withIndex(5);
+        final SessionState updated = initialState.withIndex(5);
 
         assertThat(updated.index()).isEqualTo(5);
         assertThat(updated.showingAnswer()).isFalse(); // Should reset
@@ -116,9 +113,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with showing answer")
     void shouldUpdateSessionStateWithShowingAnswer() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withShowingAnswer(true);
+        final SessionState updated = initialState.withShowingAnswer(true);
 
         assertThat(updated.showingAnswer()).isTrue();
         assertThat(updated.index()).isZero(); // Should remain unchanged
@@ -127,10 +124,10 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with card show time")
     void shouldUpdateSessionStateWithCardShowTime() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
         final Instant now = Instant.now();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withCardShowTime(now);
+        final SessionState updated = initialState.withCardShowTime(now);
 
         assertThat(updated.cardShowTime()).isEqualTo(now);
         assertThat(updated.index()).isZero(); // Should remain unchanged
@@ -139,9 +136,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with answer delay")
     void shouldUpdateSessionStateWithAnswerDelay() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withAnswerDelay(1000L);
+        final SessionState updated = initialState.withAnswerDelay(1000L);
 
         assertThat(updated.totalAnswerDelayMs()).isEqualTo(1000L);
         assertThat(updated.index()).isZero(); // Should remain unchanged
@@ -150,10 +147,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should accumulate answer delays")
     void shouldAccumulateAnswerDelays() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated =
-                initialState.withAnswerDelay(500L).withAnswerDelay(300L);
+        final SessionState updated = initialState.withAnswerDelay(500L).withAnswerDelay(300L);
 
         assertThat(updated.totalAnswerDelayMs()).isEqualTo(800L);
     }
@@ -161,9 +157,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with correct count")
     void shouldUpdateSessionStateWithCorrectCount() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withCorrectCount(3);
+        final SessionState updated = initialState.withCorrectCount(3);
 
         assertThat(updated.correctCount()).isEqualTo(3);
         assertThat(updated.hardCount()).isZero(); // Should remain unchanged
@@ -172,9 +168,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with hard count")
     void shouldUpdateSessionStateWithHardCount() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withHardCount(2);
+        final SessionState updated = initialState.withHardCount(2);
 
         assertThat(updated.hardCount()).isEqualTo(2);
         assertThat(updated.correctCount()).isZero(); // Should remain unchanged
@@ -183,9 +179,9 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should update SessionState with total viewed")
     void shouldUpdateSessionStateWithTotalViewed() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
-        final PracticeSessionRecords.SessionState updated = initialState.withTotalViewed(10);
+        final SessionState updated = initialState.withTotalViewed(10);
 
         assertThat(updated.totalViewed()).isEqualTo(10);
         assertThat(updated.correctCount()).isZero(); // Should remain unchanged
@@ -194,7 +190,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should throw exception for negative index")
     void shouldThrowExceptionForNegativeIndex() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
         assertThatThrownBy(() -> initialState.withIndex(-1))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -204,7 +200,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should throw exception for negative answer delay")
     void shouldThrowExceptionForNegativeAnswerDelay() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
         assertThatThrownBy(() -> initialState.withAnswerDelay(-1L))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -214,7 +210,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should throw exception for negative correct count")
     void shouldThrowExceptionForNegativeCorrectCount() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
         assertThatThrownBy(() -> initialState.withCorrectCount(-1))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -224,7 +220,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should throw exception for negative hard count")
     void shouldThrowExceptionForNegativeHardCount() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
         assertThatThrownBy(() -> initialState.withHardCount(-1))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -234,7 +230,7 @@ class PracticeSessionRecordsTest {
     @Test
     @DisplayName("Should throw exception for negative total viewed")
     void shouldThrowExceptionForNegativeTotalViewed() {
-        final PracticeSessionRecords.SessionState initialState = PracticeSessionRecords.SessionState.initial();
+        final SessionState initialState = SessionState.initial();
 
         assertThatThrownBy(() -> initialState.withTotalViewed(-1))
                 .isInstanceOf(IllegalArgumentException.class)
