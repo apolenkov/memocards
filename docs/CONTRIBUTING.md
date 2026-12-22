@@ -65,8 +65,9 @@ static final String FIND_BY_ID = """
 - New service code comes with unit tests, a change to SQL with an integration test, a change to access rules or
   authentication with a test for the other user's case.
 - There are no automated browser tests: run `make demo` and click through the page you changed.
-- The build fails when line coverage of `domain`, `model` and `service` drops below 63%, or of all main classes below
-  24%. Details: [testing-strategy.md](architecture/testing-strategy.md).
+- The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
+  methods, or of all main classes below 24% of lines, 31% of branches or 30% of methods.
+  Details: [testing-strategy.md](architecture/testing-strategy.md).
 
 ## Commits
 
