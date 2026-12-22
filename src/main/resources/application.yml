@@ -105,7 +105,7 @@ app:
       ttl-ms: ${CACHE_KNOWN_CARDS_TTL:300000}  # 5 minutes (less volatile than decks)
       max-size: ${CACHE_KNOWN_CARDS_MAX_SIZE:1000}
     pagination-count:
-      ttl-ms: ${CACHE_PAGINATION_COUNT_TTL:60000}  # 1 minute (dev/test default, prod uses 5 minutes)
+      ttl-ms: ${CACHE_PAGINATION_COUNT_TTL:60000}  # 1 minute; the production env template sets 5
       max-size: ${CACHE_PAGINATION_COUNT_MAX_SIZE:500}
   practice:
     max-due-per-session: ${PRACTICE_MAX_DUE_PER_SESSION:50}  # Due cards in one due session; the rest stay due

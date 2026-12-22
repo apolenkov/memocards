@@ -12,10 +12,12 @@ There is no separate staging environment.
 
 ## Secrets and the server address
 
-Production secrets live in `infrastructure/ansible/secrets.yml.age`, encrypted with [age](https://age-encryption.org/)
-to the public recipients in `infrastructure/ansible/age-recipients.txt`. The inventory with the server address lives in
-`inventory/hosts.yml.age`. Both files are tracked; the plaintext variants are ignored. The private age identity stays
-outside the repository, in the private dotfiles.
+Production secrets belong in `infrastructure/ansible/secrets.yml.age`, encrypted with [age](https://age-encryption.org/)
+to the public recipients in `infrastructure/ansible/age-recipients.txt`. The inventory with the server address belongs
+in `inventory/hosts.yml.age`. The repository has neither file yet: they are added by the
+[one-time migration](../../infrastructure/ansible/README.md#one-time-migration-from-the-lost-ansible-vault), and until then the
+wrapper below refuses to start. Git ignores the plaintext variants. The private age identity stays outside the
+repository, in the private dotfiles.
 
 Run every playbook through the wrapper, from the repository root:
 
@@ -150,7 +152,9 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
   test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
   none of them reaches the output. A secret inside the value of another variable (a `DB_URL` with a password in it) is
-  not masked; no such variable is set today.
+  not masked; no such variable is set today. A local server answers for Prometheus, Loki and Grafana. The last task of
+  `diagnostics.yml` fails the play when Prometheus has no container CPU series with Compose labels; the test covers series,
+  an empty result and a Prometheus that does not answer.
 - `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
   file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
   text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or

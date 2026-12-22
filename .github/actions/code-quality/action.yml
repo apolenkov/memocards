@@ -2,12 +2,6 @@
 name: Run Code Quality Checks
 description: Runs Spotless, Checkstyle, PMD, SpotBugs, SonarLint, and CSS linting
 
-inputs:
-  gradle-opts:
-    description: "Gradle JVM options"
-    required: false
-    default: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-
 runs:
   using: composite
   steps:
@@ -21,6 +15,4 @@ runs:
 
     - name: Run static analysis and CSS linting
       shell: bash
-      env:
-        GRADLE_OPTS: ${{ inputs.gradle-opts }}
       run: ./gradlew spotlessCheck codeQuality lintCss verifyJibFrontend

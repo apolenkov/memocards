@@ -24,31 +24,21 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 - Failed sign-ins are counted once each, from `POST /login` and from the login page
   (`FailedLoginMonitorIntegrationTest`); the counting window is unit-tested in `FailedAttemptTrackerTest`.
 
-## Manual end-to-end run on 2026-12-09
+## Manual check of the learner flow
 
-One run of `make demo` (jar `0.9.1-55-g51dd6f38`) walked the learner flow in a browser: headless
-Chromium driven by `agent-browser`. The steps below come from its text snapshots; five screenshots of
-the run are attached to the `task-1338-media` release. They show the start and summary of the five-card
-session, the nothing-due answer, the summary that offers "Repeat hard", and the statistics.
+Run `make demo` and walk through these steps in a browser:
 
-- Sign-in as `user@example.com`; the four seeded decks appear, each at 0% progress.
-- "English Basics" → "Practice due cards" listed the five new cards in id order. The progress line
-  moved 0 → 20 → 40 → 60 → 80 → 100% as every card was answered know, and the summary reported
-  "Correct: 5/5".
-- The deck screen then said "All cards learned!"; the deck list showed 100% and "5 learned of 5".
-- A second "Practice due cards" answered with `No cards in "English Basics" are due and no new
-cards are left for today` and a way back, instead of an empty card.
-- "IT - terms": the first card was answered hard, the summary offered "Repeat hard", and that button
-  started a one-card session with the same card. The statistics page then showed 2 sessions,
-  11 viewed, 10 correct and 1 hard over both decks.
+1. Sign in as `user@example.com`. The four seeded decks appear, each at 0% progress.
+2. Open "English Basics" and press "Practice due cards". The session lists the five new cards; the progress grows by 20%
+   with every card. Answer all of them with "Know": the summary says "Correct: 5/5".
+3. The deck screen says "All cards learned!", and the deck list shows 100%.
+4. Press "Practice due cards" again. The page says that no cards are due and offers a way back.
+5. Open "IT - terms" and answer the first card with "Hard". The summary offers "Repeat hard", which starts a session with
+   that card.
+6. The statistics page counts the sessions and the answers of both decks.
 
-![The due session starts with the first of five new cards](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-due-session.jpg)
-![The summary of the five-card session](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-summary.jpg)
-![The nothing-due answer of the second due session](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-nothing-due.jpg)
-![The summary that offers "Repeat hard"](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-repeat-hard.jpg)
-![Statistics after both sessions](https://github.com/apolenkov/memocards/releases/download/task-1338-media/e2e-2026-12-09-statistics.jpg)
-
-Not covered by this run: a narrow screen, the other two languages, and the admin pages.
+Repeat the changed pages on a narrow screen and in the other two languages, and open the admin news page as
+`admin@example.com`.
 
 ## Coverage gate
 

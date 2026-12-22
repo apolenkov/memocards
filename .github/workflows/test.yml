@@ -2,7 +2,7 @@
 name: Test Suite
 
 # Reusable workflow for running all tests and quality checks
-# Used by ci.yml, main.yml and pr.yml to avoid duplication
+# Used by ci.yml and pr.yml to avoid duplication
 
 on:
   workflow_call:
@@ -11,20 +11,13 @@ on:
         description: "Commit to test, defaulting to the caller's revision"
         required: false
         type: string
-      gradle-opts:
-        description: "Gradle JVM options"
-        required: false
-        default: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-        type: string
-      testcontainers-reuse:
-        description: "Enable TestContainers reuse"
-        required: false
-        default: "true"
-        type: string
 
 # Read-only token for every job of this reusable workflow.
 permissions:
   contents: read
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
 
 jobs:
   code-quality:
@@ -45,8 +38,6 @@ jobs:
 
       - name: Run code quality checks
         uses: ./.github/actions/code-quality
-        with:
-          gradle-opts: ${{ inputs.gradle-opts }}
 
   unit-tests:
     name: Unit Tests
@@ -64,10 +55,8 @@ jobs:
       - name: Setup Gradle environment
         uses: ./.github/actions/setup-gradle
 
-      - name: Run unit tests (excluding integration tests)
-        env:
-          GRADLE_OPTS: ${{ inputs.gradle-opts }}
-        run: ./gradlew test -x integrationTest
+      - name: Run unit tests
+        run: ./gradlew test
 
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -88,8 +77,6 @@ jobs:
           retention-days: 30  # Medium retention (trend analysis)
 
       - name: Verify coverage floors (domain, model, service ≥63%; all main classes ≥24% lines)
-        env:
-          GRADLE_OPTS: ${{ inputs.gradle-opts }}
         run: |
           ./gradlew jacocoTestCoverageVerification jacocoAllClassesCoverageVerification || {
             echo "::error::Coverage floor not met (domain, model, service: ≥63%; all main classes: ≥24% lines)"
@@ -117,7 +104,3 @@ jobs:
 
       - name: Run integration tests
         uses: ./.github/actions/run-integration-tests
-        with:
-          gradle-opts: ${{ inputs.gradle-opts }}
-          testcontainers-reuse: ${{ inputs.testcontainers-reuse }}
-

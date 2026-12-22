@@ -135,35 +135,20 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
-  are `admin` and `user`; the production template takes them from the age-encrypted deployment secrets.
+  are `admin` and `user`; the production template takes them from the deployment secrets.
 - Resetting a password does not end the user's other sessions.
 - The practice defaults (cards per session, order, direction) are kept in the browser session and return to
   the defaults after sign-out.
 - One application instance. Vaadin keeps UI state in the server session, so scaling out needs sticky
   sessions, which are not configured.
 
-## How this project is built
-
-The repository starts on 2025-08-12 as the graduation project of the OTUS course
-"Java Developer. Professional". The 558 commits up to release `v0.9.1` carry no
-co-author trailer, which says nothing about the tools used.
-Of the 47 commits after that release, up to `ae00a3d` (2026-12-08), 28 carry a
-Claude co-author trailer. A trailer shows participation, not a share of the
-code. All 37 pull requests merged since this GitHub repository was created on
-2026-11-18, up to that commit, were merged from the author's account.
-Decisions:
-[Vaadin 25 and JdbcTemplate with explicit SQL](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md),
-[Nginx at the edge, Traefik inside](docs/architecture/adr/ADR-0002-nginx-plus-traefik-hybrid.md).
-The graduation release has security flaws, fixed later: do not deploy it.
-More: [how it was built](docs/how-it-was-built.md),
-[recorded decisions](docs/architecture/author-decisions.md).
-
 ## History and releases
 
 Graduation project of the OTUS course "Java Developer. Professional", 2025. The
 [graduation release v0.9.1](https://github.com/apolenkov/memocards/tree/v0.9.1) used Spring Boot 3.5.5 and
-Vaadin 24.9.2; `master` has since moved to the stack above. There are 34 release tags, from `v0.1.0` to
-`v0.9.1`. The build version comes from `git describe`.
+Vaadin 24.9.2; `master` runs on the stack above. The [releases](https://github.com/apolenkov/memocards/releases) go
+from `v0.1.0` to `v0.10.0`. The build version comes from `git describe`. How the project is made and who takes
+part: [how it was built](docs/how-it-was-built.md).
 
 The graduation release has several security flaws. A review found them in December 2026; they are fixed in
 [#15](https://github.com/apolenkov/memocards/pull/15). The two most serious: the password reset page showed the reset token to

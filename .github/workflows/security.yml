@@ -66,9 +66,7 @@ jobs:
     name: Trivy Container Scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # No workflow publishes the image yet, and the Trivy policy is changed in a separate pull request,
-    # so this job stays manual as it was and is not part of the pull request and weekly runs
-    if: github.event_name == 'workflow_dispatch'
+    # No workflow publishes the image, so this job scans the latest one pushed by hand
     permissions:
       contents: read
       packages: read

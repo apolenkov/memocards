@@ -2,24 +2,11 @@
 name: Run Integration Tests
 description: Runs integration tests with TestContainers and uploads results
 
-inputs:
-  gradle-opts:
-    description: "Gradle JVM options"
-    required: false
-    default: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-  testcontainers-reuse:
-    description: "Enable TestContainers reuse"
-    required: false
-    default: "true"
-
 runs:
   using: composite
   steps:
     - name: Run integration tests with TestContainers
       shell: bash
-      env:
-        GRADLE_OPTS: ${{ inputs.gradle-opts }}
-        TESTCONTAINERS_REUSE_ENABLE: ${{ inputs.testcontainers-reuse }}
       run: ./gradlew integrationTest
 
     - name: Upload integration test results

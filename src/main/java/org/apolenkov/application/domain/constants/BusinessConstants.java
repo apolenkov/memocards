@@ -78,13 +78,6 @@ public final class BusinessConstants {
      */
     public static final int PASSWORD_RESET_COOLDOWN_MINUTES = 5;
 
-    // Logging Constants
-    /**
-     * Maximum text length for log truncation (50 characters).
-     * Used to truncate long text in log messages for readability.
-     */
-    public static final int MAX_LOG_TEXT_LENGTH = 50;
-
     // Batch Operations Constants
     /**
      * Default batch size for database operations (1000 items).

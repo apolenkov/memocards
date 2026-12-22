@@ -25,7 +25,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
   flag off later does not delete users that already exist. The production env template turns seeding on for the
-  public demo stand and takes the passwords from the age-encrypted deployment secrets.
+  public demo stand and takes the passwords from the deployment secrets.
 
 ## Authorization
 
@@ -109,14 +109,15 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Secrets
 
-- No plaintext secrets in the repository. The deployment secrets are encrypted with age in
-  `infrastructure/ansible/secrets.yml.age`; the private identity stays outside the repository. The app reads the values
+- No plaintext secrets in the repository. The deployment secrets belong in
+  `infrastructure/ansible/secrets.yml.age`, encrypted with age; the private identity stays outside the repository. The file
+  is added with the [one-time migration](../../infrastructure/ansible/README.md#one-time-migration-from-the-lost-ansible-vault). The app reads the values
   from environment variables; `env.sample` lists the names.
 
 ## Dependencies
 
 - Dependabot opens monthly update pull requests for Gradle, npm, GitHub Actions and Docker Compose images.
-- The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json` for pull requests that change dependencies and every week; a known vulnerability fails the run. The Trivy image scan runs from it on demand.
+- The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json`, and Trivy over the `latest` image. It is started by hand; a known vulnerability in a library or a HIGH or CRITICAL finding in the image fails the run.
 
 ## Known gaps
 

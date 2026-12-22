@@ -261,9 +261,6 @@ tasks.register<Test>("integrationTest") {
     // Only run tests that extend BaseIntegrationTest
     include("**/*IntegrationTest.class")
 
-    // Enable TestContainers reuse for CI
-    systemProperty("testcontainers.reuse.enable", "true")
-
     testLogging {
         events("passed", "skipped", "failed")
         showExceptions = true

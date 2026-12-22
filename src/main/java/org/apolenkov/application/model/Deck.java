@@ -107,18 +107,6 @@ public final class Deck {
     }
 
     /**
-     * Removes card from deck.
-     *
-     * @param card card to remove
-     */
-    public void removeCard(final Card card) {
-        if (cards != null) {
-            cards.remove(card);
-            this.updatedAt = LocalDateTime.now(ZoneId.systemDefault());
-        }
-    }
-
-    /**
      * Returns unique deck identifier.
      *
      * @return deck ID if persisted, null for new instances
@@ -247,15 +235,6 @@ public final class Deck {
      */
     public List<Card> getCards() {
         return cards == null ? List.of() : Collections.unmodifiableList(cards);
-    }
-
-    /**
-     * Sets list of cards attached to this deck.
-     *
-     * @param cardsList list of cards to set, or null for empty list
-     */
-    public void setCards(final List<Card> cardsList) {
-        this.cards = new ArrayList<>(cardsList != null ? cardsList : List.of());
     }
 
     @Override

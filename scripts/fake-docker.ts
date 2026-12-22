@@ -17,6 +17,7 @@
 //   docker exec NAME env                     prints state/env.NAME, or an error and rc 1 when there is no such file
 //   docker exec NAME sh -c SCRIPT            exactly these five arguments: SCRIPT must arrive as one argument. Prints a
 //                                            line and logs the number of arguments. Any other exec exits 125.
+//   docker port NAME                         prints state/port.NAME, or an error and rc 1 when there is no such file
 //   docker compose ...                       logs APP_IMAGE and the .env and docker-compose.yml found in the working
 //                                            directory at that moment; exits with state/compose.rc (default 0)
 //   df -BG PATH                              prints a table with 90G available
@@ -29,6 +30,7 @@ const EXIT_BAD_ARGS = 125;
 const EXIT_NOT_FOUND = 127;
 const RMI_ARG_COUNT = 3;
 const LOGS_ARG_COUNT = 4;
+const PORT_ARG_COUNT = 2;
 const EXEC_ENV_ARG_COUNT = 3;
 const EXEC_SH_ARG_COUNT = 5;
 
@@ -292,6 +294,16 @@ function execCommand(request: DockerRequest): number {
   return fail(`fake docker: unsupported exec: ${all}`, EXIT_BAD_ARGS);
 }
 
+function portCommand(request: DockerRequest): number {
+  const { args, all } = request;
+  const name = args[1];
+  if (args.length !== PORT_ARG_COUNT || name === undefined) {
+    return fail(`fake docker: bad port arguments: ${all}`, 1);
+  }
+  if (!existsSync(`${state}/port.${name}`)) return fail(`Error: No such container: ${name}`, 1);
+  return cat(`${state}/port.${name}`);
+}
+
 const DOCKER_HANDLERS: Record<string, (request: DockerRequest) => number> = {
   "--version": () => {
     print(1, "FAKE-DOCKER\n");
@@ -314,6 +326,7 @@ const DOCKER_HANDLERS: Record<string, (request: DockerRequest) => number> = {
   },
   logs: logsCommand,
   exec: execCommand,
+  port: portCommand,
   compose: (request) => compose(request.all),
 };
 

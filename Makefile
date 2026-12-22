@@ -3,17 +3,14 @@
 # =============================================================================
 GRADLE := ./gradlew
 DOCKER_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.dev.yml
-DOCKER_COMPOSE_BASE := docker compose -f docker-compose.yml
 APP_PORT := 8080
 
 # =============================================================================
 # PHONY TARGETS
 # =============================================================================
-.PHONY: help start stop restart logs clean build test format check \
-        code-quality coverage deps npm-install vaadin-prepare dev-setup \
-        lint-css lint-yaml lint-docs spotless-check sonarlint spotbugs checkstyle \
-        vaadin-build-frontend vaadin-clean erase docker docker-stop \
-        docker-logs docker-status jib jib-push demo demo-stop
+.PHONY: help start stop restart logs erase clean test lint-docs check dev demo demo-stop status \
+        docker docker-stop docker-logs docker-status infra-up infra-down infra-logs \
+        infra-status stack-up stack-down stack-status jib jib-push docker-images docker-clean
 
 # =============================================================================
 # HELP
@@ -55,27 +52,9 @@ erase: ## Remove all PostgreSQL data
 # =============================================================================
 # CLEANUP UTILITIES
 # =============================================================================
-clean: ## Clean up environment
-	@echo "Cleaning up environment..."
-	@kill -9 $$(lsof -t -i:$(APP_PORT)) 2>/dev/null || true
+clean: ## Remove the build output and local logs
 	@rm -rf logs
 	$(GRADLE) clean
-
-# =============================================================================
-# APPLICATION - Build & Run
-# =============================================================================
-build: ## Build application
-	$(GRADLE) clean build
-
-build-prod: ## Build application for production
-	@echo "Building application for production..."
-	$(GRADLE) clean build -Pvaadin.productionMode=true
-
-# =============================================================================
-# DEVELOPMENT SETUP - Environment Preparation
-# =============================================================================
-dev-setup: start npm-install vaadin-prepare ## Setup development environment
-	@echo "Development environment setup complete!"
 
 # =============================================================================
 # TESTING
@@ -86,21 +65,6 @@ test: ## Run unit tests
 # =============================================================================
 # CODE QUALITY - Static Analysis & Linting
 # =============================================================================
-code-quality: ## Run all code quality checks (SonarLint, SpotBugs, Checkstyle)
-	$(GRADLE) codeQuality
-
-lint-css: ## Run CSS linter (stylelint via Gradle)
-	$(GRADLE) lintCss
-
-lint-css-fix: ## Run CSS linter with auto-fix
-	$(GRADLE) lintCssFix
-
-lint-yaml: ## Run YAML linter for Ansible files
-	$(GRADLE) lintYaml
-
-lint-yaml-fix: ## Run YAML linter with auto-fix (prettier + yamllint)
-	$(GRADLE) lintYamlFix
-
 DOC ?= docs/CONTRIBUTING.md
 lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=path/to/file.md)
 	@if command -v slop-lint >/dev/null 2>&1; then \
@@ -109,69 +73,11 @@ lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=pa
 		echo "slop-lint is not installed; skipping (optional check)"; \
 	fi
 
-code-quality-full: ## Run all code quality checks including CSS and YAML linting
-	$(GRADLE) codeQualityFull
-
-# =============================================================================
-# CODE FORMATTING & STYLE
-# =============================================================================
-format: ## Apply code formatters (Spotless)
-	$(GRADLE) spotlessApply
-
-spotless-check: ## Check code formatting without applying changes
-	$(GRADLE) spotlessCheck
-
 # =============================================================================
 # COMPREHENSIVE VERIFICATION
 # =============================================================================
 check: ## Run full verification (Spotless check, CSS lint, tests, coverage)
 	$(GRADLE) check
-
-quality-check: code-quality-full coverage ## Run comprehensive quality checks and coverage
-	@echo "Quality check complete!"
-
-# =============================================================================
-# TEST COVERAGE
-# =============================================================================
-coverage: ## Generate test coverage report
-	$(GRADLE) jacocoTestReport
-
-coverage-verify: ## Verify test coverage meets requirements
-	$(GRADLE) jacocoTestCoverageVerification jacocoAllClassesCoverageVerification
-
-# =============================================================================
-# DEPENDENCY MANAGEMENT
-# =============================================================================
-deps: ## Show managed dependency versions
-	$(GRADLE) managedVersions
-
-npm-install: ## Install npm dependencies
-	$(GRADLE) npmInstall
-
-vaadin-prepare: ## Prepare Vaadin frontend
-	$(GRADLE) vaadinPrepareFrontend
-
-vaadin-build-frontend: ## Build Vaadin frontend bundle (dev mode)
-	$(GRADLE) vaadinBuildFrontend
-
-vaadin-build-prod: ## Build Vaadin frontend bundle for production
-	@echo "Building Vaadin frontend for production..."
-	$(GRADLE) clean vaadinBuildFrontend -Pvaadin.productionMode=true
-
-vaadin-clean: ## Clean Vaadin generated files
-	$(GRADLE) vaadinClean
-
-# =============================================================================
-# CODE ANALYSIS - Individual Tools
-# =============================================================================
-sonarlint: ## Run SonarLint analysis for main and test classes
-	$(GRADLE) sonarlintMain sonarlintTest
-
-spotbugs: ## Run SpotBugs analysis for main and test classes
-	$(GRADLE) spotbugsMain spotbugsTest
-
-checkstyle: ## Run Checkstyle analysis for main and test classes
-	$(GRADLE) checkstyleMain checkstyleTest
 
 # =============================================================================
 # DEVELOPMENT COMMANDS
@@ -180,10 +86,6 @@ dev: start ## Start application in development mode
 	@echo "Starting application in development mode..."
 	@if [ -f .env ]; then set -a && . ./.env && set +a; fi; \
 	exec $(GRADLE) bootRun --args="--spring.profiles.active=dev"
-
-prod: start vaadin-build-prod ## Start application in production mode
-	@echo "Starting application in production mode..."
-	$(GRADLE) bootRun --args="--spring.profiles.active=prod"
 
 demo: ## One-command demo: PostgreSQL in Docker + app with demo data on http://localhost:8080
 	@./scripts/demo.sh
@@ -194,16 +96,6 @@ demo-stop: ## Stop demo containers (data volume is kept)
 # =============================================================================
 # DIAGNOSTICS & VERIFICATION
 # =============================================================================
-check-app: ## Check if application is running
-	@echo "Checking application status..."
-	@curl -s -o /dev/null -w "%{http_code}" http://localhost:$(APP_PORT) || echo "Application not responding"
-
-logs-app: ## Show application logs
-	@tail -f logs/application.log
-
-logs-errors: ## Show error logs
-	@tail -f logs/errors.log
-
 status: ## Show application and database status
 	@echo "=== Application Status ==="
 	@curl -s -o /dev/null -w "HTTP Status: %{http_code}\n" http://localhost:$(APP_PORT) || echo "Application: Not running"
@@ -290,16 +182,6 @@ stack-status: ## Show full stack status
 	@make docker-status
 	@echo ""
 	@make infra-status
-
-network-create: ## Create shared Docker network (manual, usually not needed)
-	@echo "Creating shared Docker network..."
-	@docker network create memocards-network --subnet=172.20.0.0/16 --driver=bridge 2>/dev/null || echo "Network already exists"
-	@echo "Network created! (Note: network will be created automatically by docker-compose.yml)"
-
-network-rm: ## Remove shared Docker network
-	@echo "Removing shared Docker network..."
-	@docker network rm memocards-network 2>/dev/null || echo "Network does not exist"
-	@echo "Network removed!"
 
 # =============================================================================
 # JIB CONTAINERIZATION COMMANDS

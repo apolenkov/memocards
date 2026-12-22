@@ -3,13 +3,10 @@ package org.apolenkov.application.service.stats.metrics;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
-import io.micrometer.core.instrument.Timer;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 import org.apolenkov.application.service.stats.event.CacheInvalidationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +19,6 @@ import org.springframework.stereotype.Component;
  * Follows Spring Boot metrics best practices:
  * - Uses @EventListener for decoupled metrics collection
  * - Provides detailed metrics with tags for filtering
- * - Includes performance timing for cache operations
  */
 @Component
 public class CacheMetricsCollector {
@@ -38,7 +34,6 @@ public class CacheMetricsCollector {
 
     private final MeterRegistry meterRegistry;
     private final Counter invalidationCounter;
-    private final Timer invalidationTimer;
 
     /**
      * Strong references to the values behind the {@code cache.size} gauges.
@@ -54,14 +49,9 @@ public class CacheMetricsCollector {
     public CacheMetricsCollector(final MeterRegistry meterRegistryValue) {
         this.meterRegistry = meterRegistryValue;
 
-        // Initialize counters and timers
+        // Initialize the total counter
         this.invalidationCounter = Counter.builder("cache.invalidation.total")
                 .description("Total number of cache invalidations")
-                .tag(APPLICATION_TAG, APPLICATION_VALUE)
-                .register(meterRegistry);
-
-        this.invalidationTimer = Timer.builder("cache.invalidation.duration")
-                .description("Time taken for cache invalidation operations")
                 .tag(APPLICATION_TAG, APPLICATION_VALUE)
                 .register(meterRegistry);
 
@@ -104,40 +94,6 @@ public class CacheMetricsCollector {
                     event.cacheType(),
                     event.reason(),
                     e);
-        }
-    }
-
-    /**
-     * Records cache invalidation timing.
-     * Use this method to measure how long cache invalidation takes.
-     *
-     * @param cacheType the type of cache
-     * @param reason the reason for invalidation
-     * @param durationSupplier supplier that performs the invalidation and returns duration
-     */
-    public void recordInvalidationTiming(
-            final String cacheType, final String reason, final Supplier<Duration> durationSupplier) {
-        try {
-            final Duration duration = durationSupplier.get();
-
-            Timer.builder("cache.invalidation.timing")
-                    .description("Detailed timing for cache invalidation operations")
-                    .tag(CACHE_TYPE_TAG, cacheType)
-                    .tag(REASON_TAG, reason)
-                    .tag(APPLICATION_TAG, APPLICATION_VALUE)
-                    .register(meterRegistry)
-                    .record(duration);
-
-            if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug(
-                        "Cache invalidation timing recorded: type={}, reason={}, duration={}ms",
-                        cacheType,
-                        reason,
-                        duration.toMillis());
-            }
-
-        } catch (RuntimeException e) {
-            LOGGER.error("Failed to record cache invalidation timing: type={}, reason={}", cacheType, reason, e);
         }
     }
 
@@ -189,23 +145,5 @@ public class CacheMetricsCollector {
         final AtomicInteger holder = new AtomicInteger();
         meterRegistry.gauge("cache.size", tags, holder);
         return holder;
-    }
-
-    /**
-     * Gets current invalidation count for testing.
-     *
-     * @return current invalidation count
-     */
-    public double getInvalidationCount() {
-        return invalidationCounter.count();
-    }
-
-    /**
-     * Gets current invalidation timer for testing.
-     *
-     * @return invalidation timer
-     */
-    public Timer getInvalidationTimer() {
-        return invalidationTimer;
     }
 }

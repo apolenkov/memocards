@@ -4,8 +4,6 @@
 
 Memocards is a flashcard learning application built with Clean Architecture principles, leveraging Spring Boot 4.2, Vaadin 25.3, and PostgreSQL 16.
 
-Note: Diagrams are Mermaid blocks maintained in this file. Update inline and review via IDE preview or MR diffs (include date of change in commit message).
-
 ---
 
 ## C4 Model Diagrams
@@ -324,10 +322,6 @@ erDiagram
 
 ---
 
-## Infrastructure
-
-This project uses a hybrid edge + dynamic routing setup. See Deployment Architecture below for the single authoritative infrastructure diagram. Routing specifics are documented in the Routing Rules table.
-
 ## Cache Invalidation Flow
 
 ```mermaid
@@ -421,7 +415,7 @@ graph TB
         Nginx[Nginx<br/>SSL Termination<br/>Port 80/443<br/>Security Headers]
     end
     
-    subgraph "Docker Network: memocards-network"
+    subgraph "Docker Network: memocards-internal"
         Traefik[Traefik v3.8<br/>Internal Router<br/>Port 8080<br/>Docker Labels Auto-Discovery]
         
         subgraph "Application Services"
@@ -441,9 +435,9 @@ graph TB
     Nginx -->|HTTP :8080<br/>Single Proxy Pass| Traefik
     
     Traefik -->|PathPrefix /<br/>Host example.com| App
-    Traefik -->|PathPrefix /grafana<br/>StripPrefix Middleware| Grafana
-    Traefik -->|PathPrefix /prometheus| Prometheus
-    Traefik -->|PathPrefix /traefik| Traefik[Traefik Dashboard<br/>:8082]
+    Traefik -->|PathPrefix /grafana| Grafana
+    Traefik -->|PathPrefix /prometheus<br/>StripPrefix, basic auth| Prometheus
+    Traefik -->|PathPrefix /traefik<br/>dashboard, basic auth| Traefik
     
     App -->|JDBC| Postgres
     App -->|/actuator/prometheus| Prometheus
@@ -465,42 +459,22 @@ graph TB
 - **Database**: PostgreSQL 16 with SCRAM-SHA-256
 - **Monitoring**: Prometheus + Grafana + Loki + Promtail
 
-**Architecture Benefits:**
-- Nginx: Stable SSL termination, security, edge proxy
-- Traefik: Dynamic service discovery, automatic routing
-- No Nginx reloads: Adding services only requires Traefik labels
-- Best of both worlds: Stability + Automation
+nginx keeps TLS and the security headers in one stable place. Traefik finds the containers by their Docker labels, so a
+new service needs labels and no nginx change ([ADR-0002](./adr/ADR-0002-nginx-plus-traefik-hybrid.md)).
 
----
+### Traefik routing rules
 
-## Internal Routing Architecture
+Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-compose.yml` and
+`docker-compose.infrastructure.yml`.
 
-### Traefik Routing Rules
-
-| Service | Rule | Priority | Middleware |
+| Service | Path | Priority | Middleware |
 |---------|------|----------|------------|
-| **App** | `Host(example.com) && !PathPrefix(/grafana\|/prometheus\|/traefik)` | 1 | None (fallback) |
-| **Grafana** | `PathPrefix(/grafana)` | 10 | `stripPrefix(/grafana)` |
-| **Prometheus** | `PathPrefix(/prometheus)` | 10 | None |
-| **Traefik Dashboard** | `PathPrefix(/traefik) \|\| PathPrefix(/api)` | 10 | None |
-
-### Service Discovery
-
-All services use **Docker labels** for automatic Traefik discovery:
-
-```yaml
-labels:
-  - "traefik.enable=true"
-  - "traefik.http.routers.service-name.rule=PathPrefix(`/service`)"
-  - "traefik.http.routers.service-name.entrypoints=web"
-  - "traefik.http.services.service-name.loadbalancer.server.port=8080"
-```
-
-**Advantages:**
-- No manual Nginx configuration
-- Dynamic routing without reloads
-- Easy to add new services
-- Automatic health checks
+| **App** | everything except `/grafana`, `/prometheus`, `/traefik` and `/api` | 1 | security headers |
+| **Grafana** | `/grafana` | 10 | `X-Forwarded-Proto: https`; Grafana serves the prefix itself |
+| **Prometheus** | `/prometheus` | 10 | strip prefix, basic auth |
+| **Alertmanager** | `/alertmanager` | 10 | strip prefix, basic auth |
+| **cAdvisor** | `/cadvisor` | 10 | strip prefix, basic auth |
+| **Traefik dashboard** | `/traefik`, `/api` | 10 (20 for the redirect from `/traefik`) | basic auth; strip prefix under `/traefik` |
 
 ---
 
@@ -509,7 +483,7 @@ labels:
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **UI** | Vaadin 25.3 | Server-side rendering |
-| **Business Logic** | Spring Boot 4.2 | Dependency injection, transactions |
+| **Business Logic** | Spring Boot 4.2 | Dependency injection, transactions, virtual threads |
 | **Data Access** | JdbcTemplate | Explicit SQL control |
 | **Database** | PostgreSQL 16 | Relational database |
 | **Cache** | Caffeine + custom session caches | User cache; per-session deck, known-card and count caches |
@@ -517,34 +491,28 @@ labels:
 | **Security** | Spring Security | Authentication, authorization |
 | **Monitoring** | Actuator + Prometheus + Grafana + Loki | Metrics, logs, dashboards |
 | **Reverse Proxy** | Nginx + Traefik (Hybrid) | SSL termination + internal routing |
-| **Deployment** | Docker + Ansible | Automated deployment |
-| **CI/CD** | GitHub Actions | Automated testing, building |
+| **Deployment** | Docker + Ansible | Playbooks started by hand |
+| **CI** | GitHub Actions | Tests and security checks, started by hand |
 
 ---
 
-## Architecture Principles
+## Interface rules
 
-### 1. Clean Architecture
-- **Dependency Rule**: Dependencies point inward
-- **Layer Independence**: Domain has no external dependencies
-- **Testability**: Each layer tested independently
+- Mobile first. Breakpoints: 768px (primary), 480px (small phones) and 1024px (desktop).
+- Touch targets of at least 44 x 44px with 8px between them.
+- Colors come from Lumo tokens; stylelint rejects others.
+- UI text goes through `getTranslation(...)`, in English, Spanish and Russian.
+- WCAG 2.1 AA is the target, not an audited result; there are no automated accessibility tests.
+- There is no PWA: no web manifest, no service worker and no offline page.
 
-### 2. SOLID Principles
-- **Single Responsibility**: One class, one reason to change
-- **Dependency Inversion**: Depend on abstractions (Repository interfaces)
-- **Open/Closed**: Extensible via interfaces
+---
 
-### 3. Performance
-- **Event-Driven Caching**: Immediate invalidation, no polling
-- **Connection Pooling**: HikariCP with optimal settings
-- **N+1 Prevention**: Batch operations for multiple items
-- **Virtual Threads**: Java 21 concurrent processing
+## Terms
 
-### 4. Security
-- **Parameterized Queries**: SQL injection prevention
-- **HSTS Headers**: HTTPS enforcement
-- **BCrypt Hashing**: Secure password storage
-- **OWASP Compliance**: Automated scanning
+- **Deck**: a collection of flashcards.
+- **Card**: one item to learn, with a front and a back.
+- **Practice session**: one run through cards of a deck, with progress.
+- **Known card**: a card that the user marked as learned.
 
 ---
 
@@ -561,11 +529,9 @@ labels:
 - CI/CD: [ci-cd.md](./ci-cd.md)
 - Testing Strategy: [testing-strategy.md](./testing-strategy.md)
 - Operations Runbooks: [operations-runbooks.md](./operations-runbooks.md)
-- UX/i18n/a11y: [ux-i18n-a11y.md](./ux-i18n-a11y.md)
 - ADRs: [adr/](./adr/)
 - Recorded decisions with their sources: [author-decisions.md](./author-decisions.md)
-- Glossary: [glossary.md](./glossary.md)
-- Config Matrix: [config-matrix.md](./config-matrix.md)
+- Settings and their defaults: [application.yml](../../src/main/resources/application.yml) and [env.sample](../../env.sample)
 
 Other:
 - Grafana dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json)

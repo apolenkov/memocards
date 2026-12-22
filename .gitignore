@@ -6,14 +6,11 @@ bin
 !**/src/main/**
 !**/src/test/**
 
-### STS ###
-.apt_generated
+### Eclipse and VS Code Java ###
 .classpath
 .factorypath
 .project
 .settings
-.springBeans
-.sts4-cache
 
 ### IntelliJ IDEA ###
 .idea
@@ -21,13 +18,6 @@ bin
 *.iml
 *.ipr
 out/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
 
 ### VS Code ###
 .vscode/
@@ -39,7 +29,6 @@ node_modules/
 # Flow generates the default Vite configuration for this application.
 /vite.config.ts
 /vite.generated.ts
-webpack.generated.js
 target
 out
 pnpmfile.js
@@ -62,7 +51,7 @@ changelogs/
 # CI/CD
 .github/secrets/
 
-# Ansible credentials. The age-encrypted secrets.yml.age and inventory/hosts.yml.age are tracked.
+# Ansible credentials. Only the age-encrypted secrets.yml.age and inventory/hosts.yml.age may be committed.
 infrastructure/ansible/.vault_pass
 infrastructure/ansible/secrets.yml
 infrastructure/ansible/secrets.yml.decrypted

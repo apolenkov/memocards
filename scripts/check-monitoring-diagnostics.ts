@@ -10,6 +10,7 @@
 // Usage: scripts/check-monitoring-diagnostics.sh
 // Needs: ansible-core (found on PATH, or run through uvx or pipx).
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
@@ -27,6 +28,10 @@ import {
 import { createChecks } from "./lib-expect.ts";
 
 const TAIL_LINES = 15;
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const PORT_COUNT = 3;
+const DIAGNOSTICS = "diagnostics.yml";
 const CALLS_LOG = "calls.log";
 const PLAY_SUCCEEDS = "the play succeeds";
 const { playbook } = await findAnsible("check-monitoring-diagnostics");
@@ -66,11 +71,37 @@ writeFileSync(
 const fakeDir = setupFakeDocker(work, { ANSIBLE_ROLES_PATH: join(ans, "roles") });
 
 const DEPLOY = join(work, "opt/memocards");
-const [PORT] = await freePorts(1);
-if (PORT === undefined) {
+// The application port, a port where a local server answers for the monitoring services, and one where nothing listens.
+const [PORT, portUp, portDown] = await freePorts(PORT_COUNT);
+if (PORT === undefined || portUp === undefined || portDown === undefined) {
   err("check-monitoring-diagnostics: no free port");
   exit(2);
 }
+const monitoringPaths = new Set(["/-/healthy", "/ready", "/api/health"]);
+const CPU_SERIES_QUERY =
+  'container_cpu_usage_seconds_total{job="cadvisor",container_label_com_docker_compose_service!=""}';
+// The Compose services that the local Prometheus has CPU series for.
+const seriesServices: string[] = [];
+function prometheusAnswer(): string {
+  const result = seriesServices.map((service) => ({
+    metric: { container_label_com_docker_compose_service: service },
+    value: [0, "1"],
+  }));
+  return JSON.stringify({ status: "success", data: { resultType: "vector", result } });
+}
+createServer((request, response) => {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/api/v1/query" && url.searchParams.get("query") === CPU_SERIES_QUERY) {
+    response.writeHead(HTTP_OK, { "Content-Type": "application/json" }).end(prometheusAnswer());
+    return;
+  }
+  response.writeHead(monitoringPaths.has(url.pathname) ? HTTP_OK : HTTP_NOT_FOUND).end();
+}).listen(portUp, "127.0.0.1");
+const monitoringPorts = (port: number) =>
+  ["prometheus_port", "loki_port", "grafana_port"].flatMap((name) => [
+    "-e",
+    `${name}=${String(port)}`,
+  ]);
 const lastRun = join(work, "last-run.log");
 const c = createChecks(fakeDir, lastRun);
 const playOptions = () => ({
@@ -240,7 +271,9 @@ state(
     "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n",
 );
 state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
-await play("diagnostics.yml");
+state("port.memocards-postgres-prod", "");
+seriesServices.push("postgres", "app", "app");
+await play(DIAGNOSTICS, ...monitoringPorts(portUp));
 c.rcIs(PLAY_SUCCEEDS, 0);
 c.log(
   "the logs are asked with docker's own arguments",
@@ -269,14 +302,43 @@ c.log(
   CALLS_LOG,
 );
 c.text("the database check output is shown", "fake sh -c output");
+c.text("a PostgreSQL port that is not published is reported", "Not published on the host");
+for (const name of ["Prometheus", "Loki", "Grafana"]) {
+  c.text(`${name} is reported healthy`, `${name}: healthy`);
+}
+c.text("the services with CPU series are shown once each", "CPU series for: app, postgres");
 
 out("--- diagnostics 2: no container, nothing listens");
 fresh();
-await play("diagnostics.yml");
-c.rcIs(PLAY_SUCCEEDS, 0);
+await play(DIAGNOSTICS, ...monitoringPorts(portDown));
+c.rcIs("the play fails, Prometheus does not answer", "fail");
+c.text("the summary is shown before the failure", "Diagnostic Summary");
 c.text("the log fallback is shown", "Could not retrieve logs");
 c.text("the environment fallback is shown", "Could not retrieve environment");
 c.text("the port fallback is shown", `Port ${String(PORT)} not listening`);
 c.text("the summary says the port is not listening", "Port Listening: No");
+c.text("a missing PostgreSQL container is reported", "Could not check, is the container running?");
+for (const name of ["Prometheus", "Loki", "Grafana"]) {
+  c.text(`${name} is reported not healthy`, `${name}: not healthy`);
+}
+
+out("--- diagnostics 3: PostgreSQL is published on the host");
+fresh();
+state("port.memocards-postgres-prod", "5432/tcp -> 0.0.0.0:5432\n");
+await play(DIAGNOSTICS, ...monitoringPorts(portUp));
+c.rcIs(PLAY_SUCCEEDS, 0);
+c.text("the published port is shown", "Published on the host: 5432/tcp -> 0.0.0.0:5432");
+
+out("--- diagnostics 4: Prometheus answers and has no container CPU series");
+fresh();
+seriesServices.length = 0;
+await play(DIAGNOSTICS, ...monitoringPorts(portUp));
+c.rcIs("the play fails", "fail");
+c.text("Prometheus itself is reported healthy", "Prometheus: healthy");
+c.text("the missing series are reported", "No CPU series with Compose labels (HTTP status 200)");
+c.text(
+  "the failure names the metric",
+  "Prometheus has no container_cpu_usage_seconds_total series",
+);
 
 c.finish("check-monitoring-diagnostics");
