@@ -304,6 +304,14 @@ tasks.jacocoTestCoverageVerification {
                 counter = "LINE"
                 minimum = "0.63".toBigDecimal()
             }
+            limit {
+                counter = "BRANCH"
+                minimum = "0.67".toBigDecimal()
+            }
+            limit {
+                counter = "METHOD"
+                minimum = "0.78".toBigDecimal()
+            }
         }
     }
 }
@@ -314,7 +322,7 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
     "jacocoAllClassesCoverageVerification",
 ) {
     group = JavaBasePlugin.VERIFICATION_GROUP
-    description = "Verifies line coverage over all main classes"
+    description = "Verifies line, branch and method coverage over all main classes"
     dependsOn(tasks.test)
     sourceDirectories.setFrom(sourceSets["main"].allSource)
     classDirectories.setFrom(sourceSets["main"].output.asFileTree)
@@ -324,6 +332,14 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
             limit {
                 counter = "LINE"
                 minimum = "0.24".toBigDecimal()
+            }
+            limit {
+                counter = "BRANCH"
+                minimum = "0.31".toBigDecimal()
+            }
+            limit {
+                counter = "METHOD"
+                minimum = "0.30".toBigDecimal()
             }
         }
     }
