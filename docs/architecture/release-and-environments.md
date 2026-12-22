@@ -152,7 +152,9 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   replaces the value of every one whose name holds `PASS`, `SECRET`, `TOKEN`, `KEY` or `CRED` (upper case) with stars; the
   test puts a password, a short password name, credentials, a key and a token into the fake environment and checks that
   none of them reaches the output. A secret inside the value of another variable (a `DB_URL` with a password in it) is
-  not masked; no such variable is set today.
+  not masked; no such variable is set today. A local server answers for Prometheus, Loki and Grafana. The last task of
+  `diagnostics.yml` fails the play when Prometheus has no container CPU series with Compose labels; the test covers series,
+  an empty result and a Prometheus that does not answer.
 - `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
   file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
   text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or

@@ -78,8 +78,24 @@ if (PORT === undefined || portUp === undefined || portDown === undefined) {
   exit(2);
 }
 const monitoringPaths = new Set(["/-/healthy", "/ready", "/api/health"]);
+const CPU_SERIES_QUERY =
+  'container_cpu_usage_seconds_total{job="cadvisor",container_label_com_docker_compose_service!=""}';
+// The Compose services that the local Prometheus has CPU series for.
+const seriesServices: string[] = [];
+function prometheusAnswer(): string {
+  const result = seriesServices.map((service) => ({
+    metric: { container_label_com_docker_compose_service: service },
+    value: [0, "1"],
+  }));
+  return JSON.stringify({ status: "success", data: { resultType: "vector", result } });
+}
 createServer((request, response) => {
-  response.writeHead(monitoringPaths.has(request.url ?? "") ? HTTP_OK : HTTP_NOT_FOUND).end();
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/api/v1/query" && url.searchParams.get("query") === CPU_SERIES_QUERY) {
+    response.writeHead(HTTP_OK, { "Content-Type": "application/json" }).end(prometheusAnswer());
+    return;
+  }
+  response.writeHead(monitoringPaths.has(url.pathname) ? HTTP_OK : HTTP_NOT_FOUND).end();
 }).listen(portUp, "127.0.0.1");
 const monitoringPorts = (port: number) =>
   ["prometheus_port", "loki_port", "grafana_port"].flatMap((name) => [
@@ -256,6 +272,7 @@ state(
 );
 state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
 state("port.memocards-postgres-prod", "");
+seriesServices.push("postgres", "app", "app");
 await play(DIAGNOSTICS, ...monitoringPorts(portUp));
 c.rcIs(PLAY_SUCCEEDS, 0);
 c.log(
@@ -289,11 +306,13 @@ c.text("a PostgreSQL port that is not published is reported", "Not published on 
 for (const name of ["Prometheus", "Loki", "Grafana"]) {
   c.text(`${name} is reported healthy`, `${name}: healthy`);
 }
+c.text("the services with CPU series are shown once each", "CPU series for: app, postgres");
 
 out("--- diagnostics 2: no container, nothing listens");
 fresh();
 await play(DIAGNOSTICS, ...monitoringPorts(portDown));
-c.rcIs(PLAY_SUCCEEDS, 0);
+c.rcIs("the play fails, Prometheus does not answer", "fail");
+c.text("the summary is shown before the failure", "Diagnostic Summary");
 c.text("the log fallback is shown", "Could not retrieve logs");
 c.text("the environment fallback is shown", "Could not retrieve environment");
 c.text("the port fallback is shown", `Port ${String(PORT)} not listening`);
@@ -306,8 +325,20 @@ for (const name of ["Prometheus", "Loki", "Grafana"]) {
 out("--- diagnostics 3: PostgreSQL is published on the host");
 fresh();
 state("port.memocards-postgres-prod", "5432/tcp -> 0.0.0.0:5432\n");
-await play(DIAGNOSTICS, ...monitoringPorts(portDown));
+await play(DIAGNOSTICS, ...monitoringPorts(portUp));
 c.rcIs(PLAY_SUCCEEDS, 0);
 c.text("the published port is shown", "Published on the host: 5432/tcp -> 0.0.0.0:5432");
+
+out("--- diagnostics 4: Prometheus answers and has no container CPU series");
+fresh();
+seriesServices.length = 0;
+await play(DIAGNOSTICS, ...monitoringPorts(portUp));
+c.rcIs("the play fails", "fail");
+c.text("Prometheus itself is reported healthy", "Prometheus: healthy");
+c.text("the missing series are reported", "No CPU series with Compose labels (HTTP status 200)");
+c.text(
+  "the failure names the metric",
+  "Prometheus has no container_cpu_usage_seconds_total series",
+);
 
 c.finish("check-monitoring-diagnostics");

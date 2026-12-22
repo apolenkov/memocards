@@ -9,8 +9,10 @@
 # - Application logs
 # - Health checks
 # - Network connectivity, PostgreSQL port exposure
-# - Monitoring services
+# - Monitoring services, container metrics in Prometheus
 # - Resource usage
+#
+# Every check only informs, except the last one: the play fails when Prometheus has no container CPU series.
 #
 # Usage:
 #   scripts/ansible-playbook.sh playbooks/diagnostics.yml
@@ -225,6 +227,31 @@
           {{ check.item.name }}: {{ 'healthy' if check.status | default(0) == 200 else 'not healthy (HTTP status ' ~ check.status | default('N/A') ~ ')' }}
           {% endfor %}
 
+    # cAdvisor publishes no port, so Prometheus is asked for the series it collected. The dashboards need the Compose labels.
+    - name: Query the container CPU series in Prometheus
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/query?query={{ cpu_series_query | urlencode }}"
+        method: GET
+        timeout: 10
+        return_content: true
+      vars:
+        cpu_series_query: 'container_cpu_usage_seconds_total{job="cadvisor",container_label_com_docker_compose_service!=""}'
+      register: container_cpu_series
+      failed_when: false
+
+    - name: Read the Compose services from the container CPU series
+      ansible.builtin.set_fact:
+        cpu_series_services: >-
+          {{ ((container_cpu_series.json | default({})).data | default({})).result | default([])
+             | map(attribute='metric.container_label_com_docker_compose_service') | unique | sort }}
+
+    - name: Display the services with container CPU series
+      ansible.builtin.debug:
+        msg: |
+          📈 Container Metrics (cAdvisor in Prometheus):
+          {{ ('CPU series for: ' ~ cpu_series_services | join(', ')) if cpu_series_services | length > 0
+             else 'No CPU series with Compose labels (HTTP status ' ~ container_cpu_series.status | default('N/A') ~ ')' }}
+
     # =============================================================================
     # Resource Usage
     # =============================================================================
@@ -315,3 +342,12 @@
           3. Verify environment configuration
           4. Check resource limits (memory/CPU)
       tags: [always]
+
+    # The last task, so a failure hides none of the results above.
+    - name: Require container CPU series in Prometheus
+      ansible.builtin.assert:
+        that: cpu_series_services | length > 0
+        fail_msg: >-
+          Prometheus has no container_cpu_usage_seconds_total series with Compose labels.
+          Check the cadvisor container and the cadvisor target in Prometheus.
+        success_msg: Prometheus receives the container metrics of cAdvisor
