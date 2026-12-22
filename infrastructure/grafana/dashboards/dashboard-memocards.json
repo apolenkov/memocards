@@ -581,7 +581,7 @@
           "refId": "A"
         }
       ],
-      "title": "Latency SLO (/decks) - P95 \u2264400ms",
+      "title": "Latency SLO (Vaadin UI) - P95 \u2264400ms",
       "type": "gauge",
       "description": "SLO: P95 latency of the Vaadin UI requests (uri \"/**\"), the /decks page among them. Target: \u2264400ms. Current value shown in ms."
     },
@@ -717,7 +717,7 @@
           "refId": "A"
         }
       ],
-      "title": "Database SLO - P95 Query \u226450ms",
+      "title": "Database SLO - Avg Connection Usage \u226450ms",
       "type": "gauge",
       "description": "SLO: average time a database connection is in use over 5 minutes. The query computes an average, not a P95. Target: \u226450ms. Above it look for slow queries and missing indexes."
     },
