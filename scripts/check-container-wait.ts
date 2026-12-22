@@ -1,4 +1,4 @@
-// Checks infrastructure/ansible/tasks/wait_container.yml, the wait that deploy.yml shares.
+// Checks infrastructure/ansible/tasks/wait-container.yml, the wait that deploy.yml shares.
 //
 // The waits used to be command tasks with shell syntax ($(...), ||, 2>/dev/null). The command module passes that to
 // docker as arguments, so the old waits got rc 2 or rc 1 with an empty or accidental output, and failed_when: false
@@ -36,7 +36,7 @@ type WaitCase = readonly [
   extra: string,
 ];
 
-const TASKS = join(ROOT, "infrastructure/ansible/tasks/wait_container.yml");
+const TASKS = join(ROOT, "infrastructure/ansible/tasks/wait-container.yml");
 const NAME_WIDTH = 52;
 const TAIL_LINES = 12;
 const { playbook } = await findAnsible("check-container-wait");
@@ -47,7 +47,7 @@ const fakeDir = setupFakeDocker(work);
 writeFileSync(
   join(work, "test.yml"),
   `---
-- name: wait_container.yml against a fake docker
+- name: wait-container.yml against a fake docker
   hosts: localhost
   connection: local
   gather_facts: false

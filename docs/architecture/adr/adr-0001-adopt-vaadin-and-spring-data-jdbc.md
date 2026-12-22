@@ -1,7 +1,7 @@
 # ADR-0001: Adopt Vaadin 24 and Spring Data JDBC
 
 ## Status
-Superseded by [ADR-0003](./ADR-0003-vaadin-25-and-jdbctemplate.md)
+Superseded by [ADR-0003](./adr-0003-vaadin-25-and-jdbctemplate.md)
 
 ## Context
 - Server-side UI with strong Java ergonomics desired.

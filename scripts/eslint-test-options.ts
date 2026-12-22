@@ -66,7 +66,7 @@ function checkArgument(context: Rule.RuleContext, argument: Argument): void {
 // Climbs from a reference over member access, such as "test.only", and collects the names.
 function memberChain(start: Rule.Node): { node: Rule.Node; names: string[] } {
   const { parent } = start;
-  if (parent?.type !== "MemberExpression" || parent.object !== start) {
+  if (parent?.type !== "MemberExpression" || !Object.is(parent.object, start)) {
     return { node: start, names: [] };
   }
   const { property, computed } = parent;
@@ -116,7 +116,7 @@ function createChecker(context: Rule.RuleContext): Checker {
     const full = [...path, ...names];
     if (!full.every((name) => RUNNERS.has(name))) return;
     const { parent } = node;
-    if (parent?.type === "CallExpression" && parent.callee === node) {
+    if (parent?.type === "CallExpression" && Object.is(parent.callee, node)) {
       checkCall(
         parent,
         full.some((name) => DISABLING.includes(name)),

@@ -199,10 +199,10 @@ report(
   await prodImage({ ...process.env, APP_IMAGE: DIGEST }),
 );
 
-// The image line of docker-compose.yml alone, without the playbooks (local runs read env.sample copied to .env).
+// The image line of docker-compose.yml alone, without the playbooks (local runs read .env.example copied to .env).
 const devImage = (envFile: string) =>
   composeImage(["--env-file", envFile, "-f", COMPOSE_FILE, "--profile", "dev"]);
-const unset = lines(readFileSync(join(ROOT, "env.sample"), "utf8")).filter(
+const unset = lines(readFileSync(join(ROOT, ".env.example"), "utf8")).filter(
   (line) => !line.startsWith("APP_IMAGE="),
 );
 const writeEnv = (name: string, extra: string[]) => {
@@ -211,9 +211,9 @@ const writeEnv = (name: string, extra: string[]) => {
 };
 writeEnv("unset.env", []);
 report(
-  "compose: env.sample as shipped",
+  "compose: .env.example as shipped",
   `${REPO}:latest`,
-  await devImage(join(ROOT, "env.sample")),
+  await devImage(join(ROOT, ".env.example")),
 );
 report(
   "compose: APP_IMAGE unset, APP_VERSION=0.5",

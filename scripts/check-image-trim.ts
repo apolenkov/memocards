@@ -4,7 +4,7 @@
 // so the three oldest images stayed and the previous release went first. The choice is now the variable images_to_remove
 // in inventory/group_vars/all.yml: the lines are sorted by creation time, the newest image_keep_count ids stay, an id with
 // several tags counts once, and the image that ran before the deploy stays (the rescue block starts it again).
-// The role app used to trim by tag lines with a shell pipeline of its own and now shares the tasks (tasks/trim_images.yml).
+// The role app used to trim by tag lines with a shell pipeline of its own and now shares the tasks (tasks/trim-images.yml).
 // This script evaluates the variable with ansible-core on localhost for sample outputs of docker images, then runs the
 // shared tasks against a fake docker. No host is contacted and docker is not needed.
 //
@@ -31,7 +31,7 @@ import {
 const GROUP_VARS = join(ROOT, "infrastructure/ansible/inventory/group_vars/all.yml");
 const DEPLOY = join(ROOT, "infrastructure/ansible/playbooks/deploy.yml");
 const ROLE = join(ROOT, "infrastructure/ansible/roles/app/tasks/main.yml");
-const SHARED = join(ROOT, "infrastructure/ansible/tasks/trim_images.yml");
+const SHARED = join(ROOT, "infrastructure/ansible/tasks/trim-images.yml");
 const LABEL_WIDTH = 58;
 const ITERATION_LINES = 8;
 const IMAGE_ID_WIDTH = 12;
@@ -225,7 +225,7 @@ await checkTrim({
 });
 
 // The variable is only half of the choice. The tasks that list the images and remove them are shared by deploy.yml and
-// roles/app (tasks/trim_images.yml). They are run here against a fake docker (see fake-docker.ts): what is listed,
+// roles/app (tasks/trim-images.yml). They are run here against a fake docker (see fake-docker.ts): what is listed,
 // in UTC, and which images are removed. The playbook gives the previous image as current_image_id. The role gives it as
 // app_current_image_id and maps it to current_image_id when it imports the file, or gives nothing when the capture task
 // did not run (ansible-playbook --tags cleanup alone would still capture it, see the text checks below).
@@ -241,7 +241,7 @@ for (const style of ["playbook", "role"]) {
   writeFileSync(
     join(work, `run-${style}.yml`),
     `---
-- name: trim_images.yml against a fake docker
+- name: trim-images.yml against a fake docker
   hosts: localhost
   connection: local
   gather_facts: false
@@ -426,8 +426,8 @@ function before(check: BeforeCase): void {
 fileHas("shared tasks list created|id|tag", SHARED, "{{.CreatedAt}}|{{.ID}}|{{.Tag}}");
 fileHas("shared tasks list the images in UTC", SHARED, "TZ: UTC");
 fileHas("shared tasks remove the images of the variable", SHARED, 'loop: "{{ images_to_remove }}"');
-fileHas("deploy.yml imports the shared tasks", DEPLOY, "import_tasks: ../tasks/trim_images.yml");
-fileHas("roles/app imports the shared tasks", ROLE, "import_tasks: ../../../tasks/trim_images.yml");
+fileHas("deploy.yml imports the shared tasks", DEPLOY, "import_tasks: ../tasks/trim-images.yml");
+fileHas("roles/app imports the shared tasks", ROLE, "import_tasks: ../../../tasks/trim-images.yml");
 fileHas(
   "roles/app passes the image that ran before",
   ROLE,

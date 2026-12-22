@@ -42,7 +42,9 @@ const config: KnipConfig = {
     "scripts/demo.ts",
     "scripts/fake-docker.ts",
   ],
-  project: ["scripts/**/*.ts"],
+  project: ["*.ts", "scripts/**/*.ts", "standards/**/*.ts"],
+  // The copy of the shared standard is pinned by its hash; the source repository uses all its exports.
+  ignoreIssues: { "standards/**": ["exports"] },
   // These packages belong to the Vaadin frontend build driven by Gradle, not to the TypeScript scripts.
   ignoreDependencies: FRONTEND_DEPENDENCIES,
 };

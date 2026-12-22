@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks infrastructure/ansible/tasks/wait_container.yml, the wait that deploy.yml shares, by running it with
+# Checks infrastructure/ansible/tasks/wait-container.yml, the wait that deploy.yml shares, by running it with
 # ansible-core on localhost against a fake docker. The logic and its description are in check-container-wait.ts,
 # run by Node.js (version in .nvmrc).
 #

@@ -1,14 +1,9 @@
 {
   "version": "0.2",
   "language": "en",
-  "minWordLength": 3,
-  "ignorePaths": [
-    "src/main/frontend/generated/**",
-    "node_modules/**",
-    "build/**"
-  ],
+  "import": ["./standards/cspell.json"],
+  "ignorePaths": ["src/main/frontend/generated/**", "node_modules/**", "build/**"],
   "useGitignore": true,
-  "ignoreRegExpList": ["string", "/[\\u0400-\\u04FF]+/gu"],
   "dictionaryDefinitions": [
     {
       "name": "project-words",

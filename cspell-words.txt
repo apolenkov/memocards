@@ -1,6 +1,8 @@
+adr
 bak
 bashism
 bashisms
+chezmoi
 fds
 healthcheck
 jdk

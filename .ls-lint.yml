@@ -1,8 +1,5 @@
-# Naming rules: kebab-case for TypeScript and shell files.
-ls:
-  .ts: kebab-case
-  .test.ts: kebab-case
-  .sh: kebab-case
+# Names of this repository; the shared part is standards/ls-lint.yml.
+ls: {}
 
 ignore:
   # Git internals are not repository files.

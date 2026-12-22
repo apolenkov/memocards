@@ -20,11 +20,11 @@ English version: [how-it-was-built.md](how-it-was-built.md).
 
 Архитектурные решения записаны в [docs/architecture/adr/](architecture/adr/README.md):
 
-- [ADR-0001](architecture/adr/ADR-0001-adopt-vaadin-and-spring-data-jdbc.md) выбрал Vaadin 24 и Spring Data JDBC с явным
+- [ADR-0001](architecture/adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md) выбрал Vaadin 24 и Spring Data JDBC с явным
   SQL. ADR-0003 заменяет его.
-- [ADR-0002](architecture/adr/ADR-0002-nginx-plus-traefik-hybrid.md) ставит Nginx на границу (SSL, заголовки), а за ним
+- [ADR-0002](architecture/adr/adr-0002-nginx-plus-traefik-hybrid.md) ставит Nginx на границу (SSL, заголовки), а за ним
   Traefik как внутренний маршрутизатор.
-- [ADR-0003](architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md) описывает то, что делает код: Vaadin 25 и
+- [ADR-0003](architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md) описывает то, что делает код: Vaadin 25 и
   `JdbcTemplate` с явным SQL.
 
 Решения поменьше, каждое с источником: [author-decisions.md](architecture/author-decisions.md) (на английском).

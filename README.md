@@ -30,7 +30,7 @@ On the deck screen the "Practice due cards" button next to "Practice" (an item o
 
 Ports and adapters. Services depend on repository interfaces in `domain/port`; JDBC adapters implement
 them. The domain is not fully framework-free: the card port uses Spring `Pageable` and domain events extend
-`ApplicationEvent` ([ADR-0003](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md)).
+`ApplicationEvent` ([ADR-0003](docs/architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md)).
 
 ```text
 views/ (Vaadin UI)
@@ -85,7 +85,7 @@ make demo         # PostgreSQL in Docker and the app with demo data on http://lo
 make demo-stop    # stop the containers; the data volume stays
 ```
 
-`scripts/demo.sh` creates `.env` from `env.sample` if it is missing, starts the database, builds the jar
+`scripts/demo.sh` creates `.env` from `.env.example` if it is missing, starts the database, builds the jar
 with the production frontend bundle and prints the URL and demo logins when the app is ready.
 The first run takes a few minutes while Gradle downloads dependencies and builds the frontend.
 Stop the app with Ctrl+C.
@@ -95,13 +95,13 @@ Stop the app with Ctrl+C.
 ```bash
 git clone https://github.com/apolenkov/memocards.git
 cd memocards
-cp env.sample .env      # the defaults work on a local machine
+cp .env.example .env      # the defaults work on a local machine
 
 make start              # PostgreSQL 16 in Docker on 127.0.0.1:5432
 make dev                # ./gradlew bootRun with the dev profile
 ```
 
-The app opens on http://localhost:8080. With `SEED_DEMO_DATA=true` (as in `env.sample`) it creates two
+The app opens on http://localhost:8080. With `SEED_DEMO_DATA=true` (as in `.env.example`) it creates two
 users: `user@example.com` / `user` and `admin@example.com` / `admin`.
 
 App and database in containers (`docker-compose.yml` + `docker-compose.dev.yml`):
@@ -135,7 +135,7 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   31% of branches and 30% of methods, counting untested classes as zero.
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
-- Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `env.sample`). Local passwords
+- Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords
   are `admin` and `user`; the production template takes them from the deployment secrets.
 - Resetting a password does not end the user's other sessions.
 - The practice defaults (cards per session, order, direction) are kept in the browser session and return to

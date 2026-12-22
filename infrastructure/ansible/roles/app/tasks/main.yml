@@ -192,7 +192,7 @@
 # The same choice as playbooks/deploy.yml: the newest image_keep_count images by creation time, and the image that
 # ran before this deploy. The shared tasks read the variable current_image_id.
 - name: Clean up old application images (keep the newest image_keep_count)
-  ansible.builtin.import_tasks: ../../../tasks/trim_images.yml
+  ansible.builtin.import_tasks: ../../../tasks/trim-images.yml
   vars:
     current_image_id: "{{ app_current_image_id | default({}) }}"
   tags: [app, cleanup]

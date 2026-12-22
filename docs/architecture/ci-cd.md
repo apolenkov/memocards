@@ -4,7 +4,7 @@
 
 | Workflow | File | Runs on | What it does |
 |----------|------|---------|--------------|
-| Pull Request Validation | `pr.yml` | manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job check the same PR head SHA as Dependency Review, regardless of the dispatch branch. The Compose job runs `npm run check`, `docker compose config` for the base, dev, prod and infrastructure compose files with `env.sample`, and the [delivery checks](#delivery-checks) |
+| Pull Request Validation | `pr.yml` | manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job check the same PR head SHA as Dependency Review, regardless of the dispatch branch. The Compose job runs `npm run check`, `docker compose config` for the base, dev, prod and infrastructure compose files with `.env.example`, and the [delivery checks](#delivery-checks) |
 | CI | `ci.yml` | manual | The Test Suite |
 | Test Suite | `test.yml` | called by `pr.yml` and `ci.yml` | Three jobs: code quality, unit tests, integration tests |
 | Security Audit | `security.yml` | manual | OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json` (no key needed; a known vulnerability fails the run); a Trivy scan of the `latest` image: a HIGH or CRITICAL finding fails the run |

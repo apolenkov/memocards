@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes [ADR-0001](./ADR-0001-adopt-vaadin-and-spring-data-jdbc.md).
+Accepted. Supersedes [ADR-0001](./adr-0001-adopt-vaadin-and-spring-data-jdbc.md).
 
 ## Context
 

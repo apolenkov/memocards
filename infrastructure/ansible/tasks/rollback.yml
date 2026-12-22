@@ -63,7 +63,7 @@
     rollback_compose_ok: "{{ (rollback_result is not skipped) and ((rollback_result.rc | default(1)) == 0) }}"
 
 - name: Wait for rollback Docker health check
-  ansible.builtin.import_tasks: wait_container.yml
+  ansible.builtin.import_tasks: wait-container.yml
   vars:
     wait_container: memocards-app-prod
     wait_retries: 15

@@ -57,7 +57,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
 - To pin a release, pass `--extra-vars "app_version=<tag>"` or
   `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"`. A tag in `app_image` wins over `app_version`.
 - `env.prod.j2` writes the whole reference into `APP_IMAGE` and `docker-compose.yml` runs it. The template no
-  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `env.sample` sets `APP_IMAGE`, so a
+  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `.env.example` sets `APP_IMAGE`, so a
   local run reads `APP_VERSION` only after that line is removed. An `.env` written by an earlier version of the
   template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
 - `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
@@ -65,7 +65,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
   and `app_version`, among them a digest, a registry with a port, and tags with dots and hyphens. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
 - `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
-  and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
+  and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim-images.yml`
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
 - `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh`,
@@ -123,7 +123,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
   The health is not asked then: the container that is up may be the one of the failed deploy.
 - The container state waits of `deploy.yml` for PostgreSQL, Traefik and the application container use the shared
-  `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
+  `tasks/wait-container.yml`. It runs `docker inspect` without a shell, keeps the
   last state of the container in `wait_results` by container name, and fails the play when that state is not the
   expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state. The
   Docker health wait of the application is a shell loop of its own; a task after it fails the deploy when the container is
@@ -141,7 +141,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   that ran before, a restarting container, two runs limited by tags, and Grafana that never gets healthy or is switched off.
   It also checks the backups and the files that the rescue block restores.
 - The Grafana check of `deploy.yml` and the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) use
-  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform. The summary of the role shows
+  the same `tasks/wait-container.yml` with `wait_required: false`: they only inform. The summary of the role shows
   the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`); the summary line of
   `deploy.yml` says `READY`, `NOT READY` or `DISABLED` for Grafana. Traefik has no healthcheck and is read by its status. The
   route check of the role carries the extra tag `routes`, so a test can skip it.
@@ -172,7 +172,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 
 - The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
 - Each `deploy.yml` run and each run of the role `app` removes local images of `ghcr.io/apolenkov/memocards`. Both import
-  `tasks/trim_images.yml`. They keep the three newest by creation time (`image_keep_count`) and the image that ran before
+  `tasks/trim-images.yml`. They keep the three newest by creation time (`image_keep_count`) and the image that ran before
   the run. The role reads that image before `Deploy application services`. An image ID with several tags counts once. The
   choice is the variable `images_to_remove` in `group_vars/all.yml`; `scripts/check-image-trim.sh` checks it.
 - Docker refuses to remove an image that a running container uses. The playbook accepts that refusal (exit code 1),
@@ -198,4 +198,4 @@ The playbook is run by hand before a first deployment; nothing in the repository
 ## Feature flags
 
 None. Behaviour that differs by environment is set with Spring profiles and environment variables
-(see `env.sample`).
+(see `.env.example`).

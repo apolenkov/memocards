@@ -1,6 +1,6 @@
 // One-command local demo: PostgreSQL in Docker + the application with demo data.
 // Usage: make demo   (or scripts/demo.sh). Stop: Ctrl+C, then `make demo-stop`.
-// Needs JDK 21 and a running Docker engine. No secrets: values come from env.sample.
+// Needs JDK 21 and a running Docker engine. No secrets: values come from .env.example.
 //
 // .env is read as docker compose reads it (util.parseEnv: KEY=value lines, quotes, comments); its values override the
 // environment, except a SERVER_PORT given on the command line. Once the application runs, Ctrl+C, TERM, an error or the
@@ -87,8 +87,8 @@ if ((await run(["docker", "info"], quiet)) !== 0) {
 
 // --- .env with local defaults
 if (!isFile(".env")) {
-  copyFileSync("env.sample", ".env");
-  out("Created .env from env.sample");
+  copyFileSync(".env.example", ".env");
+  out("Created .env from .env.example");
 }
 const portArgument = envOr("SERVER_PORT", ""); // a port given on the command line wins over .env
 Object.assign(process.env, parseEnv(readFileSync(".env", "utf8")));

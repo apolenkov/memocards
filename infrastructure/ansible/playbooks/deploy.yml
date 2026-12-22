@@ -187,13 +187,13 @@
 
         # Keeps the newest image_keep_count images and the one that ran before this deploy (current_image_id above).
         - name: Remove old images
-          ansible.builtin.import_tasks: ../tasks/trim_images.yml
+          ansible.builtin.import_tasks: ../tasks/trim-images.yml
 
         # A wait that does not end well fails the block and starts the rollback. The old waits here ran shell syntax
-        # through the command module and checked nothing (see tasks/wait_container.yml). On a fresh volume the healthcheck
+        # through the command module and checked nothing (see tasks/wait-container.yml). On a fresh volume the healthcheck
         # of the postgres service needs up to start_period (30 s) plus one interval (10 s), so the gate gives it 90 s.
         - name: Wait for PostgreSQL to be healthy
-          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          ansible.builtin.import_tasks: ../tasks/wait-container.yml
           vars:
             wait_container: memocards-postgres-prod
             wait_retries: 30
@@ -203,7 +203,7 @@
         # Stops early, with the likely causes, when the container does not run at all. The health wait below decides
         # whether the application is up.
         - name: Wait for container to be running (not restarting)
-          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          ansible.builtin.import_tasks: ../tasks/wait-container.yml
           vars:
             wait_container: memocards-app-prod
             wait_field: status
@@ -280,7 +280,7 @@
         # Informational: the HTTP check below goes through Traefik, but a missing Traefik does not fail the deploy here.
         # The state of the container is checked, not HTTP, to avoid retries.
         - name: Wait for Traefik to be ready (required for HTTP health check)
-          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          ansible.builtin.import_tasks: ../tasks/wait-container.yml
           vars:
             wait_container: memocards-traefik
             wait_field: status
@@ -368,7 +368,7 @@
       block:
         # Informational: the result goes into the summary below. The healthcheck of the container asks /api/health.
         - name: Wait for Grafana to be ready
-          ansible.builtin.import_tasks: ../tasks/wait_container.yml
+          ansible.builtin.import_tasks: ../tasks/wait-container.yml
           vars:
             wait_container: memocards-grafana-prod
             wait_retries: 30
@@ -404,8 +404,8 @@
       tags: [deploy, verify]
 
     - name: Display deployment status
-      ansible.builtin.import_tasks: ../tasks/deployment_status.yml
+      ansible.builtin.import_tasks: ../tasks/deployment-status.yml
       tags: [always]
 
     - name: Deployment history
-      ansible.builtin.import_tasks: ../tasks/deployment_history.yml
+      ansible.builtin.import_tasks: ../tasks/deployment-history.yml
