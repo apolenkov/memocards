@@ -240,6 +240,28 @@ tasks.withType<Test> {
         junitXml.required.set(true)
         html.required.set(true)
     }
+
+    // A skipped test (@Disabled, a failed assumption, a JUnit condition) fails the run:
+    // the suite has no legal skips, so a silenced test must not pass as green.
+    var skipped = 0L
+    addTestListener(
+        object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) = Unit
+
+            override fun beforeTest(testDescriptor: TestDescriptor) = Unit
+
+            override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = Unit
+
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+                if (suite.parent == null) skipped = result.skippedTestCount
+            }
+        },
+    )
+    doLast {
+        if (skipped > 0) {
+            throw GradleException("$skipped skipped test(s): enable or remove them")
+        }
+    }
 }
 
 // Unit tests: fast, no Docker. Integration tests run in their own task below.
