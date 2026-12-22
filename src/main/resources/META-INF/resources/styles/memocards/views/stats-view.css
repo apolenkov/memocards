@@ -11,23 +11,6 @@
     }
 }
 
-.stats-view__header {
-    margin-bottom: var(--lumo-space-l);
-}
-
-.stats-view__content {
-    display: grid;
-    gap: var(--lumo-space-xl); /* 8px grid: 4 * 8px */
-}
-
-/* Mobile: Much smaller gap for compact layout */
-
-@media (max-width: 767px) {
-    .stats-view__content {
-        gap: var(--lumo-space-s); /* Much smaller gap */
-    }
-}
-
 /* Unified page section */
 .stats-page__section { 
     width: 100%; 
@@ -473,56 +456,4 @@
 .deck-stats-card__title {
     color: var(--lumo-primary-text-color);
     font-size: var(--lumo-font-size-m);
-}
-
-/* Legacy stats deck items (for compatibility) */
-.stats-deck-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-width: 80px;
-    padding: var(--lumo-space-s);
-    border: 1px solid var(--lumo-contrast-20pct);
-    border-radius: var(--lumo-border-radius-m);
-    background: var(--lumo-base-color);
-    text-align: center;
-    aspect-ratio: 1;
-    transition: all 0.2s ease;
-    box-sizing: border-box;
-}
-
-.stats-deck-item:hover {
-    border-color: var(--lumo-primary-color-30pct);
-    transform: translateY(-1px);
-    box-shadow: var(--lumo-box-shadow-s);
-}
-
-.stats-deck-item.surface-card { 
-    border: 1px solid var(--lumo-contrast-20pct);
-    background: var(--lumo-base-color);
-    box-shadow: none;
-}
-
-.stats-deck-item__total {
-    margin-bottom: var(--lumo-space-xs);
-    color: var(--lumo-primary-text-color);
-    font-size: var(--lumo-font-size-l);
-    font-weight: 700;
-    line-height: 1;
-}
-
-.stats-deck-item__today {
-    margin-bottom: var(--lumo-space-xs);
-    color: var(--lumo-success-color);
-    font-size: var(--lumo-font-size-xs);
-    font-weight: 600;
-}
-
-.stats-deck-item__label {
-    color: var(--lumo-secondary-text-color);
-    font-size: var(--lumo-font-size-xs);
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }

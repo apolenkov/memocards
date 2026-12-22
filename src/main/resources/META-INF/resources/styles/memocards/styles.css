@@ -26,7 +26,6 @@
 /* Component Modules */
 
 @import './views/components/deck-card.css';
-@import './views/components/dialogs.css';
 @import './views/components/top-menu.css';
 @import './views/components/mobile-navigation.css';
 @import './views/components/responsive-navbar.css';
@@ -56,69 +55,6 @@
 .app-content {
     position: relative;
     z-index: 1;
-}
-
-/* Triangles layer for decorative background */
-.triangles-layer {
-    position: fixed;
-    z-index: 0;
-
-    /* Soft radial washes using Lumo tokens for dark theme */
-    background-image:
-        radial-gradient(1000px 500px at 20% 15%, var(--lumo-primary-color-10pct), transparent 60%),
-        radial-gradient(800px 400px at 80% 35%, var(--lumo-error-color-10pct), transparent 65%),
-        radial-gradient(900px 450px at 50% 85%, var(--lumo-success-color-10pct), transparent 70%);
-    overflow: hidden;
-    inset: 0;
-    pointer-events: none;
-}
-
-.triangle {
-    position: absolute;
-    width: 0;
-    height: 0;
-    border-left: 120px solid transparent;
-    border-right: 120px solid transparent;
-    border-bottom: 180px solid var(--lumo-contrast-5pct);
-    filter: blur(1px);
-}
-
-.tri-1 { 
-    top: 10%; 
-    left: 12%; 
-    transform: rotate(10deg); 
-    border-bottom-color: var(--lumo-primary-color-10pct); 
-}
-
-.tri-2 { 
-    top: 35%; 
-    left: 28%; 
-    transform: rotate(-8deg); 
-    border-bottom-color: var(--lumo-error-color-10pct); 
-}
-
-.tri-3 { 
-    top: 20%; 
-    right: 16%; 
-    transform: rotate(6deg); 
-    border-bottom-color: var(--lumo-success-color-10pct); 
-}
-
-.tri-4 { 
-    bottom: 8%; 
-    left: 20%; 
-    transform: rotate(-4deg); 
-    border-bottom-color: var(--lumo-tint-10pct); 
-}
-
-/* User Profile Edit Dialog Avatar Styles */
-.user-profile-avatar {
-    transition: all var(--lumo-transition-duration) ease-in-out;
-}
-
-.user-profile-avatar:hover {
-    transform: scale(1.05);
-    box-shadow: var(--lumo-box-shadow-m);
 }
 
 /* Background using Lumo tokens */

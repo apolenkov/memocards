@@ -1,20 +1,3 @@
-/* HomeView Component Styles */
-.home-view {
-    padding: var(--lumo-space-m);
-}
-
-.home-view__header {
-    margin-bottom: var(--lumo-space-l);
-    text-align: center;
-}
-
-.home-view__content {
-    display: grid;
-    gap: var(--lumo-space-m);
-    max-width: var(--app-container-xxl, 1200px);
-    margin: 0 auto;
-}
-
 /* DecksView styles (main deck listing view) */
 .decks-view {
     padding: var(--lumo-space-m);
@@ -23,10 +6,6 @@
 .decks-view__content {
     display: grid;
     gap: var(--lumo-space-m);
-}
-
-.decks-view__title {
-    text-align: center;
 }
 
 /* Deck list component */
@@ -43,16 +22,6 @@
     color: var(--lumo-secondary-text-color);
     text-align: center;
 }
-
-/* Decks toolbar */
-.decks-toolbar { 
-    width: 100%; 
-    max-width: var(--app-container-md, 800px); 
-    margin: 0 auto var(--lumo-space-m); 
-    padding: var(--lumo-space-s) var(--lumo-space-m);
-}
-
-.decks-toolbar.surface-panel { /* visuals via component token */ }
 
 /* Decks section (list wrapper) */
 .decks-section { 

@@ -1,20 +1,5 @@
 /* Error Views - Consolidated (Error View, Not Found View) */
 
-/* Generic Error View */
-.error-view {
-    padding: var(--lumo-space-m);
-    text-align: center;
-}
-
-.error-view__header {
-    margin-bottom: var(--lumo-space-l);
-}
-
-.error-view__content {
-    max-width: var(--app-container-sm, 600px);
-    margin: 0 auto;
-}
-
 /* Error container */
 .error-container {
     width: 100%;
