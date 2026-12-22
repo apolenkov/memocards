@@ -10,17 +10,17 @@
 # - Health check
 #
 # Usage (app_image_ref resolves to ghcr.io/apolenkov/memocards:latest):
-#   npm run ansible:playbook -- playbooks/deploy.yml
+#   node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml
 #
 # With specific version, or to roll back to an earlier one (app_image stays the repository):
-#   npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=0.1"
+#   node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=0.1"
 #
 # The same with the tag in app_image (a tag in app_image wins over app_version):
-#   npm run ansible:playbook -- playbooks/deploy.yml \
+#   node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:0.1"
 #
 # With specific commit (from CI/CD):
-#   npm run ansible:playbook -- playbooks/deploy.yml \
+#   node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml \
 #     --extra-vars "app_image=ghcr.io/apolenkov/memocards:abc1234"
 #
 # The wrapper decrypts secrets.yml.age and inventory/hosts.yml.age for this run and removes the plaintext on exit.
@@ -42,10 +42,10 @@
           - secret_demo_user_password is defined
           - secret_test_user_password is defined
         fail_msg: |
-          ❌ Missing required secrets. Run the playbook through npm run ansible:playbook, which decrypts
+          ❌ Missing required secrets. Run the playbook through node scripts/deploy/ansible-playbook.ts, which decrypts
           infrastructure/ansible/secrets.yml.age. To inspect or fix the file:
-            npm run ansible:secrets -- check
-            npm run ansible:secrets -- edit
+            node scripts/deploy/ansible-secrets.ts check
+            node scripts/deploy/ansible-secrets.ts edit
         success_msg: "✅ Required secrets are defined"
       tags: [always, config, deploy]
 

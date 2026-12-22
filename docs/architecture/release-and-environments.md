@@ -22,12 +22,9 @@ repository, in the private dotfiles.
 Run every playbook through the wrapper, from the repository root:
 
 ```bash
-npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=0.10.0"
-npm run ansible:playbook -- playbooks/diagnostics.yml
+node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=0.10.0"
+node scripts/deploy/ansible-playbook.ts playbooks/diagnostics.yml
 ```
-
-Keep the `--`: without it npm takes the options for itself, and `--check` or `--extra-vars` never reach the playbook. The
-wrapper refuses a call with a long option, but it cannot see that a short one (`-C`, `-e`, `-l`, `-t`) was lost.
 
 The wrapper decrypts the secrets and the inventory into a private temporary directory, passes them to `ansible-playbook`
 and removes them on exit. A raw `ansible-playbook` run no longer reads a `secrets.yml`: the playbooks expect the
@@ -37,8 +34,8 @@ so do not use either with real secrets.
 Create or change a secret without printing it:
 
 ```bash
-npm run ansible:secrets -- edit
-npm run ansible:secrets -- check
+node scripts/deploy/ansible-secrets.ts edit
+node scripts/deploy/ansible-secrets.ts check
 ```
 
 `edit` opens a private temporary copy, validates the YAML and encrypts it atomically. `check` names missing keys and
@@ -79,7 +76,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
 Run `deploy.yml` again with the earlier tag, from the repository root:
 
 ```bash
-npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=<tag>"
+node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=<tag>"
 ```
 
 - The tag must exist in `ghcr.io`. A full run and a run with `--tags deploy` pull the image before they write `.env`, so

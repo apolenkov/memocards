@@ -40,7 +40,7 @@ Details: [Release flow](release-and-environments.md#release-flow).
 The pipeline does not build, push or deploy the image.
 
 - **Image:** `make jib` builds it locally and `make jib-push` pushes it to `ghcr.io/apolenkov/memocards` with Jib.
-- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand through `npm run ansible:playbook`, which decrypts the age-encrypted secrets and inventory for that run.
+- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand through `node scripts/deploy/ansible-playbook.ts`, which decrypts the age-encrypted secrets and inventory for that run.
 
 ## Quality Gates
 

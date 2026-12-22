@@ -54,7 +54,7 @@ const { playbook } = await findAnsible("check-deploy-flow");
 const work = makeWork();
 
 // A copy of the playbooks and an inventory. The playbooks no longer read a secrets file; the example values arrive as
-// extra vars, as they do from npm run ansible:playbook with the real age file.
+// extra vars, as they do from node scripts/deploy/ansible-playbook.ts with the real age file.
 const { repo, ans, source } = copyAnsibleForCheck(work);
 mkdirSync(join(ans, "roles/app"), { recursive: true });
 cpSync(join(source, "roles/app/templates"), join(ans, "roles/app/templates"), { recursive: true });

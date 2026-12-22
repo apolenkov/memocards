@@ -11,10 +11,10 @@
 # - Application deployment (app)
 #
 # Usage:
-#   npm run ansible:playbook -- playbooks/setup.yml
+#   node scripts/deploy/ansible-playbook.ts playbooks/setup.yml
 #
 # Or with dry run (check without changes):
-#   npm run ansible:playbook -- playbooks/setup.yml --check
+#   node scripts/deploy/ansible-playbook.ts playbooks/setup.yml --check
 #
 # The wrapper decrypts secrets.yml.age and inventory/hosts.yml.age for this run and removes the plaintext on exit.
 # =============================================================================
@@ -174,10 +174,10 @@
           - secret_test_user_password
 
           The values come from infrastructure/ansible/secrets.yml.age. To fix:
-            npm run ansible:secrets -- edit
-            npm run ansible:secrets -- check
+            node scripts/deploy/ansible-secrets.ts edit
+            node scripts/deploy/ansible-secrets.ts check
 
-          Run the playbook through npm run ansible:playbook, which decrypts the age file for one run.
+          Run the playbook through node scripts/deploy/ansible-playbook.ts, which decrypts the age file for one run.
         success_msg: "✅ All required secrets are defined"
       tags: [always, prerequisites]
 
@@ -348,7 +348,7 @@
           1. Test application: curl -I https://{{ domain }}
           2. Test Grafana: curl -I https://{{ domain }}/grafana
           3. Check logs: docker logs -f memocards-app-prod
-          4. For updates: npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=<tag>"
+          4. For updates: node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=<tag>"
 
           📚 Documentation: ../README.md
           🔧 Architecture: Hybrid (Nginx SSL + Traefik routing)

@@ -1,7 +1,8 @@
 // Checks the age-encrypted deployment path without the real identity, the real secrets or a server.
 //
 // It generates a throwaway age key pair, encrypts dummy secrets, and runs the real commands:
-// npm run ansible:secrets (encrypt, check, edit) and npm run ansible:playbook (decrypt and run a playbook).
+// scripts/deploy/ansible-secrets.ts (encrypt, check, edit) and scripts/deploy/ansible-playbook.ts (decrypt and run a
+// playbook).
 // It also proves that a placeholder, a missing key, a missing identity and a wrong identity fail closed, and that no
 // dummy plaintext appears in the ciphertext or in the output.
 //
@@ -34,7 +35,6 @@ import {
   runMerged,
   tailToStderr,
 } from "../lib/check.ts";
-import { npmCommand } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
@@ -43,9 +43,9 @@ const TAIL_LINES = 10;
 const AGE_KEYGEN = "age-keygen";
 const TEST_PASSWORD = "test-db-password";
 const CHANGED_PASSWORD = "changed-db-password";
-const SECRETS_TOOL = npmCommand(ROOT, "ansible:secrets");
-const PLAY_COMMAND = "ansible:playbook";
-const PLAY_TOOL = npmCommand(ROOT, PLAY_COMMAND);
+const PLAY_SCRIPT = "scripts/deploy/ansible-playbook.ts";
+const SECRETS_TOOL = [process.execPath, join(ROOT, "scripts/deploy/ansible-secrets.ts")];
+const PLAY_TOOL = [process.execPath, join(ROOT, PLAY_SCRIPT)];
 const GROUP_VARS = "infrastructure/ansible/inventory/group_vars";
 // What the playbook command needs to run from a copy of the repository.
 const PLAY_FOLDERS = ["scripts/deploy", "scripts/lib", GROUP_VARS];
@@ -286,7 +286,7 @@ await tool(
     MEMOCARDS_SECRETS_AGE: secretsAge,
     MEMOCARDS_INVENTORY: w("hosts-plain.ini"),
   },
-  [...npmCommand(COPY, PLAY_COMMAND), w("play.yml")],
+  [process.execPath, join(COPY, PLAY_SCRIPT), w("play.yml")],
 );
 expectOk("an explicit plain inventory wins over the default age inventory");
 expectNoText("the default age inventory is not decrypted", "cannot decrypt");

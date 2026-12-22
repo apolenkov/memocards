@@ -52,7 +52,7 @@ app_deploy_path: "/opt/memocards"
 # =============================================================================
 db_name: "memocards"
 db_user: "memocards_user"
-# db_password is secret_db_password in secrets.yml.age (age-encrypted, read by npm run ansible:playbook)
+# db_password is secret_db_password in secrets.yml.age (age-encrypted, read by node scripts/deploy/ansible-playbook.ts)
 
 # =============================================================================
 # SSL CONFIGURATION

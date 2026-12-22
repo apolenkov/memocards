@@ -23,7 +23,6 @@ import {
   run,
   setSignalExit,
 } from "../lib/check.ts";
-import { enterCallerFolder } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_UMASK = 0o077;
@@ -31,30 +30,14 @@ const SIGNAL_EXIT_CODE = 130;
 const GROUP_VARS_DIR = "inventory/group_vars";
 const INVENTORY_HOSTS = "inventory/hosts.yml";
 const INVENTORY_HOSTS_AGE = "inventory/hosts.yml.age";
-const COMMAND = "ansible:playbook";
-/**
- * The long options of ansible-playbook. Without them a trial run becomes a deploy, or a deploy takes "latest". Missing
- * here: --help, --version and --verbose, which npm answers or takes as its own log level.
- */
-const PLAYBOOK_OPTIONS = [
-  ...["check", "diff", "extra-vars", "flush-cache", "force-handlers", "forks", "module-path"],
-  ...["limit", "list-hosts", "list-tags", "list-tasks", "skip-tags", "tags"],
-  ...["start-at-task", "step", "syntax-check"],
-  ...["inventory", "inventory-file", "connection", "timeout", "user", "private-key", "key-file"],
-  ...["scp-extra-args", "sftp-extra-args", "ssh-common-args", "ssh-extra-args"],
-  ...["become", "become-method", "become-user", "become-pass-file", "become-password-file"],
-  ...["ask-become-pass", "ask-pass", "conn-pass-file", "connection-password-file"],
-  ...["ask-vault-pass", "ask-vault-password", "vault-id", "vault-pass-file", "vault-password-file"],
-];
+const COMMAND = "ansible-playbook.ts";
 
 const USAGE = `Runs any Ansible playbook with the age-encrypted production secrets and inventory.
 
 Usage:
-  npm run ansible:playbook -- PLAYBOOK [ansible-playbook arguments...]
+  node scripts/deploy/ansible-playbook.ts PLAYBOOK [ansible-playbook arguments...]
 
-The -- is required: without it npm keeps the options for itself. The wrapper then refuses the long options of
-ansible-playbook, but it cannot see the short ones: without -- a lost -C turns a trial run into a real one, a lost
--e app_version=TAG deploys the default version, and -l and -t lose their meaning too.
+Run it with node, not through an npm script: npm keeps options such as -C for itself, and a trial run becomes a deploy.
 PLAYBOOK may be a path, playbooks/deploy.yml, or just deploy.yml (resolved under infrastructure/ansible).
 The wrapper:
   1. finds a readable age identity (AGE_IDENTITY, ~/.config/age/memocards.txt, the chezmoi identity, or
@@ -181,7 +164,6 @@ async function resolveInventory(
 
 const [playbookArgument, ...args] = process.argv.slice(2);
 setProgram(COMMAND);
-enterCallerFolder(COMMAND, PLAYBOOK_OPTIONS);
 
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const SECRETS = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
@@ -196,7 +178,8 @@ ageRequireAge();
 const identity = ageRequireIdentity();
 if (!isReadable(SECRETS)) {
   ageDie(
-    `no age-encrypted secrets at ${SECRETS}; create it with npm run ansible:secrets -- edit (see infrastructure/ansible/README.md)`,
+    `no age-encrypted secrets at ${SECRETS}; create it with node scripts/deploy/ansible-secrets.ts edit ` +
+      "(see infrastructure/ansible/README.md)",
   );
 }
 const inventoryChoice = chooseInventory(resolveInventoryPaths());

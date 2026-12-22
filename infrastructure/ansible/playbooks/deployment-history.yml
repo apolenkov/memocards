@@ -11,13 +11,13 @@
 #
 # Usage:
 #   # Show last 10 deployments
-#   npm run ansible:playbook -- playbooks/deployment-history.yml
+#   node scripts/deploy/ansible-playbook.ts playbooks/deployment-history.yml
 #
 #   # Show last 20 deployments
-#   npm run ansible:playbook -- playbooks/deployment-history.yml --extra-vars "limit=20"
+#   node scripts/deploy/ansible-playbook.ts playbooks/deployment-history.yml --extra-vars "limit=20"
 #
 #   # Show specific deployment by timestamp
-#   npm run ansible:playbook -- playbooks/deployment-history.yml --extra-vars "show_deployment=1730000000"
+#   node scripts/deploy/ansible-playbook.ts playbooks/deployment-history.yml --extra-vars "show_deployment=1730000000"
 # =============================================================================
 
 - name: View Deployment History

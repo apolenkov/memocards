@@ -32,7 +32,6 @@ import {
   ROOT,
   run,
 } from "../lib/check.ts";
-import { enterCallerFolder } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
@@ -43,22 +42,19 @@ const USAGE = `Creates, edits and checks the age-encrypted deployment files. It 
 command line argument: values go through $EDITOR into a private temporary file.
 
 Usage:
-  npm run ansible:secrets -- edit [--file PATH] [--template PATH]
-  npm run ansible:secrets -- check [--file PATH]
-  npm run ansible:secrets -- encrypt IN OUT
-  npm run ansible:secrets -- recipients
-
-The -- is required: without it npm keeps the options for itself.
+  node scripts/deploy/ansible-secrets.ts edit [--file PATH] [--template PATH]
+  node scripts/deploy/ansible-secrets.ts check [--file PATH]
+  node scripts/deploy/ansible-secrets.ts encrypt IN OUT
+  node scripts/deploy/ansible-secrets.ts recipients
 
 Defaults: --file infrastructure/ansible/secrets.yml.age, --template infrastructure/ansible/secrets.yml.example.
 The age identity comes from AGE_IDENTITY, else ~/.config/age/memocards.txt, else the chezmoi identity, else
 ~/.config/age/keys.txt. The recipients file comes from MEMOCARDS_AGE_RECIPIENTS, else
 infrastructure/ansible/age-recipients.txt.`;
 
-const COMMAND = "ansible:secrets";
+const COMMAND = "ansible-secrets.ts";
 const argv = process.argv.slice(2);
 setProgram(COMMAND);
-enterCallerFolder(COMMAND, ["file", "template"]);
 
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const DEFAULT_FILE = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
@@ -258,7 +254,7 @@ async function cmdCheck(args: string[]): Promise<void> {
   ageRequireAge();
   if (!isFile(file))
     ageDie(
-      `no age-encrypted file at ${file}; create it with: npm run ${COMMAND} -- edit --file ${file}`,
+      `no age-encrypted file at ${file}; create it with: node scripts/deploy/${COMMAND} edit --file ${file}`,
     );
 
   const identity = ageRequireIdentity();

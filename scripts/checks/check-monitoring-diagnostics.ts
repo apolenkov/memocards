@@ -38,7 +38,7 @@ const { playbook } = await findAnsible("check-monitoring-diagnostics");
 const work = makeWork();
 
 // A copy of what the plays need and a local inventory. The example values arrive as extra vars, as they do from
-// npm run ansible:playbook with the real age file.
+// node scripts/deploy/ansible-playbook.ts with the real age file.
 const { ans, source } = copyAnsibleForCheck(work);
 cpSync(join(source, "roles/monitoring"), join(ans, "roles/monitoring"), { recursive: true });
 writeFileSync(

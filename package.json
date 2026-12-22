@@ -68,8 +68,6 @@
     "test": "node --test \"scripts/**/*.test.ts\"",
     "check": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies && npm test",
     "layers": "depcruise --config .dependency-cruiser.ts scripts",
-    "ansible:playbook": "node scripts/deploy/ansible-playbook.ts",
-    "ansible:secrets": "node scripts/deploy/ansible-secrets.ts",
     "check:ansible-age": "node scripts/checks/check-ansible-age.ts",
     "check:command-shell-syntax": "node scripts/checks/check-command-shell-syntax.ts",
     "check:container-wait": "node scripts/checks/check-container-wait.ts",

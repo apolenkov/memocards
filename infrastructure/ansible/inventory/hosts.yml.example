@@ -1,7 +1,7 @@
 ---
 # =============================================================================
 # INVENTORY EXAMPLE - copy to hosts.yml, fill the real values, then encrypt:
-#   npm run ansible:secrets -- encrypt infrastructure/ansible/inventory/hosts.yml \
+#   node scripts/deploy/ansible-secrets.ts encrypt infrastructure/ansible/inventory/hosts.yml \
 #     infrastructure/ansible/inventory/hosts.yml.age
 # Move the plaintext hosts.yml to the Trash afterwards. Commit the age file; Git ignores the plaintext one.
 #

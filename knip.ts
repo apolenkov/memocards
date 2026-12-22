@@ -36,8 +36,13 @@ const FRONTEND_DEPENDENCIES = [
 ];
 
 const config: KnipConfig = {
-  // package.json names the other scripts and the tests; the fake docker is started by the path in make-fake-docker.ts.
-  entry: ["scripts/lib/fake-docker.ts"],
+  // package.json names the other scripts and the tests. The deploy commands are run by hand with node, and the fake docker
+  // is started by the path in make-fake-docker.ts.
+  entry: [
+    "scripts/deploy/ansible-playbook.ts",
+    "scripts/deploy/ansible-secrets.ts",
+    "scripts/lib/fake-docker.ts",
+  ],
   project: ["*.ts", "scripts/**/*.ts", "standards/**/*.ts"],
   // The copy of the shared standard is pinned by its hash; the source repository uses all its exports.
   ignoreIssues: { "standards/**": ["exports"] },
