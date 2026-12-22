@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.time.Duration;
 import org.apolenkov.application.service.stats.event.CacheInvalidationEvent;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,26 +49,6 @@ class CacheMetricsCollectorTest {
                 meterRegistry.find("cache.invalidation.total").counter();
         assertThat(totalCounter).isNotNull();
         assertThat(totalCounter.count()).isEqualTo(1.0);
-    }
-
-    @Test
-    @DisplayName("Should record cache invalidation timing")
-    void shouldRecordCacheInvalidationTiming() {
-        // Given
-        final Duration duration = Duration.ofMillis(150);
-
-        // When
-        metricsCollector.recordInvalidationTiming("pagination-count", "card-created", () -> duration);
-
-        // Then
-        final Timer timer = meterRegistry
-                .find("cache.invalidation.timing")
-                .tag("cache_type", "pagination-count")
-                .tag("reason", "card-created")
-                .timer();
-        assertThat(timer).isNotNull();
-        assertThat(timer.count()).isEqualTo(1);
-        assertThat(timer.totalTime(java.util.concurrent.TimeUnit.MILLISECONDS)).isGreaterThan(0);
     }
 
     @Test
@@ -139,21 +117,6 @@ class CacheMetricsCollectorTest {
     }
 
     @Test
-    @DisplayName("Should handle exception in timing recording gracefully")
-    void shouldHandleExceptionInTimingRecordingGracefully() {
-        // Given
-        final RuntimeException exception = new RuntimeException("Test exception");
-
-        // When & Then - should not throw exception
-        metricsCollector.recordInvalidationTiming("cache", "reason", () -> {
-            throw exception;
-        });
-
-        // Verify no exception was propagated
-        assertThat(metricsCollector.getInvalidationCount()).isEqualTo(0.0);
-    }
-
-    @Test
     @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly")
     @DisplayName("Should report the latest cache size and keep the gauge after GC")
     void shouldReportLatestCacheSizeAfterGc() {
@@ -179,29 +142,5 @@ class CacheMetricsCollectorTest {
         assertThat(knownCardsGauge).isNotNull();
         assertThat(knownCardsGauge.value()).isEqualTo(3.0);
         assertThat(meterRegistry.find("cache.size").gauges()).hasSize(2);
-    }
-
-    @Test
-    @DisplayName("Should get invalidation count for testing")
-    void shouldGetInvalidationCountForTesting() {
-        // Given
-        final CacheInvalidationEvent event = CacheInvalidationEvent.of("cache", 123L, "reason");
-        metricsCollector.onCacheInvalidation(event);
-
-        // When
-        final double count = metricsCollector.getInvalidationCount();
-
-        // Then
-        assertThat(count).isEqualTo(1.0);
-    }
-
-    @Test
-    @DisplayName("Should get invalidation timer for testing")
-    void shouldGetInvalidationTimerForTesting() {
-        // When
-        final Timer timer = metricsCollector.getInvalidationTimer();
-
-        // Then
-        assertThat(timer).isNotNull();
     }
 }

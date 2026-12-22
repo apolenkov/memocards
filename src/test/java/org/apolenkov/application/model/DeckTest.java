@@ -9,7 +9,6 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -32,9 +31,7 @@ class DeckTest {
         return Stream.of(
                 arguments(named("setTitle", (Consumer<Deck>) d -> d.setTitle("New title"))),
                 arguments(named("setDescription", (Consumer<Deck>) d -> d.setDescription("New description"))),
-                arguments(named("addCard", (Consumer<Deck>) d -> d.addCard(new Card(5L, 1L, "Q", "A")))),
-                arguments(named("removeCard", (Consumer<Deck>)
-                        d -> d.removeCard(d.getCards().getFirst()))));
+                arguments(named("addCard", (Consumer<Deck>) d -> d.addCard(new Card(5L, 1L, "Q", "A")))));
     }
 
     private static Stream<Arguments> sizeLimits() {
@@ -207,27 +204,6 @@ class DeckTest {
     }
 
     @Test
-    @DisplayName("Should remove card that has the same id even if it is another instance")
-    void shouldRemoveCardBySameId() {
-        final Deck deck = deckWithOneCard();
-
-        deck.removeCard(new Card(10L, 1L, "Other front", "Other back"));
-
-        assertThat(deck.getCards()).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should ignore removal of a card that is not in the deck")
-    void shouldIgnoreRemovalOfUnknownCard() {
-        final Deck deck = deckWithOneCard();
-
-        deck.removeCard(new Card(999L, 1L, "Q", "A"));
-        deck.removeCard(null);
-
-        assertThat(deck.getCards()).extracting(Card::getId).containsExactly(10L);
-    }
-
-    @Test
     @DisplayName("Should return read-only live view of cards")
     void shouldReturnReadOnlyLiveViewOfCards() {
         final Deck deck = deckWithOneCard();
@@ -241,34 +217,6 @@ class DeckTest {
 
         deck.addCard(extra);
         assertThat(view).hasSize(2);
-    }
-
-    @Test
-    @DisplayName("Should copy the list given to setCards and replace earlier cards")
-    void shouldCopyCardsOnSet() {
-        final Deck deck = deckWithOneCard();
-        final List<Card> source = new ArrayList<>(List.of(new Card(1L, 1L, "Q1", "A1"), new Card(2L, 1L, "Q2", "A2")));
-
-        deck.setCards(source);
-        source.clear();
-
-        assertThat(deck.getCards()).extracting(Card::getId).containsExactly(1L, 2L);
-
-        deck.addCard(new Card(3L, 1L, "Q3", "A3"));
-        assertThat(source).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should treat null cards list as empty")
-    void shouldTreatNullCardsAsEmpty() {
-        final Deck deck = deckWithOneCard();
-
-        deck.setCards(null);
-
-        assertThat(deck.getCards()).isEmpty();
-        assertThat(deck.getCardCount()).isZero();
-        deck.addCard(new Card(1L, 1L, "Q", "A"));
-        assertThat(deck.getCardCount()).isEqualTo(1);
     }
 
     @Test

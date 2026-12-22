@@ -96,18 +96,6 @@ public class PracticeUIStateManager {
     }
 
     /**
-     * Checks if all required components are registered.
-     *
-     * @return true if all components are registered
-     */
-    public boolean isFullyInitialized() {
-        return practiceActions != null
-                && practiceCard != null
-                && practiceDisplay != null
-                && practiceCongratulations != null;
-    }
-
-    /**
      * Safely sets component visibility.
      *
      * @param component the component to set visibility for

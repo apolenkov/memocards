@@ -25,34 +25,6 @@
     border: none;
 }
 
-/* Grid pattern */
-.grid-pattern {
-    position: absolute;
-    inset: 0;
-    background-image:
-        linear-gradient(var(--lumo-contrast-5pct) 1px, transparent 1px),
-        linear-gradient(90deg, var(--lumo-contrast-5pct) 1px, transparent 1px);
-    background-size: 50px 50px;
-    opacity: 0.1;
-}
-
-/* ==================== Landing View ==================== */
-.landing-view {
-    padding: var(--lumo-space-m);
-}
-
-.landing-view__header {
-    margin-bottom: var(--lumo-space-l);
-    text-align: center;
-}
-
-.landing-view__content {
-    display: grid;
-    gap: var(--lumo-space-m);
-    max-width: var(--app-container-xxl, 1200px);
-    margin: 0 auto;
-}
-
 /* Landing hero section */
 .landing-hero__icon {
     margin-bottom: var(--lumo-space-l);
