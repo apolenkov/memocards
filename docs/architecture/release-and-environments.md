@@ -27,7 +27,7 @@ npm run ansible:playbook -- playbooks/diagnostics.yml
 ```
 
 Keep the `--`: without it npm takes the options for itself, and `--check` or `--extra-vars` never reach the playbook. The
-wrapper refuses such a call.
+wrapper refuses a call with a long option, but it cannot see that a short one (`-C`, `-e`, `-l`, `-t`) was lost.
 
 The wrapper decrypts the secrets and the inventory into a private temporary directory, passes them to `ansible-playbook`
 and removes them on exit. A raw `ansible-playbook` run no longer reads a `secrets.yml`: the playbooks expect the

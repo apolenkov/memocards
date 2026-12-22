@@ -9,6 +9,7 @@ const EXIT_USAGE = 2;
  *
  * Without "--" npm keeps the options for itself: "npm run ansible:playbook deploy.yml --check" would deploy for real.
  * npm leaves a kept option in the environment as npm_config_NAME, so the named options are refused here.
+ * A short option leaves no such trace (-C and -e) or the name of another option (-l and -t), so it is not refused.
  */
 export function enterCallerFolder(command: string, options: readonly string[] = []): void {
   if (process.env.npm_lifecycle_event !== command) return;

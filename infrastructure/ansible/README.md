@@ -23,8 +23,10 @@ The public recipients are in `age-recipients.txt`. Anyone may read them; nobody 
 From the repository root:
 
 The scripts run TypeScript files with Node.js (version in `.nvmrc`), so `node` and `npm` must be on PATH.
-Keep the `--` in the commands: without it npm takes the options for itself. The wrapper refuses to start when it sees
-that, but it cannot see a short option such as `-C`.
+Keep the `--` in the commands: without it npm takes the options for itself. The wrapper then refuses the long options of
+`ansible-playbook`, such as `--check`, `--diff` or `--inventory`. It cannot see `--verbose` and the short options `-C`,
+`-e`, `-l`, `-t` and others: without `--` a lost `-C` turns a trial run into a real deploy, and a lost
+`-e app_version=0.10.0` deploys the default version.
 
 ```bash
 npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=0.10.0"

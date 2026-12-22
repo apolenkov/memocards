@@ -232,13 +232,21 @@ const appEnded = new Promise<number>((done) => {
   });
 });
 
-/** Stops the application and ends the script with the code. */
-async function stop(code: number): Promise<never> {
+async function stopApplication(code: number): Promise<never> {
   out("");
   out("Stopping application...");
   if (appState.status === undefined) app.kill();
   await appEnded;
   exit(code);
+}
+const stopState: { ended: Promise<never> | undefined } = { ended: undefined };
+/**
+ * Stops the application and ends the script with the code of the first call. Later calls only wait: Ctrl+C under npm
+ * sends INT twice, from the terminal and from npm, and the end of the application calls it once more.
+ */
+function stop(code: number): Promise<never> {
+  stopState.ended ??= stopApplication(code);
+  return stopState.ended;
 }
 setSignalHandler((signal) => {
   void stop(signalStatus(signal));

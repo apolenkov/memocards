@@ -24,12 +24,14 @@ await test("a missing file keeps the exit code of the script", async () => {
 });
 
 // The playbook does not exist, so the command stops before it reads an identity even when the refusal is broken.
-await test("an option that npm kept for itself stops the playbook command", async () => {
-  const command = npmCommand(ROOT, "ansible:playbook").filter((word) => word !== "--");
-  const result = await runMerged([...command, "no-such-playbook.yml", "--check"]);
-  assert.equal(result.rc, 2, result.out);
-  assert.match(result.out, /npm kept --check for itself/);
-});
+for (const option of ["--check", "--connection=local", "--diff", "--inventory=staging"]) {
+  await test(`${option} that npm kept for itself stops the playbook command`, async () => {
+    const command = npmCommand(ROOT, "ansible:playbook").filter((word) => word !== "--");
+    const result = await runMerged([...command, "no-such-playbook.yml", option]);
+    assert.equal(result.rc, 2, result.out);
+    assert.ok(result.out.includes(`npm kept ${option.replace(/=.*/, "")} for itself`), result.out);
+  });
+}
 
 await test("an option after -- reaches the playbook command", async () => {
   const command = npmCommand(ROOT, "ansible:playbook");
