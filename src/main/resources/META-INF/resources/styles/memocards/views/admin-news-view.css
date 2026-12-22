@@ -80,16 +80,6 @@
     /* Mobile: stacked buttons, Desktop: horizontal via mobile-responsive.css */
 }
 
-/* Admin view common styles */
-.admin-view {
-    max-width: var(--app-container-xxl, 1200px);
-    margin: 0 auto;
-}
-
-.admin-view__add-button {
-    margin-bottom: var(--lumo-space-l);
-}
-
 /* Dialog confirmation styles */
 .admin-dialog-confirm__title {
     font-weight: bold;
