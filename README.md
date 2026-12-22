@@ -76,7 +76,7 @@ Documents:
 ## Getting started: run locally
 
 The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
-The scripts in `scripts/` also need Node.js (version in `.nvmrc`); they are npm commands from `package.json`.
+The scripts in `scripts/` also need Node.js (version in `.nvmrc`); the checks are npm commands from `package.json`, the deploy scripts run with `node`.
 
 ### Demo in one command
 
