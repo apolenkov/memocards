@@ -84,3 +84,16 @@ h3 {
         display: flex;
     }
 }
+
+/* Responsive flex direction */
+.flex-mobile-column {
+    flex-direction: column;
+}
+
+@media (min-width: 768px) {
+    .flex-mobile-column {
+        flex-direction: row;
+    }
+}
+
+

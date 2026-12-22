@@ -27,6 +27,7 @@
     border-left: 4px solid var(--lumo-primary-color-50pct);
 }
 
+
 .card-card:hover {
     border-color: var(--lumo-primary-color-30pct); /* Subtle border highlight */
     background: var(--lumo-contrast-5pct); /* Subtle background highlight */
@@ -109,12 +110,27 @@
 
 /* ==================== Search Controls - Search & Filter ==================== */
 
+/* Search controls container - ensure proper padding */
+.deck-search-controls-container {
+    margin: 0;
+}
+
 /* Search field with hover effect and responsive width */
 .deck-search-field {
     width: 100%;
     max-width: 600px;
     margin: 0;
     transition: box-shadow var(--lumo-transition-duration) ease, transform var(--lumo-transition-duration) ease;
+}
+
+
+/* Flex properties for search controls - desktop: search grows, filter fixed */
+.search-field-flex {
+    flex: 1;
+}
+
+.filter-combobox-flex {
+    flex: 0 0 auto;
 }
 
 /* Filter combobox with hover effect - responsive width */
@@ -128,6 +144,16 @@
 /* Mobile: equal width for search and filter (50/50) */
 
 @media (max-width: 767px) {
+    .deck-search-controls-container {
+        padding: 0 var(--lumo-space-s);
+    }
+    
+    /* Both search and filter take equal space */
+    .search-field-flex,
+    .filter-combobox-flex {
+        flex: 1;
+    }
+    
     .deck-filter-combobox {
         width: auto;
         max-width: none;
@@ -283,6 +309,10 @@
         justify-content: center; /* Center the grid */
     }
     
+    .stats-current-deck__container {
+        min-height: 120px; /* Reduced height */
+    }
+    
     .deck-stats-card {
         padding: var(--lumo-space-xs); /* Smaller padding */
     }
@@ -298,9 +328,20 @@
         justify-content: space-evenly;
     }
     
+    .stats-current-deck__container {
+        min-height: 160px;
+    }
+    
     .deck-stats-card {
         padding: var(--lumo-space-m);
     }
+}
+
+/* Stats current deck container - mobile height optimization */
+.stats-current-deck__container {
+    min-height: 120px; /* Reduced from 200px for mobile */
+    padding: var(--lumo-space-s); /* Smaller padding on mobile */
+    box-sizing: border-box;
 }
 
 /* Deck stats cards - mobile height optimization */
@@ -311,6 +352,74 @@
     box-sizing: border-box;
     overflow-x: hidden;
 }
+
+/* Deck stats grid - responsive */
+.deck-stats-card__grid {
+    display: grid;
+    grid-template-columns: 1fr; /* Single column on mobile */
+    gap: var(--lumo-space-s);
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Stats deck items - mobile optimization */
+.stats-deck-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: unset; /* Remove min-width on mobile */
+    padding: var(--lumo-space-xs); /* Smaller padding on mobile */
+    text-align: center;
+    aspect-ratio: 1; /* Keep square shape on mobile */
+    box-sizing: border-box;
+}
+
+.stats-deck-item__total {
+    font-size: var(--lumo-font-size-m); /* Smaller font on mobile */
+    font-weight: 700;
+}
+
+.stats-deck-item__today {
+    font-size: var(--lumo-font-size-xs); /* Smaller font on mobile */
+    font-weight: 600;
+}
+
+.stats-deck-item__label {
+    font-size: var(--lumo-font-size-xs); /* Smaller font on mobile */
+    font-weight: 500;
+}
+
+
+
+/* Small mobile: 2 columns for deck stats */
+
+@media (min-width: 480px) {
+    .deck-stats-card__grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .stats-deck-item {
+        padding: var(--lumo-space-s); /* Larger padding on small mobile */
+    }
+    
+    .stats-deck-item__total {
+        font-size: var(--lumo-font-size-l); /* Larger font */
+        font-weight: 700;
+    }
+    
+    .stats-deck-item__today {
+        font-size: var(--lumo-font-size-xs); /* Larger font */
+        font-weight: 600;
+    }
+    
+    .stats-deck-item__label {
+        font-size: var(--lumo-font-size-xs); /* Larger font */
+        font-weight: 500;
+    }
+}
+
+
 
 /* Tablet and up: larger padding for stats sections */
 
@@ -324,6 +433,34 @@
     .deck-stats-card {
         min-width: 320px; /* Restore min-width on tablet+ */
         padding: var(--lumo-space-l); /* Larger padding on tablet+ */
+    }
+    
+    .stats-current-deck__container {
+        padding: var(--lumo-space-m); /* Larger padding on tablet+ */
+    }
+    
+    .deck-stats-card__grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--lumo-space-m);
+    }
+    
+    .stats-deck-item {
+        padding: var(--lumo-space-s); /* Normal padding on tablet+ */
+    }
+    
+    .stats-deck-item__total {
+        font-size: var(--lumo-font-size-l); /* Normal font size */
+        font-weight: 700;
+    }
+    
+    .stats-deck-item__today {
+        font-size: var(--lumo-font-size-xs); /* Normal font size */
+        font-weight: 600;
+    }
+    
+    .stats-deck-item__label {
+        font-size: var(--lumo-font-size-xs); /* Normal font size */
+        font-weight: 500;
     }
 }
 
@@ -408,6 +545,18 @@
     }
 }
 
+/* ==================== DecksView - Card Grid ==================== */
+
+/* Deck cards container */
+.decks-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--lumo-space-m);
+    width: 100%;
+    max-width: var(--app-card-max, 700px); /* Same as deck-card */
+    margin: 0 auto; /* Center the cards */
+}
+
 /* ==================== Deck Card Mobile Optimization ==================== */
 
 /* Mobile: Compact deck card layout */
@@ -488,6 +637,16 @@
     .deck-card__practice-button vaadin-button vaadin-icon {
         margin-right: var(--lumo-space-xs);
     }
+    
+    .decks-list {
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .decks-list {
+        grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    }
 }
 
 /* Deck card - prevent overflow */
@@ -497,3 +656,4 @@
     margin: 0; /* Remove any margins that could cause overflow */
     box-sizing: border-box;
 }
+

@@ -192,6 +192,17 @@
     background: var(--lumo-contrast-5pct);
 }
 
+/* Ensure button content is centered */
+.mobile-nav__action-button .vaadin-button-container {
+    justify-content: center;
+    width: 100%;
+    text-align: center;
+}
+
+.mobile-nav__action-button .vaadin-button-container span {
+    text-align: center;
+}
+
 /* ==================== Drawer Toggle (Hamburger) ==================== */
 .drawer-toggle-wrapper {
     display: flex;

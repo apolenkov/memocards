@@ -498,7 +498,7 @@ Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-com
 
 ## Interface rules
 
-- Mobile first. Breakpoints: 768px (primary) and 480px (small phones).
+- Mobile first. Breakpoints: 768px (primary), 480px (small phones) and 1024px (desktop).
 - Touch targets of at least 44 x 44px with 8px between them.
 - Colors come from Lumo tokens; stylelint rejects others.
 - UI text goes through `getTranslation(...)`, in English, Spanish and Russian.

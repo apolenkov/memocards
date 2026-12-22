@@ -7,6 +7,21 @@
     padding: var(--lumo-space-xl);
 }
 
+.auth-form .vaadin-text-field,
+.auth-form .vaadin-password-field,
+.auth-form .vaadin-email-field {
+    width: 100%;
+}
+
+.auth-form .vaadin-button {
+    width: 100%;
+    margin-top: var(--lumo-space-s);
+}
+
+.auth-form .vaadin-button:first-of-type {
+    margin-top: var(--lumo-space-m);
+}
+
 /* Spacing between form and submit button */
 .form-spacing {
     height: var(--lumo-space-l);
@@ -45,6 +60,20 @@
 }
 
 /* Forgot Password View */
+.forgot-password-view {
+    padding: var(--lumo-space-m);
+}
+
+.forgot-password-view__header {
+    margin-bottom: var(--lumo-space-l);
+    text-align: center;
+}
+
+.forgot-password-view__content {
+    max-width: var(--app-container-sm, 600px);
+    margin: 0 auto;
+}
+
 .forgot-password-form.surface-panel {
     /* visuals via component token */
 }
@@ -56,6 +85,20 @@
 }
 
 /* Reset Password View */
+.reset-password-view {
+    padding: var(--lumo-space-m);
+}
+
+.reset-password-view__header {
+    margin-bottom: var(--lumo-space-l);
+    text-align: center;
+}
+
+.reset-password-view__content {
+    max-width: var(--app-container-sm, 600px);
+    margin: 0 auto;
+}
+
 .reset-password-form.surface-panel {
     /* visuals via component token */
 }
@@ -65,3 +108,4 @@
     color: var(--lumo-primary-text-color);
     text-align: center;
 }
+

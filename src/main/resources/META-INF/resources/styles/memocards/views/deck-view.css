@@ -1,4 +1,9 @@
 /* DeckView Component Styles */
+.deck-view {
+    padding: var(--lumo-space-m);
+    overflow-x: hidden; /* Prevent horizontal scroll */
+}
+
 .deck-view__header {
     width: 100%;
     max-width: var(--app-card-max);
@@ -7,10 +12,21 @@
     /* Mobile: icon-only buttons, responsive layout via mobile-responsive.css */
 }
 
+.deck-view__content {
+    display: grid;
+    gap: var(--lumo-space-m);
+}
+
 .deck-view__title {
     margin: 0;
 
     /* Responsive font-size via mobile-responsive.css */
+}
+
+.deck-view__title-section {
+    display: flex;
+    align-items: center;
+    gap: var(--lumo-space-s);
 }
 
 .deck-view__stats {
@@ -32,8 +48,16 @@
     /* Compact menu button for mobile header */
 }
 
+.deck-practice-button {
+    /* Mobile practice button styling */
+}
+
 .deck-add-card-button {
     /* Add card button styling */
+}
+
+.card-actions-menu {
+    /* Compact menu button in card list */
 }
 
 .deck-card-list {
@@ -55,7 +79,15 @@
     box-sizing: border-box;
 }
 
-/* Pagination controls */
+/* Pagination controls styles to prevent horizontal scroll */
+.deck-view .deck-pagination-top,
+.deck-view .deck-pagination-bottom {
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
 .deck-pagination-info {
     white-space: nowrap;
     overflow-x: hidden;
@@ -89,6 +121,7 @@
     gap: var(--lumo-space-xs);
     font-size: var(--lumo-font-size-s);
 }
+
 
 /* Mobile: show actions section but hide Practice and Reset buttons */
 
@@ -126,6 +159,13 @@
     margin-bottom: var(--lumo-space-m);
     color: var(--lumo-secondary-text-color);
     text-align: center;
+}
+
+.deck-delete-dialog__card-count {
+    display: block;
+    margin-bottom: var(--lumo-space-s);
+    color: var(--lumo-error-color);
+    font-weight: bold;
 }
 
 /* Deck delete confirmation styles */
