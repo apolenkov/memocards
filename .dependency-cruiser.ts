@@ -7,6 +7,13 @@ const config: IConfiguration = {
   forbidden: [
     ...standardLayerRules,
     {
+      name: "no-type-cycles",
+      severity: "error",
+      comment: "Stricter than the standard: scripts form no cycles, not even through types.",
+      from: {},
+      to: { circular: true },
+    },
+    {
       name: "libs-without-entries",
       severity: "error",
       comment: "Shared script libraries import only other shared libraries, not entries or tests.",

@@ -4,6 +4,24 @@ import { defineConfig } from "eslint/config";
 import { testOptionsRule } from "./scripts/eslint-test-options.ts";
 import { standardEslintConfig } from "./standards/eslint.ts";
 import { layoutConfig } from "./standards/layout.ts";
+import { testSyntaxRules } from "./standards/test-syntax.ts";
+
+const TEST_CALL =
+  "CallExpression[callee.object.type='Identifier'][callee.property.name=/^(test|it|describe|suite)$/]";
+/** Stricter than the standard: a test needs named colors too and is never registered under a condition. */
+const TEST_SYNTAX = [
+  { selector: "ExportDefaultDeclaration", message: "Use a named export." },
+  ...testSyntaxRules,
+  {
+    selector:
+      ":matches(FunctionDeclaration, ArrowFunctionExpression) Literal[value=/^#[0-9a-fA-F]{3,8}$/]",
+    message: "Use a named constant for colors.",
+  },
+  {
+    selector: `:matches(IfStatement, ConditionalExpression) ${TEST_CALL}`,
+    message: "Do not register tests inside if or a ternary; use a loop or t.skip() with a reason.",
+  },
+];
 
 export default defineConfig(
   {
@@ -31,6 +49,6 @@ export default defineConfig(
     // Stricter than the standard: options of a test are an inline literal.
     files: ["scripts/**/*.test.ts"],
     plugins: { local: { rules: { "test-options": testOptionsRule } } },
-    rules: { "local/test-options": "error" },
+    rules: { "local/test-options": "error", "no-restricted-syntax": ["error", ...TEST_SYNTAX] },
   },
 );
