@@ -5,15 +5,15 @@
 // so docker received the syntax as arguments, and failed_when: false hid the failures: the waits of the monitoring role
 // never saw a state and the diagnostics showed no logs, no environment and "No" for a listening port. This script runs
 // the real tasks, so it fails when a task hands shell syntax to a program. docker, df, netstat and ss are fakes (see
-// fake-docker.ts): the fake docker takes exactly the arguments the tasks should send. No host, no real docker.
+// lib/fake-docker.ts): the fake docker takes exactly the arguments the tasks should send. No host, no real docker.
 //
-// Usage: scripts/check-monitoring-diagnostics.sh
+// Usage: npm run check:monitoring-diagnostics
 // Needs: ansible-core (found on PATH, or run through uvx or pipx).
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
-import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
+import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   err,
   exit,
@@ -24,8 +24,8 @@ import {
   runMerged,
   runToFile,
   tailFileToStderr,
-} from "./lib-check.ts";
-import { createChecks } from "./lib-expect.ts";
+} from "../lib/check.ts";
+import { createChecks } from "../lib/expect.ts";
 
 const TAIL_LINES = 15;
 const HTTP_OK = 200;
@@ -38,7 +38,7 @@ const { playbook } = await findAnsible("check-monitoring-diagnostics");
 const work = makeWork();
 
 // A copy of what the plays need and a local inventory. The example values arrive as extra vars, as they do from
-// scripts/ansible-playbook.sh with the real age file.
+// npm run ansible:playbook with the real age file.
 const { ans, source } = copyAnsibleForCheck(work);
 cpSync(join(source, "roles/monitoring"), join(ans, "roles/monitoring"), { recursive: true });
 writeFileSync(

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { capture, makeWork, ROOT, run, runMerged } from "./lib-check.ts";
+import { capture, makeWork, ROOT, run, runMerged } from "../lib/check.ts";
 
 async function gitIn(probe: string, env: NodeJS.ProcessEnv, ...args: string[]): Promise<void> {
   const rc = await run(["git", ...args], { cwd: probe, env });
@@ -35,10 +35,13 @@ async function verifyIsolation(
     GIT_WORK_TREE: probe,
     GIT_INDEX_FILE: join(probe, ".git/index"),
   };
-  const result = await runMerged([process.execPath, join(ROOT, "scripts/check-jib-push.ts")], {
-    cwd: ROOT,
-    env: localEnv,
-  });
+  const result = await runMerged(
+    [process.execPath, join(ROOT, "scripts/checks/check-jib-push.ts")],
+    {
+      cwd: ROOT,
+      env: localEnv,
+    },
+  );
   assert.equal(result.rc, 0, result.out);
   assert.match(result.out, /check-jib-push: all checks passed/);
   const after = await capture(["git", "rev-parse", "HEAD"], { cwd: probe, env: cleanEnv });

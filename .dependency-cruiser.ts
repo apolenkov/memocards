@@ -17,8 +17,9 @@ const config: IConfiguration = {
       name: "libs-without-entries",
       severity: "error",
       comment: "Shared script libraries import only other shared libraries, not entries or tests.",
-      from: { path: "^scripts/lib-[^/]+\\.ts$" },
-      to: { path: "^scripts/(?!lib-)" },
+      from: { path: "^scripts/lib/", pathNot: "\\.test\\.ts$" },
+      // The fake docker lies next to its writer, but it is a program of its own.
+      to: { path: ["^scripts/(?!lib/)", "^scripts/lib/(?:fake-docker|[^/]+\\.test)\\.ts$"] },
     },
   ],
   options: {

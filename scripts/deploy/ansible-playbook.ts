@@ -1,5 +1,4 @@
 // Runs any Ansible playbook with the age-encrypted production secrets and inventory; see USAGE below.
-// scripts/ansible-playbook.sh runs this file with the path it was invoked by first, then its own arguments.
 //
 // The decrypted files live in a private temporary directory (mode 0700, files 0600 under umask 077) that is shredded,
 // when shred exists, and removed on exit and on HUP, INT or TERM. On a signal the script waits until the running command
@@ -8,8 +7,8 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { ageDie, ageRequireAge, ageRequireIdentity, setProgram } from "./lib-age.ts";
-import { findAnsible } from "./lib-ansible.ts";
+import { ageDie, ageRequireAge, ageRequireIdentity, setProgram } from "../lib/age.ts";
+import { findAnsible } from "../lib/ansible.ts";
 import {
   commandExists,
   envOr,
@@ -19,11 +18,12 @@ import {
   isReadable,
   nonEmptyOr,
   onCleanup,
-  outRaw,
+  out,
   ROOT,
   run,
   setSignalExit,
-} from "./lib-check.ts";
+} from "../lib/check.ts";
+import { enterCallerFolder } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_UMASK = 0o077;
@@ -31,12 +31,19 @@ const SIGNAL_EXIT_CODE = 130;
 const GROUP_VARS_DIR = "inventory/group_vars";
 const INVENTORY_HOSTS = "inventory/hosts.yml";
 const INVENTORY_HOSTS_AGE = "inventory/hosts.yml.age";
+const COMMAND = "ansible:playbook";
+/** Options that change what a playbook does: without them a trial run becomes a deploy, or a deploy takes "latest". */
+const PLAYBOOK_OPTIONS = [
+  ...["check", "extra-vars", "limit", "list-hosts", "list-tags", "list-tasks"],
+  ...["skip-tags", "start-at-task", "step", "syntax-check", "tags"],
+];
 
 const USAGE = `Runs any Ansible playbook with the age-encrypted production secrets and inventory.
 
 Usage:
-  scripts/ansible-playbook.sh PLAYBOOK [ansible-playbook arguments...]
+  npm run ansible:playbook -- PLAYBOOK [ansible-playbook arguments...]
 
+The -- is required: without it npm keeps the options for itself.
 PLAYBOOK may be a path, playbooks/deploy.yml, or just deploy.yml (resolved under infrastructure/ansible).
 The wrapper:
   1. finds a readable age identity (AGE_IDENTITY, ~/.config/age/memocards.txt, the chezmoi identity, or
@@ -161,28 +168,24 @@ async function resolveInventory(
   return output;
 }
 
-const [invoked = "ansible-playbook.sh", ...args] = process.argv.slice(2);
-setProgram(invoked);
+const [playbookArgument, ...args] = process.argv.slice(2);
+setProgram(COMMAND);
+enterCallerFolder(COMMAND, PLAYBOOK_OPTIONS);
 
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const SECRETS = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
 
-if (args.length < 1) {
-  outRaw(USAGE);
+if (playbookArgument === undefined) {
+  out(USAGE);
   exit(2);
 }
-const firstArgument = args.shift();
-if (firstArgument === undefined) {
-  outRaw(USAGE);
-  exit(2);
-}
-const PLAYBOOK = resolvePlaybook(firstArgument);
+const PLAYBOOK = resolvePlaybook(playbookArgument);
 
 ageRequireAge();
 const identity = ageRequireIdentity();
 if (!isReadable(SECRETS)) {
   ageDie(
-    `no age-encrypted secrets at ${SECRETS}; create it with scripts/ansible-secrets.sh edit (see infrastructure/ansible/README.md)`,
+    `no age-encrypted secrets at ${SECRETS}; create it with npm run ansible:secrets -- edit (see infrastructure/ansible/README.md)`,
   );
 }
 const inventoryChoice = chooseInventory(resolveInventoryPaths());

@@ -7,12 +7,12 @@
 // lets docker compose resolve the real compose files with the rendered file as the server does, and compares
 // the image of the app service with the expected one.
 //
-// Usage: scripts/check-image-tag.sh
+// Usage: npm run check:image-tag
 // Needs: docker compose and ansible (found on PATH, or run through uvx or pipx).
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findAnsible, setupAnsible } from "./lib-ansible.ts";
+import { findAnsible, setupAnsible } from "../lib/ansible.ts";
 import {
   capture,
   commandExists,
@@ -25,7 +25,7 @@ import {
   readOr,
   ROOT,
   runToFile,
-} from "./lib-check.ts";
+} from "../lib/check.ts";
 
 // A variable exported in the shell outranks the environment file and would make the compose checks fail.
 delete process.env.APP_IMAGE;

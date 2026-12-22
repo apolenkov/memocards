@@ -1,11 +1,11 @@
 // Shared helpers for the age-encrypted deployment files, used by ansible-secrets.ts and ansible-playbook.ts.
 // Nothing here prints a secret.
-import { commandExists, err, exit, isReadable } from "./lib-check.ts";
+import { commandExists, err, exit, isReadable } from "./check.ts";
 
 const state = { program: "script" };
-// The name used in the messages: the basename of the script as it was invoked, as bash prints ${0##*/}.
-export function setProgram(invoked: string): void {
-  state.program = invoked.slice(invoked.lastIndexOf("/") + 1);
+/** Sets the name that starts every message: the npm command. */
+export function setProgram(command: string): void {
+  state.program = command;
 }
 
 export function ageDie(message: string): never {

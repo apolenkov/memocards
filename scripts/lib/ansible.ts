@@ -6,8 +6,8 @@
 import { copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { capture, commandExists, err, exit, out, ROOT } from "./lib-check.ts";
-import { makeFakeDocker } from "./lib-fake-docker.ts";
+import { capture, commandExists, err, exit, out, ROOT } from "./check.ts";
+import { makeFakeDocker } from "./make-fake-docker.ts";
 
 const ANSIBLE_PLAYBOOK = "ansible-playbook";
 

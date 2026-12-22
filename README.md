@@ -76,7 +76,7 @@ Documents:
 ## Getting started: run locally
 
 The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
-The scripts in `scripts/` also need Node.js (version in `.nvmrc`).
+The scripts in `scripts/` also need Node.js (version in `.nvmrc`); they are npm commands from `package.json`.
 
 ### Demo in one command
 
@@ -85,7 +85,7 @@ make demo         # PostgreSQL in Docker and the app with demo data on http://lo
 make demo-stop    # stop the containers; the data volume stays
 ```
 
-`scripts/demo.sh` creates `.env` from `.env.example` if it is missing, starts the database, builds the jar
+`make demo` creates `.env` from `.env.example` if it is missing, starts the database, builds the jar
 with the production frontend bundle and prints the URL and demo logins when the app is ready.
 The first run takes a few minutes while Gradle downloads dependencies and builds the frontend.
 Stop the app with Ctrl+C.

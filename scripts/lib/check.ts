@@ -1,4 +1,4 @@
-// Shared runtime of the TypeScript scripts behind scripts/*.sh: output, temporary directories, cleanup on exit and on a
+// Shared runtime of the scripts that package.json runs: output, temporary directories, cleanup on exit and on a
 // signal, child processes, and the ok/FAIL helpers of the check scripts. Node runs these files directly (type stripping,
 // no dependencies, no build step).
 //
@@ -23,7 +23,7 @@ import { createServer, type Server } from "node:net";
 import { constants as osConstants, tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
-export const ROOT = resolve(import.meta.dirname, "..");
+export const ROOT = resolve(import.meta.dirname, "../..");
 
 const SHARED_BUFFER_BYTES = 4;
 const WRITE_RETRY_WAIT_MS = 5;

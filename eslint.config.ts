@@ -1,7 +1,7 @@
 // ESLint for the whole repository: the shared standard, its folder structure and the strict rule for test options.
 import { defineConfig } from "eslint/config";
 
-import { testOptionsRule } from "./scripts/eslint-test-options.ts";
+import { testOptionsRule } from "./scripts/eslint/test-options.ts";
 import { standardEslintConfig } from "./standards/eslint.ts";
 import { layoutConfig } from "./standards/layout.ts";
 import { testSyntaxRules } from "./standards/test-syntax.ts";

@@ -15,13 +15,14 @@
 // 2. A shell task that uses bash syntax (pipefail, {1..30}, [[ ]], <( )) without `executable: /bin/bash`. Without it
 //    Ansible runs /bin/sh, which is dash on Debian and Ubuntu: `set -o pipefail` stops the task and `{1..30}` is not expanded.
 //
-// Usage: scripts/check-command-shell-syntax.sh [file ...]
+// Usage: npm run check:command-shell-syntax [-- file ...]
 // Without arguments it checks every yml file under infrastructure/ansible except templates, inventory and secrets. It
 // is a text check: it does not see a task that is built from a variable.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { err, exit, out, ROOT } from "./lib-check.ts";
+import { err, exit, out, ROOT } from "../lib/check.ts";
+import { enterCallerFolder } from "../lib/npm.ts";
 
 interface Finding {
   line: number;
@@ -255,6 +256,7 @@ function defaultFiles(dir: string): string[] {
 
 function run(): number {
   try {
+    enterCallerFolder("check:command-shell-syntax");
     const args = process.argv.slice(2);
     return main(args.length > 0 ? args : defaultFiles(join(ROOT, "infrastructure/ansible")).sort());
   } catch (error) {

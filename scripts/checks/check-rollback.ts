@@ -2,18 +2,18 @@
 //
 // The rescue used to restore the old .env but not docker-compose.yml, waited for the health of the old container with a
 // command that always failed, and printed "completed" after a first deploy that restored nothing. This script runs the
-// real tasks file with ansible-core on localhost against a fake docker (see fake-docker.ts) and a local HTTP
+// real tasks file with ansible-core on localhost against a fake docker (see lib/fake-docker.ts) and a local HTTP
 // server, with real backup files and a deploy directory in a temporary folder. It checks that both files are put back
 // BEFORE docker compose starts the previous image by ID, that the summary says what really happened, and that no task
 // fails before the summary is printed.
 //
 // ROLLBACK_TASKS=file runs another tasks file against the same cases, to see the checks fail on the old logic.
-// Usage: scripts/check-rollback.sh
+// Usage: npm run check:rollback
 // Needs: ansible-core (found on PATH, or run through uvx or pipx) and python3 for the HTTP server. No docker, no host.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
+import { findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   commandExists,
   envOr,
@@ -28,8 +28,8 @@ import {
   ROOT,
   runMerged,
   startHttpServer,
-} from "./lib-check.ts";
-import { createChecks } from "./lib-expect.ts";
+} from "../lib/check.ts";
+import { createChecks } from "../lib/expect.ts";
 
 const OLD_ENV = "OLD-ENV";
 const OLD_COMPOSE = "OLD-COMPOSE";

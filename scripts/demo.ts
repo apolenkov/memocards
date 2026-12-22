@@ -1,5 +1,5 @@
 // One-command local demo: PostgreSQL in Docker + the application with demo data.
-// Usage: make demo   (or scripts/demo.sh). Stop: Ctrl+C, then `make demo-stop`.
+// Usage: make demo (or npm run demo). Stop: Ctrl+C, then `make demo-stop`.
 // Needs JDK 21 and a running Docker engine. No secrets: values come from .env.example.
 //
 // .env is read as docker compose reads it (util.parseEnv: KEY=value lines, quotes, comments); its values override the
@@ -35,7 +35,7 @@ import {
   signalStatus,
   sleep,
   tailFileToStderr,
-} from "./lib-check.ts";
+} from "./lib/check.ts";
 
 const EXIT_COMMAND_NOT_FOUND = 127;
 const READY_DELAY_MS = 1000;

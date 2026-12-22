@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { catText, err, exit, lines, out, readOr, tailFileToStderr } from "./lib-check.ts";
+import { catText, err, exit, lines, out, readOr, tailFileToStderr } from "./check.ts";
 
 const TAIL_LINES = 25;
 

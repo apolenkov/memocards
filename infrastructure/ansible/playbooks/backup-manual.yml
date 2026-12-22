@@ -5,10 +5,10 @@
 # =============================================================================
 #
 # Usage:
-#   scripts/ansible-playbook.sh playbooks/backup-manual.yml
+#   npm run ansible:playbook -- playbooks/backup-manual.yml
 #
 # With specific backup type:
-#   scripts/ansible-playbook.sh playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
+#   npm run ansible:playbook -- playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
 # =============================================================================
 
 - name: Manual Database Backup

@@ -8,12 +8,12 @@
 // This script evaluates the variable with ansible-core on localhost for sample outputs of docker images, then runs the
 // shared tasks against a fake docker. No host is contacted and docker is not needed.
 //
-// Usage: scripts/check-image-trim.sh
+// Usage: npm run check:image-trim
 // Needs: ansible (found on PATH, or run through uvx or pipx).
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { findAnsible, setupAnsible, setupFakeDocker } from "./lib-ansible.ts";
+import { findAnsible, setupAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   capture,
   err,
@@ -26,7 +26,7 @@ import {
   ROOT,
   runToFile,
   tailFileToStderr,
-} from "./lib-check.ts";
+} from "../lib/check.ts";
 
 const GROUP_VARS = join(ROOT, "infrastructure/ansible/inventory/group_vars/all.yml");
 const DEPLOY = join(ROOT, "infrastructure/ansible/playbooks/deploy.yml");
@@ -225,7 +225,7 @@ await checkTrim({
 });
 
 // The variable is only half of the choice. The tasks that list the images and remove them are shared by deploy.yml and
-// roles/app (tasks/trim-images.yml). They are run here against a fake docker (see fake-docker.ts): what is listed,
+// roles/app (tasks/trim-images.yml). They are run here against a fake docker (see lib/fake-docker.ts): what is listed,
 // in UTC, and which images are removed. The playbook gives the previous image as current_image_id. The role gives it as
 // app_current_image_id and maps it to current_image_id when it imports the file, or gives nothing when the capture task
 // did not run (ansible-playbook --tags cleanup alone would still capture it, see the text checks below).

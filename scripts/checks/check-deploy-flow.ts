@@ -4,15 +4,15 @@
 // itself, so it also covers what the files do not: the imports of the shared tasks, the variables they read, the
 // summaries, the backups that the copy tasks make and the rescue block restores. A copy of the ansible directory is
 // used, with the example values passed as extra vars and a local inventory, so nothing in the repository changes. docker
-// and df are fakes (see fake-docker.ts), community.docker.docker_image_pull is a stub, an HTTP server answers the
+// and df are fakes (see lib/fake-docker.ts), community.docker.docker_image_pull is a stub, an HTTP server answers the
 // health URL, become is off and app_deploy_path is a temporary folder. No host, no real docker, no ghcr.io.
 //
-// Usage: scripts/check-deploy-flow.sh
+// Usage: npm run check:deploy-flow
 // Needs: ansible-core (found on PATH, or run through uvx or pipx) and python3.
 import { copyFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "./lib-ansible.ts";
+import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   catText,
   commandExists,
@@ -29,8 +29,8 @@ import {
   runToFile,
   startHttpServer,
   tailFileToStderr,
-} from "./lib-check.ts";
-import { createChecks } from "./lib-expect.ts";
+} from "../lib/check.ts";
+import { createChecks } from "../lib/expect.ts";
 
 const COMPOSE_FILE = "docker-compose.yml";
 const ENV_FILE = ".env";
@@ -54,7 +54,7 @@ const { playbook } = await findAnsible("check-deploy-flow");
 const work = makeWork();
 
 // A copy of the playbooks and an inventory. The playbooks no longer read a secrets file; the example values arrive as
-// extra vars, as they do from scripts/ansible-playbook.sh with the real age file.
+// extra vars, as they do from npm run ansible:playbook with the real age file.
 const { repo, ans, source } = copyAnsibleForCheck(work);
 mkdirSync(join(ans, "roles/app"), { recursive: true });
 cpSync(join(source, "roles/app/templates"), join(ans, "roles/app/templates"), { recursive: true });

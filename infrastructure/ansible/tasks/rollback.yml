@@ -1,5 +1,5 @@
 ---
-# The rollback of playbooks/deploy.yml. The rescue block of the deploy imports this file. scripts/check-rollback.sh runs
+# The rollback of playbooks/deploy.yml. The rescue block of the deploy imports this file. npm run check:rollback runs
 # it against a fake docker.
 #
 # Variables that deploy.yml has set before the block:

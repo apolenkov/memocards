@@ -22,14 +22,16 @@ The public recipients are in `age-recipients.txt`. Anyone may read them; nobody 
 
 From the repository root:
 
-The scripts run TypeScript files with Node.js (version in `.nvmrc`), so `node` must be on PATH.
+The scripts run TypeScript files with Node.js (version in `.nvmrc`), so `node` and `npm` must be on PATH.
+Keep the `--` in the commands: without it npm takes the options for itself. The wrapper refuses to start when it sees
+that, but it cannot see a short option such as `-C`.
 
 ```bash
-scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
-scripts/ansible-playbook.sh playbooks/deploy.yml --check
-scripts/ansible-playbook.sh playbooks/diagnostics.yml          # state of the application, PostgreSQL and monitoring
-scripts/ansible-playbook.sh playbooks/deployment-history.yml   # the last deployments
-scripts/ansible-playbook.sh playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
+npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=0.10.0"
+npm run ansible:playbook -- playbooks/deploy.yml --check
+npm run ansible:playbook -- playbooks/diagnostics.yml          # state of the application, PostgreSQL and monitoring
+npm run ansible:playbook -- playbooks/deployment-history.yml   # the last deployments
+npm run ansible:playbook -- playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
 ```
 
 The wrapper decrypts both files into a private temporary directory, runs `ansible-playbook` with them, and removes
@@ -42,8 +44,8 @@ verbosity and the rendered `.env` (with passwords) in a diff.
 ## Edit a secret
 
 ```bash
-scripts/ansible-secrets.sh edit          # opens the private temporary copy in $EDITOR
-scripts/ansible-secrets.sh check         # names missing keys and placeholders, never values
+npm run ansible:secrets -- edit          # opens the private temporary copy in $EDITOR
+npm run ansible:secrets -- check         # names missing keys and placeholders, never values
 ```
 
 `edit` validates the YAML and the required keys, then encrypts to a temporary file and replaces `secrets.yml.age`
@@ -71,7 +73,7 @@ needs a person with SSH access and the owner's age identity; an agent must not r
 1. Copy the example and fill the real host, domain and SSH key path:
    `cp infrastructure/ansible/inventory/hosts.yml.example infrastructure/ansible/inventory/hosts.yml`
 2. Encrypt it:
-   `scripts/ansible-secrets.sh encrypt infrastructure/ansible/inventory/hosts.yml infrastructure/ansible/inventory/hosts.yml.age`
+   `npm run ansible:secrets -- encrypt infrastructure/ansible/inventory/hosts.yml infrastructure/ansible/inventory/hosts.yml.age`
 3. Move the plaintext `hosts.yml` to the Trash. It is ignored by Git, but it should not stay on disk.
 
 ### 2. Read the live values from the server
@@ -98,7 +100,7 @@ new one. A new password for an existing database volume breaks the connection.
 On the Mac, with the identity available:
 
 ```bash
-scripts/ansible-secrets.sh edit
+npm run ansible:secrets -- edit
 ```
 
 The editor opens the example template. Replace every placeholder with the live value, save, and exit. The tool encrypts
@@ -107,13 +109,13 @@ the file and prints only `ok: updated ...`.
 Then:
 
 ```bash
-scripts/ansible-secrets.sh check
+npm run ansible:secrets -- check
 ```
 
 ### 4. Verify without changing the server
 
 ```bash
-scripts/ansible-playbook.sh playbooks/deploy.yml --check --extra-vars "app_version=0.10.0"
+npm run ansible:playbook -- playbooks/deploy.yml --check --extra-vars "app_version=0.10.0"
 ```
 
 `--check` checks the connection, the secrets, the inventory and the preflight for real: `df` and `docker info` still
@@ -124,7 +126,7 @@ symlink is touched. A connection or variable error stops here, before anything c
 ### 5. Deploy
 
 ```bash
-scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
+npm run ansible:playbook -- playbooks/deploy.yml --extra-vars "app_version=0.10.0"
 ```
 
 The playbook pulls the image, writes `.env`, recreates the containers and keeps the previous image for the automatic
@@ -142,7 +144,7 @@ They are no longer read. Do not commit them.
 
 ## Rotate a secret
 
-1. Change the value in the editor (`scripts/ansible-secrets.sh edit`).
+1. Change the value in the editor (`npm run ansible:secrets -- edit`).
 2. Run the playbook that writes the file which uses it: `setup.yml` for the DuckDNS token and the database, `deploy.yml`
    for the application `.env`.
 3. For a database password, change it in PostgreSQL first, then in the age file and the deploy; otherwise the running
@@ -155,7 +157,7 @@ server and encrypted again under a new identity. The private dotfiles hold the i
 Mac, test the round trip before a deploy:
 
 ```bash
-scripts/ansible-secrets.sh check
+npm run ansible:secrets -- check
 ```
 
 To add a second recipient without changing the secrets, edit `age-recipients.txt`, then run `edit` once: the tool

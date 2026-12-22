@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const workflow = readFileSync(new URL("../.github/workflows/pr.yml", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../../.github/workflows/pr.yml", import.meta.url), "utf8");
 /** An expression of GitHub Actions as the workflow file spells it. */
 function expression(name: string): string {
   return `\${{ ${name} }}`;
@@ -35,7 +35,7 @@ await test("dependency review compares both pull request revisions", () => {
   assert.ok(review.includes("deny-licenses: GPL-3.0, AGPL-3.0"));
 });
 
-const suite = readFileSync(new URL("../.github/workflows/test.yml", import.meta.url), "utf8");
+const suite = readFileSync(new URL("../../.github/workflows/test.yml", import.meta.url), "utf8");
 const master = "a".repeat(40);
 const pullHead = "b".repeat(40);
 

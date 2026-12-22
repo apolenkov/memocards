@@ -4,12 +4,12 @@
 // earlier build, would tag the image "<version>-dirty", and a deploy by the version tag would not find it.
 // The Makefile is copied into a temporary repository and Gradle is replaced by a stub, so nothing is built or pushed.
 //
-// Usage: scripts/check-jib-push.sh
+// Usage: npm run check:jib-push
 // Needs: git and make.
 import { chmodSync, copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { capture, err, exit, makeWork, out, ROOT, run, runToFile } from "./lib-check.ts";
+import { capture, err, exit, makeWork, out, ROOT, run, runToFile } from "../lib/check.ts";
 
 type Outcome = "publishes" | "refuses";
 

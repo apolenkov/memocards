@@ -89,7 +89,9 @@ const ACCEPTED: Record<string, string> = {
 };
 
 async function reported(code: string): Promise<boolean> {
-  const results = await eslint.lintText(code, { filePath: "scripts/check-jib-push.test.ts" });
+  const results = await eslint.lintText(code, {
+    filePath: "scripts/checks/check-jib-push.test.ts",
+  });
   return results.some((result) => result.messages.some((message) => message.ruleId === RULE));
 }
 

@@ -1,11 +1,11 @@
 // Checks the age-encrypted deployment path without the real identity, the real secrets or a server.
 //
-// It generates a throwaway age key pair, encrypts dummy secrets, and runs the real scripts:
-// scripts/ansible-secrets.sh (encrypt, check, edit) and scripts/ansible-playbook.sh (decrypt and run a playbook).
+// It generates a throwaway age key pair, encrypts dummy secrets, and runs the real commands:
+// npm run ansible:secrets (encrypt, check, edit) and npm run ansible:playbook (decrypt and run a playbook).
 // It also proves that a placeholder, a missing key, a missing identity and a wrong identity fail closed, and that no
 // dummy plaintext appears in the ciphertext or in the output.
 //
-// Usage: scripts/check-ansible-age.sh
+// Usage: npm run check:ansible-age
 // Needs: age, age-keygen, python3 with PyYAML, and ansible-core (found on PATH, or run through uvx or pipx).
 import { createHash } from "node:crypto";
 import {
@@ -13,7 +13,6 @@ import {
   closeSync,
   copyFileSync,
   cpSync,
-  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -34,7 +33,8 @@ import {
   run,
   runMerged,
   tailToStderr,
-} from "./lib-check.ts";
+} from "../lib/check.ts";
+import { npmCommand } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
@@ -43,17 +43,13 @@ const TAIL_LINES = 10;
 const AGE_KEYGEN = "age-keygen";
 const TEST_PASSWORD = "test-db-password";
 const CHANGED_PASSWORD = "changed-db-password";
-const SECRETS_TOOL = join(ROOT, "scripts/ansible-secrets.sh");
-const PLAY_TOOL = join(ROOT, "scripts/ansible-playbook.sh");
-// What scripts/ansible-playbook.sh needs to run from a copy of the repository.
-const PLAY_FILES = [
-  "ansible-playbook.sh",
-  "ansible-playbook.ts",
-  "lib-age.ts",
-  "lib-ansible.ts",
-  "lib-check.ts",
-  "lib-fake-docker.ts",
-];
+const SECRETS_TOOL = npmCommand(ROOT, "ansible:secrets");
+const PLAY_COMMAND = "ansible:playbook";
+const PLAY_TOOL = npmCommand(ROOT, PLAY_COMMAND);
+const GROUP_VARS = "infrastructure/ansible/inventory/group_vars";
+// What the playbook command needs to run from a copy of the repository.
+const PLAY_FOLDERS = ["scripts/deploy", "scripts/lib", GROUP_VARS];
+const PLAY_FILES = ["package.json", "infrastructure/ansible/ansible.cfg"];
 
 for (const tool of ["age", AGE_KEYGEN, "python3"]) {
   if (!commandExists(tool)) {
@@ -153,25 +149,25 @@ secret_test_user_password: test-user-password
 await keyPair(KEY, w("keygen.log"), RECIPIENTS);
 writeFileSync(w("secrets.yml"), SECRETS_YAML);
 
-await tool(both, [SECRETS_TOOL, "encrypt", w("secrets.yml"), secretsAge]);
+await tool(both, [...SECRETS_TOOL, "encrypt", w("secrets.yml"), secretsAge]);
 expectOk("encrypt writes an age file");
 expectNoText("encrypt does not print a value", TEST_PASSWORD);
 expectNoTextInFile("the ciphertext has no plaintext", TEST_PASSWORD, secretsAge);
 
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", secretsAge]);
+await tool({ AGE_IDENTITY: KEY }, [...SECRETS_TOOL, "check", "--file", secretsAge]);
 expectOk("check accepts the valid file");
 expectText("check reports the number of required keys", "ok: 6 required secrets present");
 expectNoText("check does not print a value", TEST_PASSWORD);
 
 // A placeholder from the example must fail, and the verdict names the key, not the value.
 await tool(both, [
-  SECRETS_TOOL,
+  ...SECRETS_TOOL,
   "encrypt",
   join(ROOT, "infrastructure/ansible/secrets.yml.example"),
   w("placeholder.age"),
 ]);
 expectOk("the example can be encrypted for the test");
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", w("placeholder.age")]);
+await tool({ AGE_IDENTITY: KEY }, [...SECRETS_TOOL, "check", "--file", w("placeholder.age")]);
 expectFail("check rejects placeholders");
 expectText("the placeholder verdict names the keys", "placeholders:");
 expectNoText("the placeholder verdict does not print a value", "your_secure_db_password_here");
@@ -183,9 +179,9 @@ writeFileSync(
     .filter((line) => !line.startsWith("secret_db_password:"))
     .join("\n"),
 );
-await tool(both, [SECRETS_TOOL, "encrypt", w("missing.yml"), w("missing.age")]);
+await tool(both, [...SECRETS_TOOL, "encrypt", w("missing.yml"), w("missing.age")]);
 expectOk("the file without one key can be encrypted for the test");
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", w("missing.age")]);
+await tool({ AGE_IDENTITY: KEY }, [...SECRETS_TOOL, "check", "--file", w("missing.age")]);
 expectFail("check rejects a missing required key");
 expectText("the verdict names the missing key", "missing: secret_db_password");
 
@@ -193,7 +189,7 @@ expectText("the verdict names the missing key", "missing: secret_db_password");
 writeFileSync(badEditor, "#!/usr/bin/env bash\nprintf ': broken: [\\n' >\"$1\"\n");
 chmodSync(badEditor, EXECUTABLE_MODE);
 const before = sha256(secretsAge);
-await tool({ EDITOR: badEditor, ...both }, [SECRETS_TOOL, "edit", "--file", secretsAge]);
+await tool({ EDITOR: badEditor, ...both }, [...SECRETS_TOOL, "edit", "--file", secretsAge]);
 expectFail("a broken edit fails");
 if (before === sha256(secretsAge)) ok("a broken edit leaves the encrypted file unchanged");
 else bad("a broken edit changed the encrypted file");
@@ -207,10 +203,10 @@ ${SECRETS_YAML.replace(TEST_PASSWORD, CHANGED_PASSWORD)}YAML
 `,
 );
 chmodSync(goodEditor, EXECUTABLE_MODE);
-await tool({ EDITOR: goodEditor, ...both }, [SECRETS_TOOL, "edit", "--file", secretsAge]);
+await tool({ EDITOR: goodEditor, ...both }, [...SECRETS_TOOL, "edit", "--file", secretsAge]);
 expectOk("a valid edit succeeds");
 expectNoText("a valid edit does not print a value", CHANGED_PASSWORD);
-await tool({ AGE_IDENTITY: KEY }, [SECRETS_TOOL, "check", "--file", secretsAge]);
+await tool({ AGE_IDENTITY: KEY }, [...SECRETS_TOOL, "check", "--file", secretsAge]);
 expectOk("the edited file passes check");
 
 // The wrapper decrypts the secrets and a real ansible-playbook run sees them.
@@ -236,7 +232,7 @@ const plainRun = {
   MEMOCARDS_SECRETS_AGE: secretsAge,
   MEMOCARDS_INVENTORY: w("hosts.ini"),
 };
-await tool(plainRun, [PLAY_TOOL, w("play.yml")]);
+await tool(plainRun, [...PLAY_TOOL, w("play.yml")]);
 expectOk("the wrapper runs ansible-playbook with the decrypted secret");
 expectNoText("the wrapper output has no secret", CHANGED_PASSWORD);
 
@@ -252,7 +248,7 @@ writeFileSync(
           ansible_python_interpreter: auto_silent
 `,
 );
-await tool(both, [SECRETS_TOOL, "encrypt", w("hosts.yml"), w("hosts.yml.age")]);
+await tool(both, [...SECRETS_TOOL, "encrypt", w("hosts.yml"), w("hosts.yml.age")]);
 expectOk("the inventory can be encrypted");
 await tool(
   {
@@ -260,7 +256,7 @@ await tool(
     MEMOCARDS_SECRETS_AGE: secretsAge,
     MEMOCARDS_INVENTORY_AGE: w("hosts.yml.age"),
   },
-  [PLAY_TOOL, w("play.yml")],
+  [...PLAY_TOOL, w("play.yml")],
 );
 expectOk("the wrapper decrypts an age inventory");
 expectNoText("the age-inventory output has no secret", CHANGED_PASSWORD);
@@ -271,23 +267,14 @@ expectNoText("the age-inventory output has no secret", CHANGED_PASSWORD);
 await keyPair(w("default-key.txt"), "/dev/null", w("default-recipients.txt"));
 await tool(
   { AGE_IDENTITY: w("default-key.txt"), MEMOCARDS_AGE_RECIPIENTS: w("default-recipients.txt") },
-  [SECRETS_TOOL, "encrypt", w("hosts.yml"), w("default-hosts.yml.age")],
+  [...SECRETS_TOOL, "encrypt", w("hosts.yml"), w("default-hosts.yml.age")],
 );
 expectOk("the default inventory can be encrypted for another key");
 const COPY = w("copy");
-mkdirSync(join(COPY, "scripts"), { recursive: true });
-mkdirSync(join(COPY, "infrastructure/ansible/inventory"), { recursive: true });
-for (const name of PLAY_FILES)
-  copyFileSync(join(ROOT, "scripts", name), join(COPY, "scripts", name));
-copyFileSync(
-  join(ROOT, "infrastructure/ansible/ansible.cfg"),
-  join(COPY, "infrastructure/ansible/ansible.cfg"),
-);
-cpSync(
-  join(ROOT, "infrastructure/ansible/inventory/group_vars"),
-  join(COPY, "infrastructure/ansible/inventory/group_vars"),
-  { recursive: true },
-);
+for (const folder of PLAY_FOLDERS) {
+  cpSync(join(ROOT, folder), join(COPY, folder), { recursive: true });
+}
+for (const name of PLAY_FILES) copyFileSync(join(ROOT, name), join(COPY, name));
 copyFileSync(
   w("default-hosts.yml.age"),
   join(COPY, "infrastructure/ansible/inventory/hosts.yml.age"),
@@ -299,21 +286,21 @@ await tool(
     MEMOCARDS_SECRETS_AGE: secretsAge,
     MEMOCARDS_INVENTORY: w("hosts-plain.ini"),
   },
-  [join(COPY, "scripts/ansible-playbook.sh"), w("play.yml")],
+  [...npmCommand(COPY, PLAY_COMMAND), w("play.yml")],
 );
 expectOk("an explicit plain inventory wins over the default age inventory");
 expectNoText("the default age inventory is not decrypted", "cannot decrypt");
 expectNoText("the explicit-inventory output has no secret", CHANGED_PASSWORD);
 
 // A missing identity fails before ansible-playbook starts.
-await tool({ ...plainRun, AGE_IDENTITY: w("no-such-key.txt") }, [PLAY_TOOL, w("play.yml")]);
+await tool({ ...plainRun, AGE_IDENTITY: w("no-such-key.txt") }, [...PLAY_TOOL, w("play.yml")]);
 expectFail("a missing identity fails");
 expectText("the missing identity is named", "age identity is not readable");
 expectNoText("the missing identity output has no secret", CHANGED_PASSWORD);
 
 // A wrong identity cannot decrypt the file.
 await keyPair(w("other-key.txt"), "/dev/null");
-await tool({ ...plainRun, AGE_IDENTITY: w("other-key.txt") }, [PLAY_TOOL, w("play.yml")]);
+await tool({ ...plainRun, AGE_IDENTITY: w("other-key.txt") }, [...PLAY_TOOL, w("play.yml")]);
 expectFail("a wrong identity fails");
 expectText("the wrong identity names the file", "cannot decrypt");
 expectNoText("the wrong identity output has no secret", CHANGED_PASSWORD);

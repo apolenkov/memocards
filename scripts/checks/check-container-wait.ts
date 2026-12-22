@@ -3,16 +3,16 @@
 // The waits used to be command tasks with shell syntax ($(...), ||, 2>/dev/null). The command module passes that to
 // docker as arguments, so the old waits got rc 2 or rc 1 with an empty or accidental output, and failed_when: false
 // hid it. This script runs the real tasks file with ansible-core on localhost against a fake docker (see
-// fake-docker.ts) that accepts only the exact arguments of a real call, and checks: the wait ends at the first
+// lib/fake-docker.ts) that accepts only the exact arguments of a real call, and checks: the wait ends at the first
 // expected state, it retries while the state is not expected (retries + 1 calls in all), it fails when the state never
 // is, and it only records the result when wait_required is false.
 //
-// Usage: scripts/check-container-wait.sh
+// Usage: npm run check:container-wait
 // Needs: ansible-core (found on PATH, or run through uvx or pipx). No docker, no host, no network.
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findAnsible, setupFakeDocker } from "./lib-ansible.ts";
+import { findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   err,
   exit,
@@ -24,7 +24,7 @@ import {
   runMerged,
   squeeze,
   tailToStderr,
-} from "./lib-check.ts";
+} from "../lib/check.ts";
 
 type WaitCase = readonly [
   name: string,

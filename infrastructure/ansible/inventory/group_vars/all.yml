@@ -38,7 +38,7 @@ image_keep_count: 3
 # IDs of the local images that deploy.yml tries to remove after a deploy. docker_images_list holds one line per tag
 # as docker images prints it with TZ=UTC (created|id|tag). The lines are sorted by creation time, newest first, and
 # an image with several tags counts once. The newest image_keep_count stay, and so does the image that ran before
-# the deploy (current_image_id): the rescue block starts it again. scripts/check-image-trim.sh evaluates this.
+# the deploy (current_image_id): the rescue block starts it again. npm run check:image-trim evaluates this.
 images_to_remove: >-
   {{ (docker_images_list.stdout_lines
       | sort(reverse=true) | map('split', '|') | map(attribute=1) | unique | list)[([(image_keep_count | int(3)), 1] | max):]
@@ -52,7 +52,7 @@ app_deploy_path: "/opt/memocards"
 # =============================================================================
 db_name: "memocards"
 db_user: "memocards_user"
-# db_password is secret_db_password in secrets.yml.age (age-encrypted, read by scripts/ansible-playbook.sh)
+# db_password is secret_db_password in secrets.yml.age (age-encrypted, read by npm run ansible:playbook)
 
 # =============================================================================
 # SSL CONFIGURATION

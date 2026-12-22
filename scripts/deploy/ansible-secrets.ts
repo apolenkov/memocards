@@ -1,6 +1,5 @@
 // Creates, edits and checks the age-encrypted deployment files; see USAGE below. It never prints a secret and never takes
 // one as a command line argument: values go through $EDITOR into a private temporary file.
-// scripts/ansible-secrets.sh runs this file with the path it was invoked by first, then its own arguments.
 //
 // Plain text lives only in a private temporary directory (mode 0700, files 0600 under umask 077) that is removed on exit
 // and on HUP, INT or TERM; on a signal the script waits for the running child (age, the editor, python3).
@@ -21,8 +20,19 @@ import {
   ageRequireIdentity,
   ageRequireRecipients,
   setProgram,
-} from "./lib-age.ts";
-import { envOr, exit, isFile, isReadable, onCleanup, out, outRaw, ROOT, run } from "./lib-check.ts";
+} from "../lib/age.ts";
+import {
+  envOr,
+  exit,
+  isFile,
+  isReadable,
+  onCleanup,
+  out,
+  outRaw,
+  ROOT,
+  run,
+} from "../lib/check.ts";
+import { enterCallerFolder } from "../lib/npm.ts";
 
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
@@ -33,19 +43,22 @@ const USAGE = `Creates, edits and checks the age-encrypted deployment files. It 
 command line argument: values go through $EDITOR into a private temporary file.
 
 Usage:
-  scripts/ansible-secrets.sh edit [--file PATH] [--template PATH]
-  scripts/ansible-secrets.sh check [--file PATH]
-  scripts/ansible-secrets.sh encrypt IN OUT
-  scripts/ansible-secrets.sh recipients
+  npm run ansible:secrets -- edit [--file PATH] [--template PATH]
+  npm run ansible:secrets -- check [--file PATH]
+  npm run ansible:secrets -- encrypt IN OUT
+  npm run ansible:secrets -- recipients
+
+The -- is required: without it npm keeps the options for itself.
 
 Defaults: --file infrastructure/ansible/secrets.yml.age, --template infrastructure/ansible/secrets.yml.example.
 The age identity comes from AGE_IDENTITY, else ~/.config/age/memocards.txt, else the chezmoi identity, else
 ~/.config/age/keys.txt. The recipients file comes from MEMOCARDS_AGE_RECIPIENTS, else
-infrastructure/ansible/age-recipients.txt.
-set -euo pipefail`;
+infrastructure/ansible/age-recipients.txt.`;
 
-const [invoked = "ansible-secrets.sh", ...argv] = process.argv.slice(2);
-setProgram(invoked);
+const COMMAND = "ansible:secrets";
+const argv = process.argv.slice(2);
+setProgram(COMMAND);
+enterCallerFolder(COMMAND, ["file", "template"]);
 
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const DEFAULT_FILE = envOr("MEMOCARDS_SECRETS_AGE", join(ANSIBLE_DIR, "secrets.yml.age"));
@@ -244,7 +257,9 @@ async function cmdCheck(args: string[]): Promise<void> {
   const file = options(args, ["--file"], "check")["--file"] ?? DEFAULT_FILE;
   ageRequireAge();
   if (!isFile(file))
-    ageDie(`no age-encrypted file at ${file}; create it with: ${invoked} edit --file ${file}`);
+    ageDie(
+      `no age-encrypted file at ${file}; create it with: npm run ${COMMAND} -- edit --file ${file}`,
+    );
 
   const identity = ageRequireIdentity();
   const work = privateDir("secrets");
@@ -299,7 +314,7 @@ switch (command) {
   case "--help":
   case "help":
   case "":
-    outRaw(USAGE);
+    out(USAGE);
     break;
   default:
     ageDie(`unknown command: ${command} (use edit, check, encrypt or recipients)`);

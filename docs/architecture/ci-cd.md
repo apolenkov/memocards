@@ -19,19 +19,19 @@ The actions in the workflows are pinned to commit SHAs.
 
 ### Delivery checks
 
-The Compose job of `pr.yml` runs nine scripts from `scripts/`. They use fakes or throwaway files and reach no server.
+The Compose job of `pr.yml` runs nine npm commands from `scripts/checks/`. They use fakes or throwaway files and reach no server.
 
-| Script | What it proves |
+| Command | What it proves |
 |--------|----------------|
-| `check-ansible-age.sh` | the age-encrypted secrets and inventory reach the playbook and are removed afterwards |
-| `check-image-tag.sh` | the pinned image tag or digest reaches `docker compose` |
-| `check-jib-push.sh` | `make jib-push` refuses a working tree with changed tracked files |
-| `check-image-trim.sh` | a deploy removes only old local images |
-| `check-container-wait.sh` | the waits of the deploy end correctly for every container state |
-| `check-rollback.sh` | a failed deploy restores the previous files and image |
-| `check-deploy-flow.sh` | `deploy.yml` from start to end |
-| `check-monitoring-diagnostics.sh` | the monitoring waits and `diagnostics.yml` |
-| `check-command-shell-syntax.sh` | no Ansible command task contains shell syntax |
+| `npm run check:ansible-age` | the age-encrypted secrets and inventory reach the playbook and are removed afterwards |
+| `npm run check:image-tag` | the pinned image tag or digest reaches `docker compose` |
+| `npm run check:jib-push` | `make jib-push` refuses a working tree with changed tracked files |
+| `npm run check:image-trim` | a deploy removes only old local images |
+| `npm run check:container-wait` | the waits of the deploy end correctly for every container state |
+| `npm run check:rollback` | a failed deploy restores the previous files and image |
+| `npm run check:deploy-flow` | `deploy.yml` from start to end |
+| `npm run check:monitoring-diagnostics` | the monitoring waits and `diagnostics.yml` |
+| `npm run check:command-shell-syntax` | no Ansible command task contains shell syntax |
 
 Details: [Release flow](release-and-environments.md#release-flow).
 
@@ -40,7 +40,7 @@ Details: [Release flow](release-and-environments.md#release-flow).
 The pipeline does not build, push or deploy the image.
 
 - **Image:** `make jib` builds it locally and `make jib-push` pushes it to `ghcr.io/apolenkov/memocards` with Jib.
-- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand through `scripts/ansible-playbook.sh`, which decrypts the age-encrypted secrets and inventory for that run.
+- **Server:** the Ansible playbook `infrastructure/ansible/playbooks/deploy.yml` pulls the image and recreates the containers. It is run by hand through `npm run ansible:playbook`, which decrypts the age-encrypted secrets and inventory for that run.
 
 ## Quality Gates
 

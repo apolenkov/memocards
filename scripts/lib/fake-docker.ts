@@ -1,4 +1,4 @@
-// The fake docker, df, netstat and ss of the check scripts. lib-fake-docker.ts puts small executables named after them on
+// The fake docker, df, netstat and ss of the check scripts. make-fake-docker.ts puts small executables named after them on
 // PATH; each runs this file with its own name first: node fake-docker.ts docker ARGS... State lives in $FAKE_DIR.
 //
 // The fake understands exactly the commands the deploy tasks use and nothing else (any other command exits 125), so a

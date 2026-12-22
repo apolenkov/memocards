@@ -15,7 +15,7 @@
 # Every check only informs, except the last one: the play fails when Prometheus has no container CPU series.
 #
 # Usage:
-#   scripts/ansible-playbook.sh playbooks/diagnostics.yml
+#   npm run ansible:playbook -- playbooks/diagnostics.yml
 # =============================================================================
 
 - name: Diagnostics - Application Health Check

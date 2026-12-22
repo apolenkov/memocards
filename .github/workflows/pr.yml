@@ -91,7 +91,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # The scripts below are thin bash entry points that run TypeScript files with Node.js (type stripping, no build).
+      # The check commands below are npm scripts that run TypeScript files with Node.js (type stripping, no build).
       - name: Set up Node.js for the check scripts
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -104,13 +104,13 @@ jobs:
       - name: Check TypeScript scripts
         run: npm run check
 
-      # scripts/check-ansible-age.sh proves the age round trip with a throwaway key; it does not need the real
+      # npm run check:ansible-age proves the age round trip with a throwaway key; it does not need the real
       # identity or the real secrets.
       - name: Install age and PyYAML
         run: sudo apt-get update && sudo apt-get install -y age python3-yaml
 
       - name: Check the age-encrypted deployment path
-        run: scripts/check-ansible-age.sh
+        run: npm run check:ansible-age
 
       - name: Validate docker-compose.yml
         run: |
@@ -144,38 +144,38 @@ jobs:
       # Ansible is taken from the PATH of the runner; the script falls back to uvx or pipx if it is missing.
       # A pinned version or a rollback tag that is lost on the way fails the job.
       - name: Check that the image tag reaches docker compose
-        run: scripts/check-image-tag.sh
+        run: npm run check:image-tag
 
       # make jib-push must refuse a working tree with changed tracked files, which would publish a "-dirty" tag.
       - name: Check that jib-push refuses a changed working tree
-        run: scripts/check-jib-push.sh
+        run: npm run check:jib-push
 
       # Evaluates the choice of the local images that deploy.yml removes, for sample outputs of docker images.
       # The newest images by creation time and the image that ran before the deploy must stay.
       - name: Check which local images deploy removes
-        run: scripts/check-image-trim.sh
+        run: npm run check:image-trim
 
       # Runs the shared container wait of deploy.yml against a fake docker: healthy, still starting, unhealthy and
       # missing containers must end the wait, or fail the deploy, as they should. No real docker is touched.
       - name: Check the container waits of deploy
-        run: scripts/check-container-wait.sh
+        run: npm run check:container-wait
 
       # Runs the rollback of deploy.yml against a fake docker and a local HTTP server: docker-compose.yml and .env come
       # back before the previous image starts, and the summary says what really happened.
       - name: Check the rollback of deploy
-        run: scripts/check-rollback.sh
+        run: npm run check:rollback
 
       # Runs the whole deploy.yml on a copy of the playbooks against a fake docker: a healthy deploy, a PostgreSQL that
       # never gets healthy (with and without an image that ran before), a restarting container, and the Grafana check.
       - name: Check deploy.yml end to end against a fake docker
-        run: scripts/check-deploy-flow.sh
+        run: npm run check:deploy-flow
 
       # Runs the waits and the summary of the monitoring role, and the whole diagnostics.yml, against a fake docker: the
       # states of the containers, the logs, the environment and the listening port must reach the output.
       - name: Check the monitoring waits and diagnostics.yml against a fake docker
-        run: scripts/check-monitoring-diagnostics.sh
+        run: npm run check:monitoring-diagnostics
 
       # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments. A shell
       # task that uses bash syntax needs executable: /bin/bash, because without it Ansible runs dash.
       - name: Check that command and shell tasks match the module that runs them
-        run: scripts/check-command-shell-syntax.sh
+        run: npm run check:command-shell-syntax
