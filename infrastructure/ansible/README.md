@@ -27,7 +27,8 @@ The scripts run TypeScript files with Node.js (version in `.nvmrc`), so `node` m
 ```bash
 scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
 scripts/ansible-playbook.sh playbooks/deploy.yml --check
-scripts/ansible-playbook.sh playbooks/diagnostics.yml
+scripts/ansible-playbook.sh playbooks/diagnostics.yml          # state of the application, PostgreSQL and monitoring
+scripts/ansible-playbook.sh playbooks/deployment-history.yml   # the last deployments
 scripts/ansible-playbook.sh playbooks/backup-manual.yml --extra-vars "backup_type=weekly"
 ```
 

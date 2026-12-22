@@ -8,7 +8,8 @@
 # - Container status
 # - Application logs
 # - Health checks
-# - Network connectivity
+# - Network connectivity, PostgreSQL port exposure
+# - Monitoring services
 # - Resource usage
 #
 # Usage:
@@ -182,6 +183,47 @@
         msg: |
           🗄️  Database Connectivity:
           {{ db_connectivity.stdout | default('Could not check connectivity') }}
+
+    # docker port prints one line per published port and nothing when the container publishes none.
+    - name: Check that PostgreSQL publishes no port
+      ansible.builtin.command:
+        cmd: docker port memocards-postgres-prod
+      register: postgres_ports
+      changed_when: false
+      failed_when: false
+
+    - name: Display PostgreSQL port exposure
+      ansible.builtin.debug:
+        msg: |
+          🔒 PostgreSQL Port:
+          {{ 'Could not check, is the container running?' if postgres_ports.rc != 0
+             else ('Published on the host: ' ~ postgres_ports.stdout) if postgres_ports.stdout | length > 0
+             else 'Not published on the host' }}
+
+    # =============================================================================
+    # Monitoring Services
+    # =============================================================================
+    - name: Check monitoring health endpoints
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ item.port }}{{ item.path }}"
+        method: GET
+        timeout: 10
+      loop:
+        - { name: Prometheus, port: "{{ prometheus_port }}", path: /-/healthy }
+        - { name: Loki, port: "{{ loki_port }}", path: /ready }
+        - { name: Grafana, port: "{{ grafana_port }}", path: /api/health }
+      loop_control:
+        label: "{{ item.name }}"
+      register: monitoring_health
+      failed_when: false
+
+    - name: Display monitoring health
+      ansible.builtin.debug:
+        msg: |
+          📈 Monitoring Services:
+          {% for check in monitoring_health.results %}
+          {{ check.item.name }}: {{ 'healthy' if check.status | default(0) == 200 else 'not healthy (HTTP status ' ~ check.status | default('N/A') ~ ')' }}
+          {% endfor %}
 
     # =============================================================================
     # Resource Usage

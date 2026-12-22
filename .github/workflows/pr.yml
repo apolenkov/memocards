@@ -18,11 +18,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.pr }}
   cancel-in-progress: true
 
-env:
-  # Build Configuration
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-  TESTCONTAINERS_REUSE_ENABLE: "true"
-
 jobs:
   resolve:
     name: Resolve pull request revisions
@@ -80,8 +75,6 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       checkout-ref: ${{ needs.resolve.outputs.head }}
-      gradle-opts: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.caching=true"
-      testcontainers-reuse: ${{ 'true' }}
 
   docker-compose-validation:
     needs: resolve

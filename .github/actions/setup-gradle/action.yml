@@ -44,10 +44,6 @@ runs:
         restore-keys: |
           ${{ runner.os }}-vaadin-${{ github.job }}-
 
-    - name: Make gradlew executable
-      shell: bash
-      run: chmod +x ./gradlew
-
     - name: Validate Gradle wrapper
       shell: bash
       run: |

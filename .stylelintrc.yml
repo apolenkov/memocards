@@ -140,13 +140,3 @@ rules:
   # 18. DECLARATION BLOCK
   "@stylistic/declaration-block-single-line-max-declarations": 1
   block-no-empty: true
-
-# OVERRIDE FOR VAADIN COMPONENTS
-overrides:
-  - files: ["**/vaadin-*.css"]
-    rules:
-      selector-class-pattern: null
-      custom-property-pattern: null
-  - files: [src/main/resources/META-INF/resources/styles/memocards/mobile-responsive.css]
-    rules:
-      unit-allowed-list: [px, em, rem, "%", vw, vh, deg, ms, s, fr]
