@@ -11,7 +11,7 @@ You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmr
 git clone https://github.com/apolenkov/memocards.git
 cd memocards
 git checkout -b feature/your-feature-name
-cp env.sample .env    # the defaults work on a local machine
+cp .env.example .env    # the defaults work on a local machine
 npm ci                # also installs the Git hooks from lefthook.yml
 make start            # PostgreSQL in Docker on 127.0.0.1:5432
 make dev              # the application with the dev profile
@@ -41,7 +41,7 @@ Open an [issue](https://github.com/apolenkov/memocards/issues); questions go the
 Spotless (Palantir Java Format), Checkstyle, PMD, SpotBugs and SonarLint check the Java style. The project adds:
 
 1. **Layers.** `domain/` holds ports, use case interfaces and domain events and uses Spring only for `Pageable` and
-   `ApplicationEvent` ([ADR-0003](architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md)). `service/` implements the
+   `ApplicationEvent` ([ADR-0003](architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md)). `service/` implements the
    use cases, `infrastructure/` the JDBC adapters, `views/` the Vaadin screens.
 2. **Dependencies** come through the constructor, not through `@Autowired` fields.
 3. **DTOs** are records.

@@ -9,7 +9,7 @@
 # Database dumps of the backup role are files in backup_path, outside Docker, and stay.
 #
 # Usage (manual run before initial deployment):
-#   scripts/ansible-playbook.sh playbooks/cleanup-docker.yml
+#   node scripts/deploy/ansible-playbook.ts playbooks/cleanup-docker.yml
 #
 # WARNING: Only use on fresh setup or when you need to clean everything
 # =============================================================================

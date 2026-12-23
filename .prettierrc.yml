@@ -1,20 +1,6 @@
----
-# Prettier configuration for YAML files
-printWidth: 120
+# Prettier settings for editors and YAML; the width is the shared one from standards/prettier.json.
+printWidth: 100
 tabWidth: 2
 useTabs: false
 proseWrap: preserve
 endOfLine: lf
-
-overrides:
-  - files: "*.yml"
-    options:
-      printWidth: 120
-      tabWidth: 2
-  - files: "ansible/**/*.yml"
-    options:
-      printWidth: 120
-      tabWidth: 2
-  - files: "**/*.ts"
-    options:
-      printWidth: 100

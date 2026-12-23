@@ -1,36 +1,8 @@
 /* Top menu styles */
-.top-menu {
-    background-color: var(--lumo-base-color);
-    border-bottom: 1px solid var(--lumo-contrast-10pct);
-}
-
-.top-menu__title {
-    color: var(--lumo-primary-text-color);
-    text-decoration: none;
-}
-
-.top-menu__logo {
-    width: auto;
-    height: var(--lumo-space-l);
-}
-
 .top-menu__greeting {
     flex-shrink: 0;
     color: var(--lumo-primary-contrast-color);
     font-size: var(--lumo-font-size-m);
     font-weight: 500;
     white-space: nowrap;
-}
-
-/* Menu buttons */
-.top-menu .vaadin-button {
-    margin: 0 var(--lumo-space-xs);
-}
-
-.top-menu .vaadin-button:first-child {
-    margin-left: 0;
-}
-
-.top-menu .vaadin-button:last-child {
-    margin-right: 0;
 }

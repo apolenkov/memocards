@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class MessagesTest {
 
     private static final Path MESSAGES = Path.of("src/main/resources/i18n");
-    private static final Path SOURCES = Path.of("src/main/java");
+    private static final Path SOURCE_ROOT = Path.of("src/main/java");
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"en", "es", "ru"})
@@ -48,7 +48,7 @@ class MessagesTest {
 
     private static String sources() throws IOException {
         final StringBuilder code = new StringBuilder();
-        try (Stream<Path> paths = Files.walk(SOURCES)) {
+        try (Stream<Path> paths = Files.walk(SOURCE_ROOT)) {
             for (final Path path : paths.filter(Files::isRegularFile).toList()) {
                 code.append(Files.readString(path));
             }

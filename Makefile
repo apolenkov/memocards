@@ -88,7 +88,7 @@ dev: start ## Start application in development mode
 	exec $(GRADLE) bootRun --args="--spring.profiles.active=dev"
 
 demo: ## One-command demo: PostgreSQL in Docker + app with demo data on http://localhost:8080
-	@./scripts/demo.sh
+	@npm run --silent demo
 
 demo-stop: ## Stop demo containers (data volume is kept)
 	$(DOCKER_COMPOSE) --profile dev down

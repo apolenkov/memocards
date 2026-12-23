@@ -1,0 +1,7 @@
+{
+  "profile": "gradle",
+  "tsconfigFiles": ["tsconfig.scripts.json"],
+  "tsconfig": {
+    "skipLibCheck": "We do not edit dependency .d.ts files: the typings of eslint-plugin-project-structure fail with TS2307. The repository has no .d.ts files of its own."
+  }
+}

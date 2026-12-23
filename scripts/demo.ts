@@ -1,6 +1,6 @@
 // One-command local demo: PostgreSQL in Docker + the application with demo data.
-// Usage: make demo   (or scripts/demo.sh). Stop: Ctrl+C, then `make demo-stop`.
-// Needs JDK 21 and a running Docker engine. No secrets: values come from env.sample.
+// Usage: make demo (or npm run demo). Stop: Ctrl+C, then `make demo-stop`.
+// Needs JDK 21 and a running Docker engine. No secrets: values come from .env.example.
 //
 // .env is read as docker compose reads it (util.parseEnv: KEY=value lines, quotes, comments); its values override the
 // environment, except a SERVER_PORT given on the command line. Once the application runs, Ctrl+C, TERM, an error or the
@@ -35,7 +35,7 @@ import {
   signalStatus,
   sleep,
   tailFileToStderr,
-} from "./lib-check.ts";
+} from "./lib/check.ts";
 
 const EXIT_COMMAND_NOT_FOUND = 127;
 const READY_DELAY_MS = 1000;
@@ -87,8 +87,8 @@ if ((await run(["docker", "info"], quiet)) !== 0) {
 
 // --- .env with local defaults
 if (!isFile(".env")) {
-  copyFileSync("env.sample", ".env");
-  out("Created .env from env.sample");
+  copyFileSync(".env.example", ".env");
+  out("Created .env from .env.example");
 }
 const portArgument = envOr("SERVER_PORT", ""); // a port given on the command line wins over .env
 Object.assign(process.env, parseEnv(readFileSync(".env", "utf8")));
@@ -232,13 +232,21 @@ const appEnded = new Promise<number>((done) => {
   });
 });
 
-/** Stops the application and ends the script with the code. */
-async function stop(code: number): Promise<never> {
+async function stopApplication(code: number): Promise<never> {
   out("");
   out("Stopping application...");
   if (appState.status === undefined) app.kill();
   await appEnded;
   exit(code);
+}
+const stopState: { ended: Promise<never> | undefined } = { ended: undefined };
+/**
+ * Stops the application and ends the script with the code of the first call. Later calls only wait: Ctrl+C under npm
+ * sends INT twice, from the terminal and from npm, and the end of the application calls it once more.
+ */
+function stop(code: number): Promise<never> {
+  stopState.ended ??= stopApplication(code);
+  return stopState.ended;
 }
 setSignalHandler((signal) => {
   void stop(signalStatus(signal));

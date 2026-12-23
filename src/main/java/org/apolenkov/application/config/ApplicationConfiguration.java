@@ -30,7 +30,12 @@ public class ApplicationConfiguration {
     public Clock clock() {
         return Clock.systemUTC();
     }
-    /** Supplies non-security randomness for practice order. */
+
+    /**
+     * Supplies non-security randomness for practice order.
+     *
+     * @return random generator for the order of cards
+     */
     @Bean
     public RandomGenerator practiceCardOrder() {
         return new Random();

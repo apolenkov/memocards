@@ -22,8 +22,8 @@ repository, in the private dotfiles.
 Run every playbook through the wrapper, from the repository root:
 
 ```bash
-scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=0.10.0"
-scripts/ansible-playbook.sh playbooks/diagnostics.yml
+node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=0.10.0"
+node scripts/deploy/ansible-playbook.ts playbooks/diagnostics.yml
 ```
 
 The wrapper decrypts the secrets and the inventory into a private temporary directory, passes them to `ansible-playbook`
@@ -34,8 +34,8 @@ so do not use either with real secrets.
 Create or change a secret without printing it:
 
 ```bash
-scripts/ansible-secrets.sh edit
-scripts/ansible-secrets.sh check
+node scripts/deploy/ansible-secrets.ts edit
+node scripts/deploy/ansible-secrets.ts check
 ```
 
 `edit` opens a private temporary copy, validates the YAML and encrypts it atomically. `check` names missing keys and
@@ -47,7 +47,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
 - `make jib-push` builds the image with Jib and pushes it to `ghcr.io/apolenkov/memocards`. The pipeline does not
   build or push (see [ci-cd.md](ci-cd.md)).
 - `make jib-push` refuses a working tree with changed tracked files: the version would end in `-dirty`.
-  `scripts/check-jib-push.sh` checks this in `pr.yml`.
+  `npm run check:jib-push` checks this in `pr.yml`.
 - Jib tags the image `latest`, the project version (from `git describe` on the last `v*` tag) and, when
   `GITHUB_SHA` is set, the short commit id. `latest` moves with every push, so only the version and
   commit tags identify one build.
@@ -57,26 +57,26 @@ placeholder values, never their values. The one-time migration from the old Vaul
 - To pin a release, pass `--extra-vars "app_version=<tag>"` or
   `--extra-vars "app_image=ghcr.io/apolenkov/memocards:<tag>"`. A tag in `app_image` wins over `app_version`.
 - `env.prod.j2` writes the whole reference into `APP_IMAGE` and `docker-compose.yml` runs it. The template no
-  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `env.sample` sets `APP_IMAGE`, so a
+  longer writes `APP_VERSION`: compose reads it only when `APP_IMAGE` is unset. `.env.example` sets `APP_IMAGE`, so a
   local run reads `APP_VERSION` only after that line is removed. An `.env` written by an earlier version of the
   template has `APP_IMAGE` without a tag and starts `latest` until `deploy.yml` writes it again.
-- `scripts/check-image-tag.sh` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
+- `npm run check:image-tag` guards this path and runs in the `docker-compose-validation` job of `pr.yml`. It renders
   the template with Ansible and lets `docker compose` resolve the image of the app service. The cases combine `app_image`
   and `app_version`, among them a digest, a registry with a port, and tags with dots and hyphens. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
-- `scripts/check-image-trim.sh` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
-  and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim_images.yml`
+- `npm run check:image-trim` runs in the same job. It evaluates the choice of the local images that `deploy.yml`
+  and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim-images.yml`
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
-- `scripts/check-container-wait.sh`, `scripts/check-rollback.sh`, `scripts/check-deploy-flow.sh`,
-  `scripts/check-monitoring-diagnostics.sh` and `scripts/check-command-shell-syntax.sh` run in the same job. They are described under the automatic rollback.
+- `npm run check:container-wait`, `npm run check:rollback`, `npm run check:deploy-flow`,
+  `npm run check:monitoring-diagnostics` and `npm run check:command-shell-syntax` run in the same job. They are described under the automatic rollback.
 
 ## Rollback
 
 Run `deploy.yml` again with the earlier tag, from the repository root:
 
 ```bash
-scripts/ansible-playbook.sh playbooks/deploy.yml --extra-vars "app_version=<tag>"
+node scripts/deploy/ansible-playbook.ts playbooks/deploy.yml --extra-vars "app_version=<tag>"
 ```
 
 - The tag must exist in `ghcr.io`. A full run and a run with `--tags deploy` pull the image before they write `.env`, so
@@ -123,7 +123,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   healthy or the HTTP check answers 200. After a failed `docker compose` the summary says `FAILED` and shows the exit code.
   The health is not asked then: the container that is up may be the one of the failed deploy.
 - The container state waits of `deploy.yml` for PostgreSQL, Traefik and the application container use the shared
-  `tasks/wait_container.yml`. It runs `docker inspect` without a shell, keeps the
+  `tasks/wait-container.yml`. It runs `docker inspect` without a shell, keeps the
   last state of the container in `wait_results` by container name, and fails the play when that state is not the
   expected one. A failed wait starts the rollback. The Traefik wait and the waits in the rescue only record the state. The
   Docker health wait of the application is a shell loop of its own; a task after it fails the deploy when the container is
@@ -131,21 +131,21 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
 - The PostgreSQL wait is a gate of 90 seconds: 30 tries, 3 seconds apart. The healthcheck in `docker-compose.yml` has an
   interval of 10 seconds and a start period of 30 seconds by default (`POSTGRES_HEALTHCHECK_START`). The 90 seconds are a
   margin over those two numbers; the time to `healthy` was not measured on a server.
-- `scripts/check-container-wait.sh` runs the wait against a fake docker. A healthy, a slow, an unhealthy and a missing
+- `npm run check:container-wait` runs the wait against a fake docker. A healthy, a slow, an unhealthy and a missing
   container, and the status field, are covered, with the number of `docker inspect` calls for each.
-- `scripts/check-rollback.sh` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
+- `npm run check:rollback` runs `tasks/rollback.yml` against a fake docker and a local HTTP server, with real backup
   files. It checks that both files are back before `docker compose` starts the old image by ID. It also checks the text of
   each summary, a first deploy, and a failing `docker compose` (with an unhealthy container, with a healthy one, and with an HTTP answer while docker cannot tell the health). The cases start with the record that the failed deploy left in `wait_results`. The variable `ROLLBACK_TASKS` runs the same cases against another file.
-- `scripts/check-deploy-flow.sh` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
+- `npm run check:deploy-flow` runs the whole `deploy.yml` on a copy of the playbooks against a fake docker and a stub of
   the image pull. Eight cases are covered: a healthy deploy, a PostgreSQL that never gets healthy with and without an image
   that ran before, a restarting container, two runs limited by tags, and Grafana that never gets healthy or is switched off.
   It also checks the backups and the files that the rescue block restores.
 - The Grafana check of `deploy.yml` and the three waits of the role `monitoring` (Docker Socket Proxy, Grafana, Traefik) use
-  the same `tasks/wait_container.yml` with `wait_required: false`: they only inform. The summary of the role shows
+  the same `tasks/wait-container.yml` with `wait_required: false`: they only inform. The summary of the role shows
   the state that was seen (`healthy`, `running`, `starting`, `unhealthy`, `restarting` or `unavailable`); the summary line of
   `deploy.yml` says `READY`, `NOT READY` or `DISABLED` for Grafana. Traefik has no healthcheck and is read by its status. The
   route check of the role carries the extra tag `routes`, so a test can skip it.
-- `scripts/check-monitoring-diagnostics.sh` runs the waits and the summary of the role `monitoring` and the whole
+- `npm run check:monitoring-diagnostics` runs the waits and the summary of the role `monitoring` and the whole
   `playbooks/diagnostics.yml` against a fake docker with a fake `ss` and no `netstat`. The fake docker takes exactly the
   arguments docker takes. The tasks of `diagnostics.yml` that need a pipe or a fallback on the host use the shell module with bash;
   those with a pipe set `pipefail`. The environment task shows only the variables that start with `DB_`, `APP_`, `SERVER_` or `MANAGEMENT_`, and
@@ -155,7 +155,7 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   not masked; no such variable is set today. A local server answers for Prometheus, Loki and Grafana. The last task of
   `diagnostics.yml` fails the play when Prometheus has no container CPU series with Compose labels; the test covers series,
   an empty result and a Prometheus that does not answer.
-- `scripts/check-command-shell-syntax.sh` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
+- `npm run check:command-shell-syntax` finds `$(...)`, `||`, `&&`, `|`, `;`, `>` and `2>` in a command task of every yml
   file under `infrastructure/ansible` (templates, inventory and secrets excluded). The command module starts no shell, so such
   text reaches the program as arguments. Use the shell module when a task needs a shell. The quoted text after `sh -c` or
   `bash -c` is not read: there it is one argument of the shell that docker starts; the same operators outside the quotes
@@ -165,16 +165,16 @@ app container runs. When a later task fails, the `rescue` block imports `tasks/r
   so `docker ps >/tmp/x` or `a;b` is not found.
 - The block was not run against a server. Checked: `docker compose` starts an image from an ID in `APP_IMAGE`, and the
   variable wins over an env file that names another image (a throwaway project, two images).
-  The script `scripts/check-image-tag.sh` repeats the precedence on the real compose files. Not run: a real Docker, a
+  The command `npm run check:image-tag` repeats the precedence on the real compose files. Not run: a real Docker, a
   real health state, and the pull from `ghcr.io`.
 
 ### Images on the server and in `ghcr.io`
 
 - The earlier images stay in `ghcr.io`: no workflow in this repository deletes image tags there.
 - Each `deploy.yml` run and each run of the role `app` removes local images of `ghcr.io/apolenkov/memocards`. Both import
-  `tasks/trim_images.yml`. They keep the three newest by creation time (`image_keep_count`) and the image that ran before
+  `tasks/trim-images.yml`. They keep the three newest by creation time (`image_keep_count`) and the image that ran before
   the run. The role reads that image before `Deploy application services`. An image ID with several tags counts once. The
-  choice is the variable `images_to_remove` in `group_vars/all.yml`; `scripts/check-image-trim.sh` checks it.
+  choice is the variable `images_to_remove` in `group_vars/all.yml`; `npm run check:image-trim` checks it.
 - Docker refuses to remove an image that a running container uses. The playbook accepts that refusal (exit code 1),
   so a rollback to an old tag keeps the image it just started.
 - A rollback target older than the three newest has to be pulled from `ghcr.io`.
@@ -198,4 +198,4 @@ The playbook is run by hand before a first deployment; nothing in the repository
 ## Feature flags
 
 None. Behaviour that differs by environment is set with Spring profiles and environment variables
-(see `env.sample`).
+(see `.env.example`).

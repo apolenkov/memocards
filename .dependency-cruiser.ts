@@ -1,12 +1,15 @@
-// Rules of module dependencies for dependency-cruiser: shared script libraries sit below entry scripts and tests.
+// Rules of module dependencies for dependency-cruiser: the shared layers and the script libraries below entry scripts.
 import type { IConfiguration } from "dependency-cruiser";
+
+import { standardLayerRules } from "./standards/layout.ts";
 
 const config: IConfiguration = {
   forbidden: [
+    ...standardLayerRules,
     {
-      name: "no-circular",
+      name: "no-type-cycles",
       severity: "error",
-      comment: "Modules form no dependency cycles.",
+      comment: "Stricter than the standard: scripts form no cycles, not even through types.",
       from: {},
       to: { circular: true },
     },
@@ -14,15 +17,9 @@ const config: IConfiguration = {
       name: "libs-without-entries",
       severity: "error",
       comment: "Shared script libraries import only other shared libraries, not entries or tests.",
-      from: { path: "^scripts/lib-[^/]+\\.ts$" },
-      to: { path: "^scripts/(?!lib-)" },
-    },
-    {
-      name: "code-without-tests",
-      severity: "error",
-      comment: "Working code does not import a test.",
-      from: { pathNot: String.raw`\.test\.ts$` },
-      to: { path: String.raw`\.test\.ts$` },
+      from: { path: "^scripts/lib/", pathNot: "\\.test\\.ts$" },
+      // The fake docker lies next to its writer, but it is a program of its own.
+      to: { path: ["^scripts/(?!lib/)", "^scripts/lib/(?:fake-docker|[^/]+\\.test)\\.ts$"] },
     },
   ],
   options: {

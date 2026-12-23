@@ -22,7 +22,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   sign-in. `AuthServiceSessionIntegrationTest` checks the new id and the saved security context.
 - The login page shows one message for every failure; the reason goes to the audit log.
 - Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
-  default; `env.sample` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
+  default; `.env.example` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
   flag off later does not delete users that already exist. The production env template turns seeding on for the
   public demo stand and takes the passwords from the deployment secrets.
@@ -112,7 +112,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - No plaintext secrets in the repository. The deployment secrets belong in
   `infrastructure/ansible/secrets.yml.age`, encrypted with age; the private identity stays outside the repository. The file
   is added with the [one-time migration](../../infrastructure/ansible/README.md#one-time-migration-from-the-lost-ansible-vault). The app reads the values
-  from environment variables; `env.sample` lists the names.
+  from environment variables; `.env.example` lists the names.
 
 ## Dependencies
 

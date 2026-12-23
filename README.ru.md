@@ -31,7 +31,7 @@
 
 Порты и адаптеры. Сервисы зависят от интерфейсов репозиториев в `domain/port`, JDBC-адаптеры их реализуют.
 Домен не полностью свободен от фреймворка: порт карточек принимает `Pageable` из Spring, а доменные события
-наследуют `ApplicationEvent` ([ADR-0003](docs/architecture/adr/ADR-0003-vaadin-25-and-jdbctemplate.md)).
+наследуют `ApplicationEvent` ([ADR-0003](docs/architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md)).
 
 ```text
 views/ (Vaadin UI)
@@ -78,7 +78,7 @@ PostgreSQL (схема в db/migration, Flyway)
 ## Локальный запуск
 
 Демо-стенд выключен. Нужны JDK 21 (Temurin или `brew install openjdk@21`) и Docker с Docker Compose.
-Скриптам из `scripts/` нужен также Node.js (версия в `.nvmrc`).
+Скриптам из `scripts/` нужен также Node.js (версия в `.nvmrc`); проверки — команды npm из `package.json`, сценарии выкладки запускают через `node`.
 
 ### Демо одной командой
 
@@ -87,7 +87,7 @@ make demo         # PostgreSQL в Docker и приложение с демо-д�
 make demo-stop    # остановить контейнеры, том с данными остается
 ```
 
-Скрипт `scripts/demo.sh` создает `.env` из `env.sample`, если его нет, поднимает базу, собирает
+`make demo` создает `.env` из `.env.example`, если его нет, поднимает базу, собирает
 jar с production-сборкой интерфейса и печатает адрес и демо-логины, когда приложение готово.
 Первый запуск занимает несколько минут: Gradle скачивает зависимости и собирает фронтенд.
 Приложение останавливается по Ctrl+C.
@@ -97,13 +97,13 @@ jar с production-сборкой интерфейса и печатает адр
 ```bash
 git clone https://github.com/apolenkov/memocards.git
 cd memocards
-cp env.sample .env      # значения по умолчанию годятся для локальной машины
+cp .env.example .env      # значения по умолчанию годятся для локальной машины
 
 make start              # PostgreSQL 16 в Docker, порт 127.0.0.1:5432
 make dev                # ./gradlew bootRun с профилем dev
 ```
 
-Приложение откроется на http://localhost:8080. При `SEED_DEMO_DATA=true` (так в `env.sample`)
+Приложение откроется на http://localhost:8080. При `SEED_DEMO_DATA=true` (так в `.env.example`)
 создаются два пользователя: `user@example.com` / `user` и `admin@example.com` / `admin`.
 
 Приложение и база в контейнерах (`docker-compose.yml` + `docker-compose.dev.yml`):
@@ -137,7 +137,7 @@ make docker-stop
   непокрытые классы считаются нулём.
   У экранов Vaadin мало тестов, браузерных сквозных тестов нет.
 - Content-Security-Policy разрешает встроенные скрипты и `eval`: без них Vaadin Flow не работает.
-- Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `env.sample`
+- Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `.env.example`
   включено). Локально пароли `admin` и `user`, шаблон для production берет их из секретов деплоя.
 - Сброс пароля не завершает другие сессии пользователя.
 - Настройки тренировки (число карточек, порядок, направление) хранятся в сессии браузера и после выхода

@@ -172,10 +172,10 @@
   tags: [monitoring, deploy]
 
 # The waits below only record the state: the next tasks and the summary go on whatever the containers do. They share
-# tasks/wait_container.yml with deploy.yml (docker inspect without a shell, the state kept in wait_results). Both
+# tasks/wait-container.yml with deploy.yml (docker inspect without a shell, the state kept in wait_results). Both
 # containers have a healthcheck in docker-compose.infrastructure.yml, Traefik is read by its status.
 - name: Wait for Docker Socket Proxy to be ready (after deployment)
-  ansible.builtin.import_tasks: ../../../tasks/wait_container.yml
+  ansible.builtin.import_tasks: ../../../tasks/wait-container.yml
   vars:
     wait_container: memocards-docker-socket-proxy
     wait_retries: 15
@@ -185,7 +185,7 @@
   when: "'quick' not in ansible_run_tags"
 
 - name: Wait for Grafana to be ready (after deployment)
-  ansible.builtin.import_tasks: ../../../tasks/wait_container.yml
+  ansible.builtin.import_tasks: ../../../tasks/wait-container.yml
   vars:
     wait_container: memocards-grafana-prod
     wait_retries: 20
@@ -195,7 +195,7 @@
   when: "'quick' not in ansible_run_tags"
 
 - name: Wait for Traefik to be ready (check container status)
-  ansible.builtin.import_tasks: ../../../tasks/wait_container.yml
+  ansible.builtin.import_tasks: ../../../tasks/wait-container.yml
   vars:
     wait_container: memocards-traefik
     wait_field: status
