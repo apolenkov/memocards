@@ -6,6 +6,7 @@ your contributions are licensed under the same terms. Be respectful, patient and
 ## Setup
 
 You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
+The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
 
 ```bash
 git clone https://github.com/apolenkov/memocards.git

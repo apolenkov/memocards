@@ -26,6 +26,8 @@ pre-commit:
     yamllint:
       glob: "infrastructure/ansible/**/*.yml"
       run: npx --no-install yamllint {staged_files}
+    secrets:
+      run: gitleaks git --pre-commit --staged --no-banner --redact
 # Pre-push: every script of standards/checks.json by name, the tests and the style checks, within 1 minute.
 # A constant file keeps each job enabled when lefthook sees no push files (an empty commit, a branch that is
 # not checked out); the command ignores it.
