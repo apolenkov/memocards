@@ -215,6 +215,7 @@
     "lit": "$lit",
     "react": "$react",
     "react-dom": "$react-dom",
-    "react-router": "$react-router"
+    "react-router": "$react-router",
+    "deepmerge-ts": "8.0.2"
   }
 }
