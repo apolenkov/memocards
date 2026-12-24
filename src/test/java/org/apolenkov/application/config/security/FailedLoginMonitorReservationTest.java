@@ -1,5 +1,15 @@
 package org.apolenkov.application.config.security;
 
+import static org.apolenkov.application.testsupport.DocumentationAddresses.IPV4_LITERAL;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.IPV6_LITERAL;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.IPV6_LOOPBACK;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.MAPPED_IPV4_LITERAL;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_IPV6_NETWORK;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_IPV6_OTHER_NETWORK;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_IPV6_SAME_NETWORK;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_LINK_LOCAL;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RESERVATION_MAPPED_CLIENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
@@ -23,25 +33,6 @@ class FailedLoginMonitorReservationTest {
 
     private static final int LIMIT = 5;
 
-    // Documentation addresses (RFC 5737 for IPv4, RFC 3849 for IPv6)
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String CLIENT = "192.0.2.20";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String MAPPED_CLIENT = "::ffff:192.0.2.20";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String NETWORK_ADDRESS = "2001:db8:1:2:aaaa:bbbb:cccc:dddd";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String SAME_NETWORK_ADDRESS = "2001:db8:1:2:1111:2222:3333:4444";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String OTHER_NETWORK_ADDRESS = "2001:db8:1:3::1";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String LINK_LOCAL = "fe80::1";
-
     private FailedLoginMonitor monitor;
 
     @BeforeEach
@@ -60,39 +51,39 @@ class FailedLoginMonitorReservationTest {
     @DisplayName("Reserves sign-ins up to the limit, then refuses")
     void reservesUpToTheLimitThenRefuses() {
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            assertThat(monitor.tryStartAttempt(CLIENT)).isTrue();
+            assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isTrue();
         }
 
-        assertThat(monitor.tryStartAttempt(CLIENT)).isFalse();
+        assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isFalse();
     }
 
     @Test
     @DisplayName("A released reservation lets another sign-in start")
     void releasedReservationAllowsAnotherAttempt() {
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            monitor.tryStartAttempt(CLIENT);
+            monitor.tryStartAttempt(RESERVATION_CLIENT);
         }
 
-        monitor.finishAttempt(CLIENT);
+        monitor.finishAttempt(RESERVATION_CLIENT);
 
-        assertThat(monitor.tryStartAttempt(CLIENT)).isTrue();
+        assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isTrue();
     }
 
     @Test
     @DisplayName("Failures and sign-ins in progress share one limit")
     void failuresAndAttemptsInProgressShareTheLimit() {
-        recordFailures(CLIENT, 3);
+        recordFailures(RESERVATION_CLIENT, 3);
 
-        assertThat(monitor.tryStartAttempt(CLIENT)).isTrue();
-        assertThat(monitor.tryStartAttempt(CLIENT)).isTrue();
-        assertThat(monitor.tryStartAttempt(CLIENT)).isFalse();
+        assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isTrue();
+        assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isTrue();
+        assertThat(monitor.tryStartAttempt(RESERVATION_CLIENT)).isFalse();
     }
 
     @Test
     @DisplayName("A client with no failures and nothing in progress is forgotten")
     void clientWithNothingLeftIsForgotten() {
-        monitor.tryStartAttempt(CLIENT);
-        monitor.finishAttempt(CLIENT);
+        monitor.tryStartAttempt(RESERVATION_CLIENT);
+        monitor.finishAttempt(RESERVATION_CLIENT);
 
         final Map<?, ?> trackers = (Map<?, ?>) ReflectionTestUtils.getField(monitor, "failedLoginAttempts");
         assertThat(trackers).isEmpty();
@@ -101,47 +92,47 @@ class FailedLoginMonitorReservationTest {
     @Test
     @DisplayName("A client with failures is kept after its sign-in ends")
     void clientWithFailuresIsKept() {
-        recordFailures(CLIENT, 2);
-        monitor.tryStartAttempt(CLIENT);
-        monitor.finishAttempt(CLIENT);
+        recordFailures(RESERVATION_CLIENT, 2);
+        monitor.tryStartAttempt(RESERVATION_CLIENT);
+        monitor.finishAttempt(RESERVATION_CLIENT);
 
-        assertThat(monitor.failedAttemptsFrom(CLIENT)).isEqualTo(2);
+        assertThat(monitor.failedAttemptsFrom(RESERVATION_CLIENT)).isEqualTo(2);
     }
 
     @Test
     @DisplayName("IPv6 addresses of one /64 network share the count, another network does not")
     void ipv6AddressesOfOneNetworkShareTheCount() {
         for (int attempt = 0; attempt < LIMIT; attempt++) {
-            final String address = attempt % 2 == 0 ? NETWORK_ADDRESS : SAME_NETWORK_ADDRESS;
+            final String address = attempt % 2 == 0 ? RESERVATION_IPV6_NETWORK : RESERVATION_IPV6_SAME_NETWORK;
             assertThat(monitor.tryStartAttempt(address)).isTrue();
         }
 
-        assertThat(monitor.tryStartAttempt(NETWORK_ADDRESS)).isFalse();
-        assertThat(monitor.tryStartAttempt(SAME_NETWORK_ADDRESS)).isFalse();
-        assertThat(monitor.tryStartAttempt(OTHER_NETWORK_ADDRESS)).isTrue();
+        assertThat(monitor.tryStartAttempt(RESERVATION_IPV6_NETWORK)).isFalse();
+        assertThat(monitor.tryStartAttempt(RESERVATION_IPV6_SAME_NETWORK)).isFalse();
+        assertThat(monitor.tryStartAttempt(RESERVATION_IPV6_OTHER_NETWORK)).isTrue();
     }
 
     @Test
     @DisplayName("Failures from IPv6 addresses of one network are added up")
     void failuresFromOneIpv6NetworkAreAddedUp() {
-        recordFailures(NETWORK_ADDRESS, 2);
-        recordFailures(SAME_NETWORK_ADDRESS, 3);
+        recordFailures(RESERVATION_IPV6_NETWORK, 2);
+        recordFailures(RESERVATION_IPV6_SAME_NETWORK, 3);
 
-        assertThat(monitor.isBlocked(NETWORK_ADDRESS)).isTrue();
-        assertThat(monitor.isBlocked(OTHER_NETWORK_ADDRESS)).isFalse();
+        assertThat(monitor.isBlocked(RESERVATION_IPV6_NETWORK)).isTrue();
+        assertThat(monitor.isBlocked(RESERVATION_IPV6_OTHER_NETWORK)).isFalse();
     }
 
     @Test
     @DisplayName("Client keys: IPv4 as it is, IPv6 as its /64 network, mapped IPv4 as IPv4")
     void clientKeys() {
-        assertThat(FailedLoginMonitor.clientKey(CLIENT)).isEqualTo(CLIENT);
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_CLIENT)).isEqualTo(RESERVATION_CLIENT);
         assertThat(FailedLoginMonitor.clientKey("unknown")).isEqualTo("unknown");
-        assertThat(FailedLoginMonitor.clientKey(MAPPED_CLIENT)).isEqualTo(CLIENT);
-        assertThat(FailedLoginMonitor.clientKey(NETWORK_ADDRESS)).isEqualTo("20010db800010002/64");
-        assertThat(FailedLoginMonitor.clientKey(SAME_NETWORK_ADDRESS)).isEqualTo("20010db800010002/64");
-        assertThat(FailedLoginMonitor.clientKey(OTHER_NETWORK_ADDRESS)).isEqualTo("20010db800010003/64");
-        assertThat(FailedLoginMonitor.clientKey(LINK_LOCAL + "%eth0"))
-                .isEqualTo(FailedLoginMonitor.clientKey(LINK_LOCAL));
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_MAPPED_CLIENT)).isEqualTo(RESERVATION_CLIENT);
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_IPV6_NETWORK)).isEqualTo("20010db800010002/64");
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_IPV6_SAME_NETWORK)).isEqualTo("20010db800010002/64");
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_IPV6_OTHER_NETWORK)).isEqualTo("20010db800010003/64");
+        assertThat(FailedLoginMonitor.clientKey(RESERVATION_LINK_LOCAL + "%eth0"))
+                .isEqualTo(FailedLoginMonitor.clientKey(RESERVATION_LINK_LOCAL));
         assertThat(FailedLoginMonitor.clientKey("not:an:address")).isEqualTo("not:an:address");
         // Text that is not an address is kept as it is
         assertThat(FailedLoginMonitor.clientKey("cafe:babe:host.example")).isEqualTo("cafe:babe:host.example");
@@ -152,12 +143,11 @@ class FailedLoginMonitorReservationTest {
 
     @Test
     @DisplayName("Only text written as an IPv6 address is parsed, so a client address never reaches DNS")
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
     void onlyIpv6LiteralsAreParsed() {
-        assertThat(FailedLoginMonitor.isIpv6Literal("2001:db8::1")).isTrue();
-        assertThat(FailedLoginMonitor.isIpv6Literal("::1")).isTrue();
-        assertThat(FailedLoginMonitor.isIpv6Literal("::ffff:192.0.2.1")).isTrue();
-        assertThat(FailedLoginMonitor.isIpv6Literal("192.0.2.1")).isFalse();
+        assertThat(FailedLoginMonitor.isIpv6Literal(IPV6_LITERAL)).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal(IPV6_LOOPBACK)).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal(MAPPED_IPV4_LITERAL)).isTrue();
+        assertThat(FailedLoginMonitor.isIpv6Literal(IPV4_LITERAL)).isFalse();
         assertThat(FailedLoginMonitor.isIpv6Literal("not:an:address")).isFalse();
         assertThat(FailedLoginMonitor.isIpv6Literal("cafe:babe:host.example")).isFalse();
         assertThat(FailedLoginMonitor.isIpv6Literal(".:1")).isFalse();

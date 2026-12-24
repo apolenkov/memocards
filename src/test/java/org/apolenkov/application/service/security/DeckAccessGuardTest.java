@@ -16,6 +16,7 @@ import java.util.Set;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.domain.port.DeckRepository;
 import org.apolenkov.application.domain.usecase.UserUseCase;
+import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ class DeckAccessGuardTest {
     private static final long SECOND_OWN_DECK_ID = 11L;
     private static final long FOREIGN_DECK_ID = 20L;
     private static final long MISSING_DECK_ID = 30L;
+    private static final long CARD_ID = 100L;
 
     @Mock
     private DeckRepository deckRepository;
@@ -124,5 +126,40 @@ class DeckAccessGuardTest {
         assertThatCode(() -> guard.requireOwnedDecks(List.of())).doesNotThrowAnyException();
 
         verifyNoInteractions(deckRepository);
+    }
+
+    @Test
+    @DisplayName("Should return a card of an owned deck and accept it only in that deck")
+    void shouldAcceptCardOnlyInItsDeck() {
+        final Card card = new Card(CARD_ID, OWN_DECK_ID, "Front", "Back", null);
+        when(cardRepository.findById(CARD_ID)).thenReturn(Optional.of(card));
+        when(deckRepository.findByIdAndUserId(OWN_DECK_ID, OWNER_ID))
+                .thenReturn(Optional.of(new Deck(OWN_DECK_ID, OWNER_ID, "Own", "")));
+
+        assertThat(guard.requireOwnedCard(CARD_ID)).isSameAs(card);
+        assertThatCode(() -> guard.requireCardInOwnedDeck(OWN_DECK_ID, CARD_ID)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.requireCardInOwnedDeck(SECOND_OWN_DECK_ID, CARD_ID))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("Should refuse a missing card and a card of a foreign deck")
+    void shouldRefuseMissingAndForeignCard() {
+        when(cardRepository.findById(CARD_ID)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> guard.requireOwnedCard(CARD_ID)).isInstanceOf(AccessDeniedException.class);
+
+        when(cardRepository.findById(CARD_ID))
+                .thenReturn(Optional.of(new Card(CARD_ID, FOREIGN_DECK_ID, "Front", "Back", null)));
+        when(deckRepository.findByIdAndUserId(FOREIGN_DECK_ID, OWNER_ID)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> guard.requireOwnedCard(CARD_ID)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("Should accept only the id of the signed-in user")
+    void shouldAcceptOnlyCurrentUser() {
+        final long anotherUserId = OWNER_ID + 1;
+
+        assertThatCode(() -> guard.requireCurrentUser(OWNER_ID)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.requireCurrentUser(anotherUserId)).isInstanceOf(AccessDeniedException.class);
     }
 }

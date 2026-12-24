@@ -6,6 +6,8 @@ your contributions are licensed under the same terms. Be respectful, patient and
 ## Setup
 
 You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
+`npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` and Ansible: `ansible-core`
+on your PATH, or `uvx` or `pipx` to download it.
 The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
 
 ```bash
@@ -26,7 +28,8 @@ make dev              # the application with the dev profile
 ./gradlew integrationTest    # integration tests, needs Docker
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
-npm run check                # checks of the TypeScript scripts and the stylesheets
+./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
+npm run check                # TypeScript scripts, stylesheets and the deploy playbooks; needs Ansible
 ```
 
 ## Bugs and ideas
@@ -86,22 +89,12 @@ Fixes #58
 ## Pull requests
 
 1. Rebase your branch on `origin/master`.
-2. Run `./gradlew check`, and `npm run check` if you changed a script or a stylesheet.
-3. Before merge, if you changed sign-in, access rules or database migrations, run `./gradlew integrationTest` (needs
-   Docker).
-4. Before merge, if you changed `infrastructure/` or `scripts/`, run the delivery checks that `npm run check` leaves
-   out. They need ansible-core (on PATH, or downloaded by `uvx` or `pipx`); `check:image-tag` also needs Docker
-   Compose:
-
-   ```bash
-   npm run check:container-wait
-   npm run check:deploy-flow
-   npm run check:image-tag
-   npm run check:rollback
-   ```
-
-5. Update the README for user-facing changes and add screenshots for UI changes.
-6. Describe what changed and why, and link the issue.
+2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
+   `./gradlew integrationTest` (needs Docker) and `npm run check` (needs Ansible).
+3. Before merge, if you changed `infrastructure/` or `scripts/`, run `npm run check:image-tag` (needs Docker
+   Compose and Ansible; not part of `npm run check`).
+4. Update the README for user-facing changes and add screenshots for UI changes.
+5. Describe what changed and why, and link the issue.
 
 Keep build output and generated Vaadin frontend files out of the pull request. If you edited Markdown and have
 `slop-lint` on your PATH, run `make lint-docs DOC=path/to/file.md`; check the links and commands you changed.

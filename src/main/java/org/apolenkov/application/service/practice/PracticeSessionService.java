@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -42,11 +41,10 @@ public final class PracticeSessionService {
      * Creates a standalone service with a UTC clock and its own card-order generator.
      * Spring uses the constructor that accepts the application clock and generator.
      *
-     * @param useCase service for deck operations (non-null)
-     * @param cardUseCaseValue service for card operations (non-null)
-     * @param stats service for statistics recording (non-null)
-     * @param practiceSettings service for practice configuration (non-null)
-     * @throws IllegalArgumentException if any parameter is null
+     * @param useCase service for deck operations
+     * @param cardUseCaseValue service for card operations
+     * @param stats service for statistics recording
+     * @param practiceSettings service for practice configuration
      */
     public PracticeSessionService(
             final DeckUseCase useCase,
@@ -65,21 +63,8 @@ public final class PracticeSessionService {
             final Clock clockValue,
             final RandomGenerator cardOrderValue) {
 
-        if (useCase == null) {
-            throw new IllegalArgumentException("DeckUseCase cannot be null");
-        }
-        if (cardUseCaseValue == null) {
-            throw new IllegalArgumentException("CardUseCase cannot be null");
-        }
-        if (stats == null) {
-            throw new IllegalArgumentException("StatsUseCase cannot be null");
-        }
-        if (practiceSettings == null) {
-            throw new IllegalArgumentException("PracticeSettingsService cannot be null");
-        }
-
-        this.clock = Objects.requireNonNull(clockValue);
-        this.cardOrder = Objects.requireNonNull(cardOrderValue);
+        this.clock = clockValue;
+        this.cardOrder = cardOrderValue;
         this.deckUseCase = useCase;
         this.cardUseCase = cardUseCaseValue;
         this.statsService = stats;

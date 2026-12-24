@@ -1,5 +1,6 @@
 package org.apolenkov.application.config.security;
 
+import static org.apolenkov.application.testsupport.DocumentationAddresses.CONCURRENT_FAILURE_CLIENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Logger;
@@ -35,10 +36,6 @@ class FailedLoginMonitorTest {
     private static final int THREADS = 8;
     private static final int FAILURES_PER_THREAD = 25;
     private static final int MAX_FAILED_ATTEMPTS = 5;
-
-    // Documentation address (RFC 5737)
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String CLIENT = "192.0.2.10";
 
     private FailedLoginMonitor monitor;
     private Logger securityLogger;
@@ -77,14 +74,14 @@ class FailedLoginMonitorTest {
             }
         }
 
-        assertThat(monitor.failedAttemptsFrom(CLIENT)).isEqualTo(THREADS * FAILURES_PER_THREAD);
+        assertThat(monitor.failedAttemptsFrom(CONCURRENT_FAILURE_CLIENT)).isEqualTo(THREADS * FAILURES_PER_THREAD);
         assertThat(alerts.list).hasSize(1);
     }
 
     private Callable<Void> recordFailures(final CountDownLatch start) {
         return () -> {
             final MockHttpServletRequest request = new MockHttpServletRequest();
-            request.setRemoteAddr(CLIENT);
+            request.setRemoteAddr(CONCURRENT_FAILURE_CLIENT);
             RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
             try {
                 start.await();

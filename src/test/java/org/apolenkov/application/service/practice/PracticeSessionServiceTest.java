@@ -52,42 +52,6 @@ class PracticeSessionServiceTest {
         assertThat(sessionService).isNotNull();
     }
 
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    @Test
-    @DisplayName("Should throw exception for null DeckUseCase")
-    void shouldThrowExceptionForNullDeckUseCase() {
-        assertThatThrownBy(() -> new PracticeSessionService(null, cardUseCase, statsService, practiceSettingsService))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("DeckUseCase cannot be null");
-    }
-
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    @Test
-    @DisplayName("Should throw exception for null CardUseCase")
-    void shouldThrowExceptionForNullCardUseCase() {
-        assertThatThrownBy(() -> new PracticeSessionService(deckUseCase, null, statsService, practiceSettingsService))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("CardUseCase cannot be null");
-    }
-
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    @Test
-    @DisplayName("Should throw exception for null StatsUseCase")
-    void shouldThrowExceptionForNullStatsUseCase() {
-        assertThatThrownBy(() -> new PracticeSessionService(deckUseCase, cardUseCase, null, practiceSettingsService))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("StatsUseCase cannot be null");
-    }
-
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
-    @Test
-    @DisplayName("Should throw exception for null PracticeSettingsService")
-    void shouldThrowExceptionForNullPracticeSettingsService() {
-        assertThatThrownBy(() -> new PracticeSessionService(deckUseCase, cardUseCase, statsService, null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("PracticeSettingsService cannot be null");
-    }
-
     @Test
     @DisplayName("Should load deck by ID")
     void shouldLoadDeckById() {
@@ -347,7 +311,6 @@ class PracticeSessionServiceTest {
 
     @Test
     @DisplayName("Should refuse null session statistics")
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
     void shouldRefuseNullSessionStatistics() {
         sessionService = new PracticeSessionService(deckUseCase, cardUseCase, statsService, practiceSettingsService);
 

@@ -70,7 +70,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
 - `npm run check:container-wait`, `npm run check:rollback`, `npm run check:deploy-flow`,
-  `npm run check:monitoring-diagnostics` and `npm run check:command-shell-syntax` are steps of the same job. They are described under the automatic rollback.
+  `npm run check:monitoring-diagnostics` and `npm run check:command-shell-syntax` run in the same job, the first three inside `npm run check`. They are described under the automatic rollback.
 
 ## Rollback
 

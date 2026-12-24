@@ -10,7 +10,7 @@ Overview and local run: [README.md](README.md). Rules for code, tests, commits a
 src/main/java/org/apolenkov/application/
   views/           Vaadin screens
   service/         use cases, transactions, access checks
-  domain/, model/  ports, events, entities
+  domain/, model/  ports, use cases, events, entities
   infrastructure/  JDBC adapters, SQL
 src/main/resources/db/migration/  Flyway migrations
 src/test/                         unit and integration tests
@@ -23,9 +23,11 @@ standards/         copy of the shared code standard, verified by checksum
 ## Checks
 
 ```bash
+make verify                # everything below, before a merge
 ./gradlew check            # unit tests and static analysis
+./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker
-npm run check              # TypeScript scripts and stylesheets
+npm run check              # TypeScript scripts, stylesheets, deploy playbooks; needs Ansible
 ```
 
 Which of them and which delivery checks a change needs before merge:
