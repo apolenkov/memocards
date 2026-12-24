@@ -2,112 +2,66 @@ package org.apolenkov.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import org.apolenkov.application.config.CustomPostgreSQLContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * Dumps a database with one record in the custom format and restores it into a new empty database
- * of the same container, as the backup script and the restore steps do.
+ * Restores a dump of the application database into a new empty database of the same container,
+ * with the options and the gzip stream of the backup script and of the restore steps.
  */
 @DisplayName("Backup restore integration tests")
 class BackupRestoreIntegrationTest extends BaseIntegrationTest {
 
-    private static final String RECORD_LABEL = "restored";
+    private static final String EMAIL = "backup-restore@example.com";
+    private static final String MIGRATIONS = "SELECT version FROM flyway_schema_history ORDER BY installed_rank";
+    private static final String USERS = "SELECT name FROM users WHERE email = ?";
 
-    private CustomPostgreSQLContainer container;
-    private String sourceDatabase;
-    private String targetDatabase;
-    private String dumpFile;
+    private final String restoredDatabase =
+            "restored_" + UUID.randomUUID().toString().replace("-", "");
+
+    private final CustomPostgreSQLContainer container = CustomPostgreSQLContainer.getInstance();
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @BeforeEach
-    void createDatabases() throws SQLException {
-        container = CustomPostgreSQLContainer.getInstance();
-        sourceDatabase = newDatabase("backup_src");
-        targetDatabase = newDatabase("backup_dst");
-        dumpFile = "/tmp/" + sourceDatabase + ".dump";
-        execute(sourceDatabase, "CREATE TABLE sample (id integer PRIMARY KEY, label text NOT NULL)");
-        execute(sourceDatabase, "INSERT INTO sample (id, label) VALUES (1, '" + RECORD_LABEL + "')");
+    void prepare() {
+        jdbc.execute("CREATE DATABASE " + restoredDatabase);
+        jdbc.update("INSERT INTO users (email, name) VALUES (?, ?)", EMAIL, "Restored");
     }
 
     @AfterEach
-    void dropDatabases() throws SQLException {
-        dropDatabase(sourceDatabase);
-        dropDatabase(targetDatabase);
+    void cleanUp() {
+        jdbc.update("DELETE FROM users WHERE email = ?", EMAIL);
+        jdbc.execute("DROP DATABASE IF EXISTS " + restoredDatabase + " WITH (FORCE)");
     }
 
     @Test
-    @DisplayName("A custom-format pg_dump restores into a new empty database with the record intact")
-    void dumpRestoresRecord() throws Exception {
-        final var dump = container.execInContainer(
-                "pg_dump",
-                "-U",
-                container.getUsername(),
-                "-d",
-                sourceDatabase,
-                "--format=custom",
-                "--no-owner",
-                "--no-acl",
-                "-f",
-                dumpFile);
-        assertThat(dump.getExitCode()).as(dump.getStderr()).isZero();
+    @DisplayName("A dump of the migrated schema restores into an empty database with its data")
+    void dumpRestoresSchemaAndData() throws Exception {
+        final String user = container.getUsername();
 
-        final var restore = container.execInContainer(
-                "pg_restore",
-                "-U",
-                container.getUsername(),
-                "-d",
-                targetDatabase,
-                "--no-owner",
-                "--no-acl",
-                "--exit-on-error",
-                dumpFile);
-        assertThat(restore.getExitCode()).as(restore.getStderr()).isZero();
+        final var run = container.execInContainer(
+                "sh",
+                "-c",
+                "pg_dump -U " + user + " -d " + container.getDatabaseName()
+                        + " --format=custom --no-owner --no-acl | gzip | gunzip"
+                        + " | pg_restore -U " + user + " -d " + restoredDatabase
+                        + " --no-owner --no-acl --exit-on-error");
 
-        assertThat(labels(targetDatabase)).containsExactly(RECORD_LABEL);
-    }
-
-    private String newDatabase(final String prefix) throws SQLException {
-        final String name = prefix + "_" + UUID.randomUUID().toString().replace("-", "");
-        execute(container.getDatabaseName(), "CREATE DATABASE " + name);
-        return name;
-    }
-
-    private void dropDatabase(final String name) throws SQLException {
-        execute(container.getDatabaseName(), "DROP DATABASE IF EXISTS " + name + " WITH (FORCE)");
-    }
-
-    private void execute(final String database, final String sql) throws SQLException {
-        try (Connection connection = connect(database);
-                Statement statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
-    }
-
-    private List<String> labels(final String database) throws SQLException {
-        final List<String> result = new ArrayList<>();
-        try (Connection connection = connect(database);
-                Statement statement = connection.createStatement();
-                ResultSet rows = statement.executeQuery("SELECT label FROM sample ORDER BY id")) {
-            while (rows.next()) {
-                result.add(rows.getString(1));
-            }
-        }
-        return result;
-    }
-
-    private Connection connect(final String database) throws SQLException {
-        final String url = container.getJdbcUrl().replace("/" + container.getDatabaseName(), "/" + database);
-        return DriverManager.getConnection(url, container.getUsername(), container.getPassword());
+        assertThat(run.getExitCode()).as(run.getStderr()).isZero();
+        final String url = container.getJdbcUrl().replace("/" + container.getDatabaseName(), "/" + restoredDatabase);
+        final JdbcTemplate restored = new JdbcTemplate(new DriverManagerDataSource(url, user, container.getPassword()));
+        assertThat(restored.queryForList(MIGRATIONS, String.class))
+                .isNotEmpty()
+                .isEqualTo(jdbc.queryForList(MIGRATIONS, String.class));
+        assertThat(restored.queryForList(USERS, String.class, EMAIL)).containsExactly("Restored");
     }
 }

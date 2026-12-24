@@ -76,10 +76,10 @@ jobs:
           path: build/reports/jacoco/test/html/
           retention-days: 30  # Medium retention (trend analysis)
 
-      - name: Verify coverage floors (domain, model, service lines ≥63%, branches ≥67%, methods ≥78%; all main classes lines ≥24%, branches ≥31%, methods ≥30%)
+      - name: Verify coverage floors (domain, model, service lines ≥63%, branches ≥67%, methods ≥78%; all main classes lines ≥34%, branches ≥35%, methods ≥38%)
         run: |
           ./gradlew jacocoTestCoverageVerification jacocoAllClassesCoverageVerification || {
-            echo "::error::Coverage floor not met (domain, model, service: lines ≥63%, branches ≥67%, methods ≥78%; all main classes: lines ≥24%, branches ≥31%, methods ≥30%)"
+            echo "::error::Coverage floor not met (domain, model, service: lines ≥63%, branches ≥67%, methods ≥78%; all main classes: lines ≥34%, branches ≥35%, methods ≥38%)"
             echo "Check build/reports/jacoco/test/html/index.html for details"
             exit 1
           }

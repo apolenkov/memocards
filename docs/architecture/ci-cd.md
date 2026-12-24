@@ -24,6 +24,7 @@ The actions in the workflows are pinned to commit SHAs.
 ### Delivery checks
 
 The Compose job of `pr.yml` runs nine npm commands from `scripts/checks/`. They use fakes or throwaway files and reach no server.
+Three of them, `check:container-wait`, `check:rollback` and `check:deploy-flow`, are part of `npm run check`.
 While the workflow is disabled, run them on your computer with `npm run`.
 
 | Command | What it proves |

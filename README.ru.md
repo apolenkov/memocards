@@ -127,6 +127,7 @@ make docker-stop
 ./gradlew test              # модульные тесты и порог покрытия
 ./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
 ./gradlew check             # тесты и статический анализ
+make verify                 # всё, что нужно перед слиянием; нужны ещё Docker и Ansible
 ```
 
 ## Известные ограничения

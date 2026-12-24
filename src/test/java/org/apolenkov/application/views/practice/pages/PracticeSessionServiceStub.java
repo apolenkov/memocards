@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.practice;
+package org.apolenkov.application.views.practice.pages;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;

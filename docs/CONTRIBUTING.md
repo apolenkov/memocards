@@ -6,6 +6,8 @@ your contributions are licensed under the same terms. Be respectful, patient and
 ## Setup
 
 You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
+`npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` and Ansible: `ansible-core`
+on your PATH, or `uvx` or `pipx` to download it.
 The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
 
 ```bash
@@ -27,7 +29,7 @@ make dev              # the application with the dev profile
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
 ./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
-npm run check                # TypeScript scripts, stylesheets and the Docker-free delivery checks
+npm run check                # TypeScript scripts, stylesheets and the deploy playbooks; needs Ansible
 ```
 
 ## Bugs and ideas
@@ -88,9 +90,9 @@ Fixes #58
 
 1. Rebase your branch on `origin/master`.
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` (needs Docker) and `npm run check` (TypeScript scripts, stylesheets and the delivery checks that need no Docker).
+   `./gradlew integrationTest` (needs Docker) and `npm run check` (needs Ansible).
 3. Before merge, if you changed `infrastructure/` or `scripts/`, run `npm run check:image-tag` (needs Docker
-   Compose and ansible-core; not part of `npm run check`).
+   Compose and Ansible; not part of `npm run check`).
 4. Update the README for user-facing changes and add screenshots for UI changes.
 5. Describe what changed and why, and link the issue.
 

@@ -1,7 +1,9 @@
-package org.apolenkov.application.views.practice;
+package org.apolenkov.application.views.practice.pages;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vaadin.flow.component.Component;
@@ -13,14 +15,15 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.Location;
 import java.util.List;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.service.practice.PracticeSessionManager;
+import org.apolenkov.application.service.practice.PracticeSessionService;
 import org.apolenkov.application.testsupport.ComponentTree;
 import org.apolenkov.application.views.core.navigation.VaadinTestContext;
 import org.apolenkov.application.views.practice.components.PracticeUIStateManager;
 import org.apolenkov.application.views.practice.constants.PracticeConstants;
-import org.apolenkov.application.views.practice.pages.PracticeView;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +40,7 @@ class PracticeViewTest {
     private static final Card SECOND_CARD = new Card(2L, DECK_ID, "Front 2", "Back 2", "Example 2");
 
     private VaadinTestContext vaadin;
+    private PracticeSessionService sessionService;
 
     @BeforeEach
     void setUp() {
@@ -127,16 +131,20 @@ class PracticeViewTest {
                 .isFalse();
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_HARD_KEY)))
                 .isFalse();
+        verify(sessionService).recordSession(assertArg((SessionStatsDto stats) -> {
+            assertThat(stats.viewed()).isEqualTo(2);
+            assertThat(stats.correct()).isEqualTo(1);
+            assertThat(stats.hard()).isEqualTo(1);
+            assertThat(stats.knownCardIdsDelta()).containsExactly(FIRST_CARD.getId());
+            assertThat(stats.hardCardIds()).containsExactly(SECOND_CARD.getId());
+        }));
     }
 
     private PracticeView open(final List<Card> cards) {
         final Deck deck = new Deck(DECK_ID, USER_ID, DECK_TITLE, null);
+        sessionService = PracticeSessionServiceStub.over(deck, cards);
         final PracticeView view = new PracticeView(
-                PracticeSessionServiceStub.over(deck, cards),
-                new PracticeSessionManager(),
-                new PracticeUIStateManager(),
-                mock(),
-                mock());
+                sessionService, new PracticeSessionManager(), new PracticeUIStateManager(), mock(), mock());
         ReflectionTestUtils.invokeMethod(view, "init");
 
         final BeforeEvent event = mock(BeforeEvent.class);

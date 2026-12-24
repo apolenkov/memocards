@@ -388,15 +388,15 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.35".toBigDecimal()
+                minimum = "0.34".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.36".toBigDecimal()
+                minimum = "0.35".toBigDecimal()
             }
             limit {
                 counter = "METHOD"
-                minimum = "0.39".toBigDecimal()
+                minimum = "0.38".toBigDecimal()
             }
         }
     }

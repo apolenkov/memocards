@@ -2,7 +2,7 @@ package org.apolenkov.application.testsupport;
 
 /**
  * Client addresses for tests, taken from the documentation ranges of RFC 5737 (IPv4) and RFC 3849 (IPv6),
- * so a test never reaches a real host.
+ * so a test never reaches a real host. The loopback and link-local addresses stay inside the machine.
  */
 @SuppressWarnings("PMD.AvoidUsingHardCodedIP") // The constants are the documentation addresses themselves
 public final class DocumentationAddresses {

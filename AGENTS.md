@@ -23,9 +23,11 @@ standards/         copy of the shared code standard, verified by checksum
 ## Checks
 
 ```bash
+make verify                # everything below, before a merge
 ./gradlew check            # unit tests and static analysis
+./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker
-npm run check              # TypeScript scripts and stylesheets
+npm run check              # TypeScript scripts, stylesheets, deploy playbooks; needs Ansible
 ```
 
 Which of them and which delivery checks a change needs before merge:
