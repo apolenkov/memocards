@@ -8,7 +8,7 @@ APP_PORT := 8080
 # =============================================================================
 # PHONY TARGETS
 # =============================================================================
-.PHONY: help start stop restart logs erase clean test lint-docs check dev demo demo-stop status \
+.PHONY: help start stop restart logs erase clean test lint-docs check verify dev demo demo-stop status \
         docker docker-stop docker-logs docker-status infra-up infra-down infra-logs \
         infra-status stack-up stack-down stack-status jib jib-push docker-images docker-clean
 
@@ -76,8 +76,12 @@ lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=pa
 # =============================================================================
 # COMPREHENSIVE VERIFICATION
 # =============================================================================
-check: ## Run full verification (Spotless check, CSS lint, tests, coverage)
+check: ## Run full verification (Spotless, static analysis, tests, coverage)
 	$(GRADLE) check
+
+verify: ## Run all checks before merge (Gradle check, mutation test, integration tests, npm check)
+	$(GRADLE) check mutationTest integrationTest
+	npm run check
 
 # =============================================================================
 # DEVELOPMENT COMMANDS

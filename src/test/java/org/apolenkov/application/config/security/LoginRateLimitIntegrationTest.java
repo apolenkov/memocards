@@ -1,6 +1,11 @@
 package org.apolenkov.application.config.security;
 
 import static org.apolenkov.application.config.security.TogetherRunner.runTogether;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RATE_LIMIT_BURST_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RATE_LIMIT_COUNT_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RATE_LIMIT_FORM_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RATE_LIMIT_OTHER_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.RATE_LIMIT_PAGE_CLIENT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -35,23 +40,6 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
 
     private static final String PASSWORD = "Password-limit1";
     private static final String WRONG_PASSWORD = "wrong-password";
-
-    // Documentation addresses (RFC 5737), one per test, so the counts of different tests do not mix
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String FORM_CLIENT = "198.51.100.31";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String PAGE_CLIENT = "198.51.100.32";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String COUNT_CLIENT = "198.51.100.33";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String OTHER_CLIENT = "203.0.113.31";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String BURST_CLIENT = "198.51.100.34";
-
     private static final int BURST = 20;
 
     @Value("${app.security.max-failed-attempts:5}")
@@ -91,14 +79,15 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     void blockedAddressIsRefusedOtherAddressIsNot() throws Exception {
         final String email = newUser();
         for (int attempt = 0; attempt < maxFailedAttempts; attempt++) {
-            postLogin(FORM_CLIENT, email, WRONG_PASSWORD);
+            postLogin(RATE_LIMIT_FORM_CLIENT, email, WRONG_PASSWORD);
         }
-        assertThat(monitor.isBlocked(FORM_CLIENT)).isTrue();
+        assertThat(monitor.isBlocked(RATE_LIMIT_FORM_CLIENT)).isTrue();
 
-        mvc.perform(login(FORM_CLIENT, email, PASSWORD)).andExpect(unauthenticated());
-        mvc.perform(login(OTHER_CLIENT, email, PASSWORD)).andExpect(authenticated());
+        mvc.perform(login(RATE_LIMIT_FORM_CLIENT, email, PASSWORD)).andExpect(unauthenticated());
+        mvc.perform(login(RATE_LIMIT_OTHER_CLIENT, email, PASSWORD)).andExpect(authenticated());
 
-        assertThat(audit.messages()).anyMatch(line -> line.contains("Sign-in refused") && line.contains(FORM_CLIENT));
+        assertThat(audit.messages())
+                .anyMatch(line -> line.contains("Sign-in refused") && line.contains(RATE_LIMIT_FORM_CLIENT));
     }
 
     @Test
@@ -106,11 +95,11 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     void addressBelowLimitStillSignsIn() throws Exception {
         final String email = newUser();
         for (int attempt = 0; attempt < maxFailedAttempts - 1; attempt++) {
-            postLogin(COUNT_CLIENT, email, WRONG_PASSWORD);
+            postLogin(RATE_LIMIT_COUNT_CLIENT, email, WRONG_PASSWORD);
         }
-        assertThat(monitor.isBlocked(COUNT_CLIENT)).isFalse();
+        assertThat(monitor.isBlocked(RATE_LIMIT_COUNT_CLIENT)).isFalse();
 
-        mvc.perform(login(COUNT_CLIENT, email, PASSWORD)).andExpect(authenticated());
+        mvc.perform(login(RATE_LIMIT_COUNT_CLIENT, email, PASSWORD)).andExpect(authenticated());
     }
 
     @Test
@@ -118,7 +107,7 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     void loginPageRefusesBlockedAddress() {
         final String email = newUser();
         final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setRemoteAddr(PAGE_CLIENT);
+        request.setRemoteAddr(RATE_LIMIT_PAGE_CLIENT);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         for (int attempt = 0; attempt < maxFailedAttempts; attempt++) {
             assertThatThrownBy(() -> authService.authenticateAndPersist(email, WRONG_PASSWORD))
@@ -128,8 +117,9 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
         assertThatThrownBy(() -> authService.authenticateAndPersist(email, PASSWORD))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(monitor.failedAttemptsFrom(PAGE_CLIENT)).isEqualTo(maxFailedAttempts);
-        assertThat(audit.messages()).anyMatch(line -> line.contains("Sign-in refused") && line.contains(PAGE_CLIENT));
+        assertThat(monitor.failedAttemptsFrom(RATE_LIMIT_PAGE_CLIENT)).isEqualTo(maxFailedAttempts);
+        assertThat(audit.messages())
+                .anyMatch(line -> line.contains("Sign-in refused") && line.contains(RATE_LIMIT_PAGE_CLIENT));
         assertThat(audit.messages()).anyMatch(line -> line.contains("reason=ADDRESS_BLOCKED"));
     }
 
@@ -138,12 +128,12 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     void parallelBurstIsCutOff() throws Exception {
         final String email = newUser();
 
-        runTogether(BURST, () -> postLogin(BURST_CLIENT, email, WRONG_PASSWORD));
+        runTogether(BURST, () -> postLogin(RATE_LIMIT_BURST_CLIENT, email, WRONG_PASSWORD));
 
         // The requests start together, so they are admitted or refused before the first failure is recorded and the
         // count is the limit. The code does not rule out a few more: a reservation is released before the failure is
         // recorded, and a thread that starts in that moment is admitted too.
-        assertThat(monitor.failedAttemptsFrom(BURST_CLIENT)).isLessThanOrEqualTo(maxFailedAttempts * 2);
+        assertThat(monitor.failedAttemptsFrom(RATE_LIMIT_BURST_CLIENT)).isLessThanOrEqualTo(maxFailedAttempts * 2);
     }
 
     private String newUser() {

@@ -10,7 +10,7 @@ Overview and local run: [README.md](README.md). Rules for code, tests, commits a
 src/main/java/org/apolenkov/application/
   views/           Vaadin screens
   service/         use cases, transactions, access checks
-  domain/, model/  ports, events, entities
+  domain/, model/  ports, use cases, events, entities
   infrastructure/  JDBC adapters, SQL
 src/main/resources/db/migration/  Flyway migrations
 src/test/                         unit and integration tests

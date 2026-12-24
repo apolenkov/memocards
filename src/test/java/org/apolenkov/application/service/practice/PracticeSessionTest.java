@@ -97,7 +97,6 @@ class PracticeSessionTest {
         assertThat(updated.getIndex()).isZero(); // Should remain unchanged
     }
 
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
     @Test
     @DisplayName("Should throw exception for null state")
     void shouldThrowExceptionForNullState() {
@@ -110,7 +109,6 @@ class PracticeSessionTest {
                 .hasMessage("Session state cannot be null");
     }
 
-    @SuppressWarnings("DataFlowIssue") // Intentionally testing null validation
     @Test
     @DisplayName("Should throw exception for null data")
     void shouldThrowExceptionForNullData() {

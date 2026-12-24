@@ -1,5 +1,7 @@
 package org.apolenkov.application.config.security;
 
+import static org.apolenkov.application.testsupport.DocumentationAddresses.FAILED_LOGIN_FORM_CLIENT;
+import static org.apolenkov.application.testsupport.DocumentationAddresses.FAILED_LOGIN_PAGE_CLIENT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -30,13 +32,6 @@ class FailedLoginMonitorIntegrationTest extends BaseIntegrationTest {
     private static final String UNKNOWN_USER = "nobody@example.com";
     private static final String WRONG_PASSWORD = "wrong-password";
 
-    // Documentation addresses (RFC 5737), one per test, so the counts of different tests do not mix
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String FORM_LOGIN_CLIENT = "198.51.100.7";
-
-    @SuppressWarnings("PMD.AvoidUsingHardCodedIP")
-    private static final String LOGIN_PAGE_CLIENT = "198.51.100.8";
-
     @Autowired
     private WebApplicationContext context;
 
@@ -64,23 +59,23 @@ class FailedLoginMonitorIntegrationTest extends BaseIntegrationTest {
     @DisplayName("Each failed POST /login is counted once")
     void formLoginFailuresAreCounted() {
         for (int attempt = 0; attempt < 3; attempt++) {
-            postLogin(FORM_LOGIN_CLIENT);
+            postLogin(FAILED_LOGIN_FORM_CLIENT);
         }
 
-        assertThat(monitor.failedAttemptsFrom(FORM_LOGIN_CLIENT)).isEqualTo(3);
+        assertThat(monitor.failedAttemptsFrom(FAILED_LOGIN_FORM_CLIENT)).isEqualTo(3);
     }
 
     @Test
     @DisplayName("A failed sign-in on the login page is counted once")
     void loginPageFailureIsCountedOnce() {
         final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setRemoteAddr(LOGIN_PAGE_CLIENT);
+        request.setRemoteAddr(FAILED_LOGIN_PAGE_CLIENT);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
         assertThatThrownBy(() -> authService.authenticateAndPersist(UNKNOWN_USER, WRONG_PASSWORD))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(monitor.failedAttemptsFrom(LOGIN_PAGE_CLIENT)).isEqualTo(1);
+        assertThat(monitor.failedAttemptsFrom(FAILED_LOGIN_PAGE_CLIENT)).isEqualTo(1);
     }
 
     private void postLogin(final String address) {

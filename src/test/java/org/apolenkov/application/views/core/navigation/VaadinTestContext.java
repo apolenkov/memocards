@@ -70,7 +70,6 @@ public class VaadinTestContext implements AutoCloseable {
         responseMock.when(VaadinServletResponse::getCurrent).thenReturn(mockVaadinResponse);
     }
 
-    @SuppressWarnings("SameReturnValue")
     private Object setSessionAttribute(final InvocationOnMock invocation) {
         final String key = invocation.getArgument(0);
         final Object value = invocation.getArgument(1);

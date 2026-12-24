@@ -17,12 +17,8 @@ public class UserSettingsService {
      * Creates UserSettingsService with required repository dependency.
      *
      * @param repositoryValue repository for user settings operations
-     * @throws IllegalArgumentException if repository is null
      */
     public UserSettingsService(final UserSettingsRepository repositoryValue) {
-        if (repositoryValue == null) {
-            throw new IllegalArgumentException("UserSettingsRepository cannot be null");
-        }
         this.repository = repositoryValue;
     }
 

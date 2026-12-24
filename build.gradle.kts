@@ -302,6 +302,35 @@ tasks.register<Test>("integrationTest") {
     }
 }
 
+val pitestTool: Configuration = configurations.create("pitestTool")
+
+dependencies {
+    pitestTool("org.pitest:pitest-command-line:${providers.gradleProperty("pitestVersion").get()}")
+    pitestTool("org.pitest:pitest-junit5-plugin:${providers.gradleProperty("pitestJunit5PluginVersion").get()}")
+}
+
+// Changes the code one line at a time; the task fails when the unit tests notice too few of the changes.
+tasks.register<JavaExec>("mutationTest") {
+    group = JavaBasePlugin.VERIFICATION_GROUP
+    description = "Mutation test of the review schedule, the access rules and the password reset"
+    dependsOn(tasks.testClasses)
+    mainClass = "org.pitest.mutationtest.commandline.MutationCoverageReport"
+    classpath = pitestTool + sourceSets["test"].runtimeClasspath
+    val targets =
+        listOf("domain.schedule.SpacedRepetitionScheduler", "service.security.DeckAccessGuard", "service.security.PasswordResetService")
+            .map { "org.apolenkov.application.$it" }
+    args(
+        "--targetClasses=" + targets.joinToString(","),
+        "--targetTests=" + targets.joinToString(",") { "${it}Test" },
+        "--sourceDirs=" + file("src/main/java"),
+        "--reportDir=" + layout.buildDirectory.dir("reports/pitest").get(),
+        "--outputFormats=XML,HTML",
+        "--timestampedReports=false",
+        "--threads=2",
+        "--mutationThreshold=85",
+    )
+}
+
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
     reports {
@@ -359,15 +388,15 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.34".toBigDecimal()
-            }
-            limit {
-                counter = "BRANCH"
                 minimum = "0.35".toBigDecimal()
             }
             limit {
+                counter = "BRANCH"
+                minimum = "0.36".toBigDecimal()
+            }
+            limit {
                 counter = "METHOD"
-                minimum = "0.38".toBigDecimal()
+                minimum = "0.39".toBigDecimal()
             }
         }
     }
