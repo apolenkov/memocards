@@ -4,10 +4,14 @@
 
 | Workflow | File | Runs on | What it does |
 |----------|------|---------|--------------|
-| Pull Request Validation | `pr.yml` | manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job check the same PR head SHA as Dependency Review, regardless of the dispatch branch. The Compose job runs `npm run check`, `docker compose config` for the base, dev, prod and infrastructure compose files with `.env.example`, and the [delivery checks](#delivery-checks) |
+| Pull Request Validation | `pr.yml` | disabled on GitHub; once enabled, manual, with a pull request number | Dependency Review compares the selected PR’s base and head commits (fails on moderate findings, denies GPL-3.0 and AGPL-3.0 licenses). The Test Suite and Docker Compose job check the same PR head SHA as Dependency Review, regardless of the dispatch branch. The Compose job runs `npm run check`, `docker compose config` for the base, dev, prod and infrastructure compose files with `.env.example`, and the [delivery checks](#delivery-checks) |
 | CI | `ci.yml` | manual | The Test Suite |
 | Test Suite | `test.yml` | called by `pr.yml` and `ci.yml` | Three jobs: code quality, unit tests, integration tests |
 | Security Audit | `security.yml` | manual | OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json` (no key needed; a known vulnerability fails the run); a Trivy scan of the `latest` image: a HIGH or CRITICAL finding fails the run |
+
+`pr.yml` is disabled on GitHub. The commands of the Test Suite and of the delivery checks below run on your computer;
+Dependency Review runs only in this workflow. To run the workflow, enable it first: `gh workflow enable pr.yml`, then
+`gh workflow run pr.yml -f pr=<number>`.
 
 The jobs of the Test Suite:
 
@@ -20,6 +24,7 @@ The actions in the workflows are pinned to commit SHAs.
 ### Delivery checks
 
 The Compose job of `pr.yml` runs nine npm commands from `scripts/checks/`. They use fakes or throwaway files and reach no server.
+While the workflow is disabled, run them on your computer with `npm run`.
 
 | Command | What it proves |
 |--------|----------------|
