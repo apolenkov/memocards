@@ -29,13 +29,9 @@ public final class PracticeSessionManager {
      * Creates a new PracticeSessionManager with specified clock.
      *
      * @param clockValue the clock to use for time operations
-     * @throws IllegalArgumentException if clock is null
      */
     @Autowired
     public PracticeSessionManager(final Clock clockValue) {
-        if (clockValue == null) {
-            throw new IllegalArgumentException("Clock cannot be null");
-        }
         this.clock = clockValue;
     }
 

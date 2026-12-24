@@ -15,6 +15,10 @@ On the deck screen the "Practice due cards" button next to "Practice" (an item o
 
 ![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/task-1338-media/demo.gif)
 
+Compared with ready-made flashcard programs, Memocards is a small graduation project that you run yourself: there is no
+public demo stand, no mobile app and no offline mode, decks cannot be imported or exported, and the review intervals are
+the fixed steps above.
+
 ## Stack
 
 - Java 21, Spring Boot 4.2, Spring Security, `JdbcTemplate` with explicit SQL
@@ -24,7 +28,7 @@ On the deck screen the "Practice due cards" button next to "Practice" (an item o
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
 - On the server nginx terminates TLS in front of Traefik v3.8. Traefik v3.0 does not work with Docker Engine 29
-  (its Docker client is too old), so the compose file pins v3.8.0
+  (its Docker client is too old), so the compose file pins v3.8.2
 
 ## Architecture
 

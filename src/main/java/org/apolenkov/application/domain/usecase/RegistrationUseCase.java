@@ -1,11 +1,10 @@
-package org.apolenkov.application.service.user;
+package org.apolenkov.application.domain.usecase;
 
 /**
- * Service interface for user registration operations.
- * Provides abstraction for user registration regardless of persistence technology.
+ * Core business operations for user registration, independent of persistence technology.
  */
 @FunctionalInterface
-public interface RegistrationService {
+public interface RegistrationUseCase {
 
     /**
      * Registers a new user with the specified credentials.

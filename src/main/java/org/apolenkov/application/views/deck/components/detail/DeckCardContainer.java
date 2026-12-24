@@ -6,9 +6,9 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.shared.Registration;
 import java.util.function.Consumer;
-import org.apolenkov.application.domain.model.FilterOption;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
-import org.apolenkov.application.service.stats.StatsService;
+import org.apolenkov.application.model.FilterOption;
 import org.apolenkov.application.views.deck.components.grid.DeckCardList;
 import org.apolenkov.application.views.deck.components.grid.DeckSearchControls;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
@@ -25,7 +25,7 @@ public final class DeckCardContainer extends Composite<VerticalLayout> {
     private static final Logger LOGGER = LoggerFactory.getLogger(DeckCardContainer.class);
 
     // Dependencies
-    private final transient StatsService statsService;
+    private final transient StatsUseCase statsUseCase;
 
     // UI Components
     private final DeckSearchControls searchControls;
@@ -38,19 +38,19 @@ public final class DeckCardContainer extends Composite<VerticalLayout> {
     /**
      * Creates a new DeckCardContainer component.
      *
-     * @param statsServiceParam service for statistics tracking
+     * @param statsUseCaseParam service for statistics tracking
      * @param cardUseCaseParam use case for card operations
      * @param searchDebounceMs debouncing timeout for search field
      * @param pageSize number of items per page in card list
      */
     public DeckCardContainer(
-            final StatsService statsServiceParam,
+            final StatsUseCase statsUseCaseParam,
             final org.apolenkov.application.domain.usecase.CardUseCase cardUseCaseParam,
             final int searchDebounceMs,
             final int pageSize) {
-        this.statsService = statsServiceParam;
+        this.statsUseCase = statsUseCaseParam;
         this.searchControls = new DeckSearchControls(searchDebounceMs);
-        this.cardList = new DeckCardList(statsService, cardUseCaseParam, pageSize);
+        this.cardList = new DeckCardList(statsUseCase, cardUseCaseParam, pageSize);
         this.currentFilterOption = FilterOption.UNKNOWN_ONLY; // Default: hide known
     }
 
@@ -112,7 +112,7 @@ public final class DeckCardContainer extends Composite<VerticalLayout> {
     private void handleToggleKnown(final Card card) {
         if (currentDeckId != null) {
             // This saves one SQL query by checking and updating in single transaction
-            statsService.toggleCardKnown(currentDeckId, card.getId());
+            statsUseCase.toggleCardKnown(currentDeckId, card.getId());
 
             // Single refresh - cache auto-invalidated via ProgressChangedEvent
             // refreshStatusForCards() uses debouncing to prevent multiple redundant refreshes
@@ -138,7 +138,7 @@ public final class DeckCardContainer extends Composite<VerticalLayout> {
         if (currentDeckId != null) {
             LOGGER.debug("Resetting progress for deck {}", currentDeckId);
 
-            statsService.resetDeckProgress(currentDeckId);
+            statsUseCase.resetDeckProgress(currentDeckId);
 
             // Single refresh - cache auto-invalidated via ProgressChangedEvent
             cardList.refreshStatusForCards();

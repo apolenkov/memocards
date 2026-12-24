@@ -6,7 +6,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.apolenkov.application.domain.model.FilterOption;
 import org.apolenkov.application.domain.port.CardRepository;
 import org.apolenkov.application.infrastructure.repository.jdbc.dto.CardDto;
 import org.apolenkov.application.infrastructure.repository.jdbc.exception.CardPersistenceException;
@@ -14,6 +13,7 @@ import org.apolenkov.application.infrastructure.repository.jdbc.exception.CardRe
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.CardQueryBuilder;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.CardSqlQueries;
 import org.apolenkov.application.model.Card;
+import org.apolenkov.application.model.FilterOption;
 import org.apolenkov.application.service.stats.PaginationCountCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,15 +61,8 @@ public class CardJdbcAdapter implements CardRepository {
      *
      * @param jdbcTemplateValue the JdbcTemplate for database operations
      * @param paginationCountCacheValue cache for pagination COUNT queries
-     * @throws IllegalArgumentException if jdbcTemplate or the cache is null
      */
     public CardJdbcAdapter(final JdbcTemplate jdbcTemplateValue, final PaginationCountCache paginationCountCacheValue) {
-        if (jdbcTemplateValue == null) {
-            throw new IllegalArgumentException("JdbcTemplate cannot be null");
-        }
-        if (paginationCountCacheValue == null) {
-            throw new IllegalArgumentException("PaginationCountCache cannot be null");
-        }
         this.jdbcTemplate = jdbcTemplateValue;
         this.paginationCountCache = paginationCountCacheValue;
     }

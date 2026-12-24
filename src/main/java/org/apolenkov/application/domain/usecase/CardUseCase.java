@@ -3,8 +3,8 @@ package org.apolenkov.application.domain.usecase;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import org.apolenkov.application.domain.model.FilterOption;
 import org.apolenkov.application.model.Card;
+import org.apolenkov.application.model.FilterOption;
 import org.springframework.data.domain.Pageable;
 
 /**

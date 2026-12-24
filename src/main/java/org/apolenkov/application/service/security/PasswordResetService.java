@@ -50,7 +50,6 @@ public class PasswordResetService implements PasswordResetUseCase {
      * @param userUseCaseValue use case for user operations
      * @param passwordEncoderValue encoder for password hashing
      * @param notifierValue port that delivers the reset link to the account owner
-     * @throws IllegalArgumentException if any parameter is null
      */
     public PasswordResetService(
             final PasswordResetTokenRepository tokenRepositoryValue,
@@ -58,22 +57,6 @@ public class PasswordResetService implements PasswordResetUseCase {
             final UserUseCase userUseCaseValue,
             final PasswordEncoder passwordEncoderValue,
             final PasswordResetNotifier notifierValue) {
-        if (tokenRepositoryValue == null) {
-            throw new IllegalArgumentException("PasswordResetTokenRepository cannot be null");
-        }
-        if (userRepositoryValue == null) {
-            throw new IllegalArgumentException("UserRepository cannot be null");
-        }
-        if (userUseCaseValue == null) {
-            throw new IllegalArgumentException("UserUseCase cannot be null");
-        }
-        if (passwordEncoderValue == null) {
-            throw new IllegalArgumentException("PasswordEncoder cannot be null");
-        }
-        if (notifierValue == null) {
-            throw new IllegalArgumentException("PasswordResetNotifier cannot be null");
-        }
-
         this.tokenRepository = tokenRepositoryValue;
         this.userRepository = userRepositoryValue;
         this.userUseCase = userUseCaseValue;

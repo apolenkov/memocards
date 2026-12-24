@@ -13,8 +13,8 @@ import java.util.concurrent.TimeUnit;
 import org.apolenkov.application.BaseIntegrationTest;
 import org.apolenkov.application.domain.port.PasswordResetTokenRepository;
 import org.apolenkov.application.domain.usecase.PasswordResetUseCase;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.model.PasswordResetToken;
-import org.apolenkov.application.service.user.RegistrationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +38,7 @@ class PasswordResetIntegrationTest extends BaseIntegrationTest {
     private PasswordResetTokenRepository tokenRepository;
 
     @Autowired
-    private RegistrationService registrationService;
+    private RegistrationUseCase registrationUseCase;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -170,7 +170,7 @@ class PasswordResetIntegrationTest extends BaseIntegrationTest {
     }
 
     private String createUserWithToken(final String email) {
-        registrationService.register(email, "Reset user", OLD_PASSWORD);
+        registrationUseCase.register(email, "Reset user", OLD_PASSWORD);
         final Long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
         final String token = UUID.randomUUID().toString();
         tokenRepository.save(new PasswordResetToken(

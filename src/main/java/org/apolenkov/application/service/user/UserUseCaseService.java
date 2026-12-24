@@ -28,13 +28,9 @@ public class UserUseCaseService implements UserUseCase {
     /**
      * Creates a new UserUseCaseService with the required repository dependency.
      *
-     * @param userRepositoryValue the repository for user persistence operations (non-null)
-     * @throws IllegalArgumentException if userRepository is null
+     * @param userRepositoryValue the repository for user persistence operations
      */
     public UserUseCaseService(final UserRepository userRepositoryValue) {
-        if (userRepositoryValue == null) {
-            throw new IllegalArgumentException("UserRepository cannot be null");
-        }
         this.userRepository = userRepositoryValue;
     }
 

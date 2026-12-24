@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.Set;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.Deck;
-import org.apolenkov.application.service.stats.StatsService;
 import org.apolenkov.application.views.deck.cache.UserDecksCache;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -21,44 +21,28 @@ public class DeckListPresenter {
 
     private final DeckUseCase deckUseCase;
     private final CardUseCase cardUseCase;
-    private final StatsService statsService;
+    private final StatsUseCase statsUseCase;
     private final UserUseCase userUseCase;
     private final UserDecksCache decksCache;
 
     /**
      * Creates a new DeckListPresenter with the specified dependencies.
      *
-     * @param deckUseCaseParam the use case for deck operations (non-null)
-     * @param cardUseCaseParam the use case for card operations (non-null)
-     * @param statsServiceParam the service for statistics operations (non-null)
-     * @param userUseCaseParam the use case for user operations (non-null)
-     * @param decksCacheParam UI-scoped cache for decks (non-null, lazy-loaded)
-     * @throws IllegalArgumentException if any parameter is null
+     * @param deckUseCaseParam the use case for deck operations
+     * @param cardUseCaseParam the use case for card operations
+     * @param statsUseCaseParam the service for statistics operations
+     * @param userUseCaseParam the use case for user operations
+     * @param decksCacheParam UI-scoped cache for decks (lazy-loaded)
      */
     public DeckListPresenter(
             final DeckUseCase deckUseCaseParam,
             final CardUseCase cardUseCaseParam,
-            final StatsService statsServiceParam,
+            final StatsUseCase statsUseCaseParam,
             final UserUseCase userUseCaseParam,
             @Lazy final UserDecksCache decksCacheParam) {
-        if (deckUseCaseParam == null) {
-            throw new IllegalArgumentException("DeckUseCase cannot be null");
-        }
-        if (cardUseCaseParam == null) {
-            throw new IllegalArgumentException("CardUseCase cannot be null");
-        }
-        if (statsServiceParam == null) {
-            throw new IllegalArgumentException("StatsService cannot be null");
-        }
-        if (userUseCaseParam == null) {
-            throw new IllegalArgumentException("UserUseCase cannot be null");
-        }
-        if (decksCacheParam == null) {
-            throw new IllegalArgumentException("UserDecksCache cannot be null");
-        }
         this.deckUseCase = deckUseCaseParam;
         this.cardUseCase = cardUseCaseParam;
-        this.statsService = statsServiceParam;
+        this.statsUseCase = statsUseCaseParam;
         this.userUseCase = userUseCaseParam;
         this.decksCache = decksCacheParam;
     }
@@ -97,7 +81,7 @@ public class DeckListPresenter {
         final Map<Long, Long> deckSizes = cardUseCase.countByDeckIds(deckIds);
 
         // Step 2: Batch load known card IDs for all decks in single query
-        final Map<Long, Set<Long>> knownCardsByDeck = statsService.getKnownCardIdsBatch(deckIds);
+        final Map<Long, Set<Long>> knownCardsByDeck = statsUseCase.getKnownCardIdsBatch(deckIds);
 
         return decks.stream()
                 .map(deck -> toViewModel(deck, deckSizes, knownCardsByDeck))

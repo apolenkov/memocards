@@ -7,10 +7,11 @@
 ## Backups & Restore
 - Backups: daily full `pg_dump` at 02:00 (Ansible role `backup`). `cleanup-backups.sh` keeps daily copies
   for 7 days and removes any backup older than `backup_retention_days` (30).
-- Restore check: `verify-backup.sh` runs after each backup. Its `pg_restore --list` runs inside the database container on
-  the host path of the dump. The compose files do not mount that directory, so the call fails and the script falls
-  back to a check that the file is not empty and is gzip. It does not prove that the dump restores. To read the
-  archive, unpack it and list it: `gunzip -c <dump>.sql.gz | docker exec -i memocards-postgres-prod pg_restore --list`.
+- Restore check: `verify-backup.sh` runs after each backup. It tests the gzip file and lists the archive with
+  `pg_restore --list` inside the database container, which reads it from standard input. If either step fails, the
+  script exits with code 1; `backup-db.sh` then writes a warning to `backup.log`, keeps the file and still exits
+  with code 0. Listing the archive does not prove that the dump restores.
+  `scripts/checks/check-verify-backup.test.ts` covers the script with a fake docker.
 - The dumps are files in `backup_path` (`/opt/memocards/backups`) on the host, outside Docker.
   `playbooks/cleanup-docker.yml` deletes the database volume and every other volume of the project, but not these files
   (see [Cleaning a server](release-and-environments.md#cleaning-a-server-cleanup-dockeryml)).

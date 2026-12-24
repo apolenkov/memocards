@@ -16,4 +16,4 @@ For each finding, give its severity (`blocker`, `major`, `minor`, or `nit`), `fi
 
 ## Project checks
 
-Run `make test` from the repository root for Gradle unit tests. Use `make check` for the broader Gradle verification suite. See the Makefile for component-specific checks.
+Run `make test` from the repository root for Gradle unit tests and `make check` for `./gradlew check`. Neither checks the TypeScript scripts or the stylesheets: use `npm run check` for both. The steps that a change needs before merge are listed in [CONTRIBUTING.md](docs/CONTRIBUTING.md#pull-requests).

@@ -6,9 +6,7 @@ import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Hr;
-import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -18,7 +16,6 @@ import com.vaadin.flow.i18n.LocaleChangeEvent;
 import com.vaadin.flow.i18n.LocaleChangeObserver;
 import com.vaadin.flow.spring.annotation.UIScope;
 import org.apolenkov.application.config.constants.RouteConstants;
-import org.apolenkov.application.config.vaadin.VaadinApplicationShell;
 import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.apolenkov.application.views.practice.components.PracticeSettingsComponents;
 import org.apolenkov.application.views.practice.components.PracticeSettingsDialog;
@@ -47,11 +44,11 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MobileNavigationMenu.class);
 
-    private static final String ARIA_LABEL_ATTRIBUTE = "aria-label";
-    private static final String ROLE_ATTRIBUTE = "role";
-    private static final String BUTTON_ROLE = "button";
-    private static final String TABINDEX_ATTRIBUTE = "tabindex";
-    private static final String TABINDEX_VALUE = "0";
+    static final String ARIA_LABEL_ATTRIBUTE = "aria-label";
+    static final String ROLE_ATTRIBUTE = "role";
+    static final String BUTTON_ROLE = "button";
+    static final String TABINDEX_ATTRIBUTE = "tabindex";
+    static final String TABINDEX_VALUE = "0";
 
     private final transient TopMenuAuthService authService;
     private final transient TopMenuLogoutDialog logoutDialog;
@@ -151,7 +148,7 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
      */
     private void createAuthenticatedMenu(final Authentication auth) {
         // App title header
-        final Div header = createHeaderSection();
+        final Div header = createHeader();
         add(header);
 
         // User greeting
@@ -199,7 +196,7 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
      */
     private void createAnonymousMenu() {
         // App title header
-        final Div header = createHeaderSection();
+        final Div header = createHeader();
         add(header);
 
         final Hr divider1 = new Hr();
@@ -221,34 +218,15 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
     }
 
     /**
-     * Creates the header section with favicon, app title, and close button.
+     * Creates the header with the translated application title.
      *
      * @return configured header section
      */
-    private Div createHeaderSection() {
-        final Div header = new Div();
-        header.addClassName(CoreConstants.MOBILE_NAV_HEADER_CLASS);
-
-        // Left: Favicon + Title
-        final Div leftSection = new Div();
-        leftSection.addClassName(CoreConstants.MOBILE_NAV_HEADER_LEFT_CLASS);
-
-        final Image favicon = createFavicon();
-        leftSection.add(favicon);
-
-        final H4 title = new H4(getTranslation(CoreConstants.APP_TITLE_KEY));
-        title.addClassName(CoreConstants.MOBILE_NAV_TITLE_CLASS);
-        leftSection.add(title);
-
-        // Right: Close button
-        final Div rightSection = new Div();
-        rightSection.addClassName(CoreConstants.MOBILE_NAV_HEADER_RIGHT_CLASS);
-
-        final Button closeButton = createCloseButton();
-        rightSection.add(closeButton);
-
-        header.add(leftSection, rightSection);
-        return header;
+    private Div createHeader() {
+        return MobileNavigationHeader.create(
+                getTranslation(CoreConstants.APP_TITLE_KEY),
+                getTranslation(CoreConstants.NAVIGATION_CLOSE_MENU_KEY),
+                this::closeDrawer);
     }
 
     /**
@@ -450,41 +428,6 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         button.getElement().setAttribute(TABINDEX_ATTRIBUTE, TABINDEX_VALUE);
 
         return button;
-    }
-
-    /**
-     * Creates favicon image for header.
-     *
-     * @return configured favicon image
-     */
-    private Image createFavicon() {
-        final Image favicon = new Image();
-        favicon.setSrc(VaadinApplicationShell.ResourcePaths.FAVICON_SVG);
-        favicon.setAlt(getTranslation(CoreConstants.APP_TITLE_KEY));
-        favicon.addClassName(CoreConstants.MOBILE_NAV_FAVICON_CLASS);
-        return favicon;
-    }
-
-    /**
-     * Creates close button for header.
-     *
-     * @return configured close button
-     */
-    private Button createCloseButton() {
-        final Button closeButton =
-                ButtonHelper.createButton("", VaadinIcon.CLOSE, e -> closeDrawer(), ButtonVariant.LUMO_TERTIARY_INLINE);
-
-        closeButton.addClassName(CoreConstants.MOBILE_NAV_CLOSE_BUTTON_CLASS);
-        closeButton.getElement().setAttribute(CoreConstants.DATA_TEST_ID_ATTRIBUTE, CoreConstants.NAV_CLOSE_TEST_ID);
-
-        // Accessibility improvements
-        closeButton
-                .getElement()
-                .setAttribute(ARIA_LABEL_ATTRIBUTE, getTranslation(CoreConstants.NAVIGATION_CLOSE_MENU_KEY));
-        closeButton.getElement().setAttribute(ROLE_ATTRIBUTE, BUTTON_ROLE);
-        closeButton.getElement().setAttribute(TABINDEX_ATTRIBUTE, TABINDEX_VALUE);
-
-        return closeButton;
     }
 
     /**

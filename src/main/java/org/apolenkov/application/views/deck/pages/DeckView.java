@@ -4,7 +4,6 @@ import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
-import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.AfterNavigationEvent;
@@ -22,12 +21,13 @@ import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.config.ui.UIConfig;
 import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
-import org.apolenkov.application.service.stats.StatsService;
 import org.apolenkov.application.views.core.exception.EntityNotFoundException;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.deck.components.DeckDetailHeader;
+import org.apolenkov.application.views.deck.components.DeckLoadingState;
 import org.apolenkov.application.views.deck.components.detail.DeckCardContainer;
 import org.apolenkov.application.views.deck.components.dialogs.DeckCardDeleteDialog;
 import org.apolenkov.application.views.deck.components.dialogs.DeckCardDialog;
@@ -53,7 +53,7 @@ public class DeckView extends Composite<VerticalLayout>
     // Dependencies
     private final transient DeckUseCase deckUseCase;
     private final transient CardUseCase cardUseCase;
-    private final transient StatsService statsService;
+    private final transient StatsUseCase statsUseCase;
     private final transient UIConfig uiConfig;
 
     // State
@@ -76,17 +76,17 @@ public class DeckView extends Composite<VerticalLayout>
      *
      * @param deckUseCaseParam use case for deck operations
      * @param cardUseCaseParam use case for card operations
-     * @param statsServiceParam service for statistics tracking
+     * @param statsUseCaseParam service for statistics tracking
      * @param uiConfigParam UI configuration settings
      */
     public DeckView(
             final DeckUseCase deckUseCaseParam,
             final CardUseCase cardUseCaseParam,
-            final StatsService statsServiceParam,
+            final StatsUseCase statsUseCaseParam,
             final UIConfig uiConfigParam) {
         this.deckUseCase = deckUseCaseParam;
         this.cardUseCase = cardUseCaseParam;
-        this.statsService = statsServiceParam;
+        this.statsUseCase = statsUseCaseParam;
         this.uiConfig = uiConfigParam;
     }
 
@@ -112,7 +112,8 @@ public class DeckView extends Composite<VerticalLayout>
         getContent().add(content);
 
         // Show loading state initially
-        showLoadingState(content);
+        content.removeAll();
+        content.add(DeckLoadingState.create(getTranslation(DeckConstants.DECK_LOADING_STATE)));
     }
 
     /**
@@ -290,38 +291,6 @@ public class DeckView extends Composite<VerticalLayout>
     }
 
     /**
-     * Shows loading state while deck is being loaded.
-     *
-     * @param contentContainer the container where loading state will be displayed
-     */
-    private void showLoadingState(final VerticalLayout contentContainer) {
-        contentContainer.removeAll();
-
-        final VerticalLayout loadingContainer = new VerticalLayout();
-        loadingContainer.setSpacing(true);
-        loadingContainer.setWidthFull();
-        loadingContainer.addClassName(DeckConstants.CONTAINER_MD_CLASS);
-        loadingContainer.addClassName(DeckConstants.DECKS_SECTION_CLASS);
-        loadingContainer.addClassName(DeckConstants.SURFACE_PANEL_CLASS);
-        loadingContainer.setAlignItems(FlexComponent.Alignment.CENTER);
-
-        final VerticalLayout loadingSection = new VerticalLayout();
-        loadingSection.setSpacing(true);
-        loadingSection.setPadding(true);
-        loadingSection.setWidthFull();
-        loadingSection.addClassName(DeckConstants.DECK_VIEW_SECTION_CLASS);
-        loadingSection.addClassName(DeckConstants.SURFACE_PANEL_CLASS);
-        loadingSection.addClassName(DeckConstants.CONTAINER_MD_CLASS);
-
-        final H2 loadingTitle = new H2(getTranslation(DeckConstants.DECK_LOADING_STATE));
-        loadingTitle.addClassName(DeckConstants.DECK_VIEW_TITLE_CLASS);
-
-        loadingSection.add(loadingTitle);
-        loadingContainer.add(loadingSection);
-        contentContainer.add(loadingContainer);
-    }
-
-    /**
      * Creates the main deck content after successful deck loading.
      */
     private void createDeckContent() {
@@ -346,7 +315,7 @@ public class DeckView extends Composite<VerticalLayout>
         // Create components
         detailHeader = new DeckDetailHeader();
         cardContainer = new DeckCardContainer(
-                statsService,
+                statsUseCase,
                 cardUseCase,
                 uiConfig.search().debounceMs(),
                 uiConfig.pagination().pageSize());

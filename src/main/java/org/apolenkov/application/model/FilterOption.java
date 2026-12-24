@@ -1,4 +1,4 @@
-package org.apolenkov.application.domain.model;
+package org.apolenkov.application.model;
 
 /**
  * Filter option for card filtering by known/unknown status.

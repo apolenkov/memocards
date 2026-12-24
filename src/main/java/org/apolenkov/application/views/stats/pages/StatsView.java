@@ -17,9 +17,9 @@ import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.domain.port.StatsRepository;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.Deck;
-import org.apolenkov.application.service.stats.StatsService;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.deck.cache.UserDecksCache;
 import org.apolenkov.application.views.shared.base.BaseView;
@@ -49,7 +49,7 @@ public class StatsView extends BaseView implements AfterNavigationObserver {
     // Services
     private final transient DeckUseCase deckUseCase;
     private final transient UserUseCase userUseCase;
-    private final transient StatsService statsService;
+    private final transient StatsUseCase statsUseCase;
     private final transient UserDecksCache decksCache;
 
     // Data
@@ -67,17 +67,17 @@ public class StatsView extends BaseView implements AfterNavigationObserver {
      *
      * @param deckUseCaseParam service for deck operations
      * @param userUseCaseParam service for user operations
-     * @param statsServiceParam service for statistics and progress tracking
+     * @param statsUseCaseParam service for statistics and progress tracking
      * @param decksCacheParam UI-scoped cache for decks (lazy-loaded)
      */
     public StatsView(
             final DeckUseCase deckUseCaseParam,
             final UserUseCase userUseCaseParam,
-            final StatsService statsServiceParam,
+            final StatsUseCase statsUseCaseParam,
             @Lazy final UserDecksCache decksCacheParam) {
         this.deckUseCase = deckUseCaseParam;
         this.userUseCase = userUseCaseParam;
-        this.statsService = statsServiceParam;
+        this.statsUseCase = statsUseCaseParam;
         this.decksCache = decksCacheParam;
     }
 
@@ -152,7 +152,7 @@ public class StatsView extends BaseView implements AfterNavigationObserver {
         decks = decksCache.getDecks(userId, () -> deckUseCase.getDecksByUserId(userId));
 
         final List<Long> deckIds = decks.stream().map(Deck::getId).toList();
-        aggregates = statsService.getDeckAggregates(deckIds);
+        aggregates = statsUseCase.getDeckAggregates(deckIds);
     }
 
     /**
