@@ -1,4 +1,4 @@
-package org.apolenkov.application.service.seed.generator;
+package org.apolenkov.application.infrastructure.repository.jdbc.adapter;
 
 import java.sql.ResultSet;
 import java.sql.Timestamp;
@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import org.apolenkov.application.domain.port.SeedDataRepository;
 import org.apolenkov.application.infrastructure.repository.jdbc.batch.CardBatchOperations;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.DeckSqlQueries;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.NewsSqlQueries;
@@ -24,17 +25,18 @@ import org.springframework.jdbc.core.PreparedStatementCallback;
 import org.springframework.stereotype.Repository;
 
 /**
- * Repository for batch data operations used exclusively for seed/test data generation.
- * Separated from production repositories to avoid polluting domain layer with seed-specific methods.
+ * JDBC adapter for batch data operations used exclusively for seed/test data generation.
+ * Implements the {@link SeedDataRepository} port so that the seed generators in the
+ * service layer do not depend on JDBC classes.
  *
- * <p>This repository is only active in dev and test profiles and provides
+ * <p>This adapter is only active in dev and test profiles and provides
  * optimized batch insert operations for initial data loading.
  */
 @Repository
 @Profile({"dev", "test"})
-public class DataSeedRepository {
+public class SeedDataJdbcRepository implements SeedDataRepository {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DataSeedRepository.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(SeedDataJdbcRepository.class);
 
     private final JdbcTemplate jdbcTemplate;
     private final CardBatchOperations cardBatchOperations;
@@ -45,7 +47,7 @@ public class DataSeedRepository {
      * @param jdbcTemplateValue JDBC template for database operations
      * @param cardBatchOperationsValue helper for card batch operations
      */
-    public DataSeedRepository(
+    public SeedDataJdbcRepository(
             final JdbcTemplate jdbcTemplateValue, final CardBatchOperations cardBatchOperationsValue) {
         this.jdbcTemplate = jdbcTemplateValue;
         this.cardBatchOperations = cardBatchOperationsValue;
@@ -57,6 +59,7 @@ public class DataSeedRepository {
      * @param users collection of users to insert
      * @return list of saved users with generated IDs
      */
+    @Override
     public List<User> batchInsertUsers(final Collection<User> users) {
         if (users == null || users.isEmpty()) {
             return List.of();
@@ -127,6 +130,7 @@ public class DataSeedRepository {
      * @param decks collection of decks to insert
      * @return list of saved decks with generated IDs
      */
+    @Override
     public List<Deck> batchInsertDecks(final Collection<Deck> decks) {
         if (decks == null || decks.isEmpty()) {
             return List.of();
@@ -162,6 +166,7 @@ public class DataSeedRepository {
      *
      * @param cards collection of cards to insert
      */
+    @Override
     public void batchInsertCards(final Collection<Card> cards) {
         if (cards == null || cards.isEmpty()) {
             return;
@@ -177,6 +182,7 @@ public class DataSeedRepository {
      *
      * @param items collection of news items to insert
      */
+    @Override
     public void batchInsertNews(final Collection<News> items) {
         if (items == null || items.isEmpty()) {
             return;

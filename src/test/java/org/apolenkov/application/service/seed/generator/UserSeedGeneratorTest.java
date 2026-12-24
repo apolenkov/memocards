@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import org.apolenkov.application.domain.port.SeedDataRepository;
 import org.apolenkov.application.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class UserSeedGeneratorTest {
 
     @Mock
-    private DataSeedRepository seedRepository;
+    private SeedDataRepository seedRepository;
 
     @Mock
     private TransactionTemplate transactionTemplate;

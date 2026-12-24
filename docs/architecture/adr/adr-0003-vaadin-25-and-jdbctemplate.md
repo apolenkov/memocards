@@ -21,9 +21,9 @@ The ADR has to describe what the code does, so a reader does not look for reposi
 - `JdbcTemplate` with explicit SQL and bound parameters for all data access, behind the domain ports in
   `domain/port`. Batch writes use `JdbcTemplate.batchUpdate`.
 - Flyway owns the schema.
-- Two places use `JdbcTemplate` without a port: `service/seed/generator/DataSeedRepository` writes generated
-  load-test data (`dev` and `test` profiles only), and `config/init/ApplicationInitializer` runs `SELECT 1`
-  at startup to check the connection.
+- One place uses `JdbcTemplate` without a port: `config/init/ApplicationInitializer` runs `SELECT 1`
+  at startup to check the connection. Generated load-test data (`dev` and `test` profiles only) goes through
+  the `domain/port/SeedDataRepository` port.
 - `spring-data-commons` stays only for `Pageable` in the card port and use case. This ties them to a
   Spring type; we accept it because our own paging type would add code without changing behaviour.
 
