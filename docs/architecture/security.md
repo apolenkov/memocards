@@ -24,8 +24,9 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
   default; `.env.example` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
-  flag off later does not delete users that already exist. The production env template turns seeding on for the
-  public demo stand and takes the passwords from the deployment secrets.
+  flag off later does not delete users that already exist. The production env template still turns seeding on, as
+  set for the public demo stand, which is off now, and takes the passwords from the deployment secrets: a deploy
+  with this template creates the demo users again.
 
 ## Authorization
 
