@@ -127,7 +127,7 @@ make docker-stop
 ./gradlew test              # модульные тесты и порог покрытия
 ./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
 ./gradlew check             # тесты и статический анализ
-make verify                 # проверки перед слиянием; нужны ещё Docker и Ansible
+make verify                 # проверки перед слиянием; нужны ещё Docker, Ansible и age
 ```
 
 Изменениям в `infrastructure/` и `scripts/` нужен ещё `npm run check:image-tag`; полный список — в

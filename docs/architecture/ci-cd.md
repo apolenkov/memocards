@@ -24,8 +24,9 @@ The actions in the workflows are pinned to commit SHAs.
 ### Delivery checks
 
 The Compose job of `pr.yml` runs nine npm commands from `scripts/checks/`. They use fakes or throwaway files and reach no server.
-Three of them, `check:container-wait`, `check:rollback` and `check:deploy-flow`, are part of `npm run check`.
-While the workflow is disabled, run them on your computer with `npm run`.
+Eight of them, all except `check:image-tag`, are part of `npm run check`, so `make verify` runs them on your computer.
+`check:image-tag` needs `docker compose`, which `npm run check` does not need: while the workflow is disabled, run it
+on your computer with `npm run check:image-tag`.
 
 | Command | What it proves |
 |--------|----------------|

@@ -7,7 +7,8 @@ your contributions are licensed under the same terms. Be respectful, patient and
 
 You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
 `npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` and Ansible: `ansible-core`
-on your PATH, or `uvx` or `pipx` to download it.
+on your PATH, or `uvx` or `pipx` to download it. The check of the age-encrypted deploy path also needs `age` and
+`age-keygen`.
 The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
 
 ```bash
@@ -90,7 +91,7 @@ Fixes #58
 
 1. Rebase your branch on `origin/master`.
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` (needs Docker) and `npm run check` (needs Ansible).
+   `./gradlew integrationTest` (needs Docker) and `npm run check` (needs Ansible and age).
 3. Before merge, if you changed `infrastructure/` or `scripts/`, run `npm run check:image-tag` (needs Docker
    Compose and Ansible; not part of `npm run check`).
 4. Update the README for user-facing changes and add screenshots for UI changes.
