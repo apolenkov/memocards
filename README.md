@@ -135,8 +135,8 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
 - Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 63% of lines,
-  67% of branches and 78% of methods; a second gate keeps all main classes at 24% of lines,
-  31% of branches and 30% of methods, counting untested classes as zero.
+  67% of branches and 78% of methods; a second gate keeps all main classes at 34% of lines,
+  35% of branches and 38% of methods, counting untested classes as zero.
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords
