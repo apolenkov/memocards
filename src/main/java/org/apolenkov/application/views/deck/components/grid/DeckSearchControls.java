@@ -10,7 +10,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.shared.Registration;
 import java.util.Locale;
 import java.util.function.Consumer;
-import org.apolenkov.application.domain.model.FilterOption;
+import org.apolenkov.application.model.FilterOption;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
 
 /**

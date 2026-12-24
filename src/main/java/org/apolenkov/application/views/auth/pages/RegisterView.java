@@ -13,7 +13,7 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.domain.constants.BusinessConstants;
-import org.apolenkov.application.service.user.RegistrationService;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.views.auth.constants.AuthConstants;
 import org.apolenkov.application.views.auth.utils.PasswordValidator;
 import org.apolenkov.application.views.core.layout.PublicLayout;
@@ -33,7 +33,7 @@ public class RegisterView extends BaseView {
     /**
      * Registration service for handling user registration operations.
      */
-    private final transient RegistrationService registrationService;
+    private final transient RegistrationUseCase registrationUseCase;
 
     /**
      * Text field for user's full name input.
@@ -58,10 +58,10 @@ public class RegisterView extends BaseView {
     /**
      * Creates a new RegisterView with registration service dependency.
      *
-     * @param registrationServiceParam service for handling user registration
+     * @param registrationUseCaseParam service for handling user registration
      */
-    public RegisterView(final RegistrationService registrationServiceParam) {
-        this.registrationService = registrationServiceParam;
+    public RegisterView(final RegistrationUseCase registrationUseCaseParam) {
+        this.registrationUseCase = registrationUseCaseParam;
     }
 
     /**
@@ -338,6 +338,6 @@ public class RegisterView extends BaseView {
      */
     private void registerUser(final String username, final String rawPassword) {
         PasswordValidator.validateOrThrow(rawPassword);
-        registrationService.register(username, username, rawPassword);
+        registrationUseCase.register(username, username, rawPassword);
     }
 }

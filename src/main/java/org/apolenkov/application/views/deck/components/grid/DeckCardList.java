@@ -11,10 +11,10 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.apolenkov.application.domain.constants.BusinessConstants;
-import org.apolenkov.application.domain.model.FilterOption;
 import org.apolenkov.application.domain.usecase.CardUseCase;
+import org.apolenkov.application.domain.usecase.StatsUseCase;
 import org.apolenkov.application.model.Card;
-import org.apolenkov.application.service.stats.StatsService;
+import org.apolenkov.application.model.FilterOption;
 import org.springframework.data.domain.PageRequest;
 
 /**
@@ -25,7 +25,7 @@ import org.springframework.data.domain.PageRequest;
 public final class DeckCardList extends VerticalLayout {
 
     // Dependencies
-    private final transient StatsService statsService;
+    private final transient StatsUseCase statsUseCase;
     private final transient CardUseCase cardUseCase;
 
     // Configuration
@@ -60,13 +60,13 @@ public final class DeckCardList extends VerticalLayout {
     /**
      * Creates a new DeckCardList component with lazy loading.
      *
-     * @param statsServiceParam service for statistics tracking
+     * @param statsUseCaseParam service for statistics tracking
      * @param cardUseCaseParam use case for card operations
      * @param pageSizeParam number of items per page
      */
     public DeckCardList(
-            final StatsService statsServiceParam, final CardUseCase cardUseCaseParam, final int pageSizeParam) {
-        this.statsService = statsServiceParam;
+            final StatsUseCase statsUseCaseParam, final CardUseCase cardUseCaseParam, final int pageSizeParam) {
+        this.statsUseCase = statsUseCaseParam;
         this.cardUseCase = cardUseCaseParam;
         this.pageSize = pageSizeParam;
         this.currentFilter = new CardFilter(null, FilterOption.UNKNOWN_ONLY);
@@ -191,7 +191,7 @@ public final class DeckCardList extends VerticalLayout {
         }
 
         // Load known card IDs once for all cards (prevents N+50 cache hits)
-        final Set<Long> knownCardIds = currentDeckId != null ? statsService.getKnownCardIds(currentDeckId) : Set.of();
+        final Set<Long> knownCardIds = currentDeckId != null ? statsUseCase.getKnownCardIds(currentDeckId) : Set.of();
 
         // Clear existing cards and render mnew ones
         cardsContainer.removeAll();

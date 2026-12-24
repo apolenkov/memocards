@@ -26,7 +26,7 @@ make dev              # the application with the dev profile
 ./gradlew integrationTest    # integration tests, needs Docker
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
-npm run check                # checks of the TypeScript scripts
+npm run check                # checks of the TypeScript scripts and the stylesheets
 ```
 
 ## Bugs and ideas
@@ -67,7 +67,7 @@ static final String FIND_BY_ID = """
   authentication with a test for the other user's case.
 - There are no automated browser tests: run `make demo` and click through the page you changed.
 - The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
-  methods, or of all main classes below 24% of lines, 31% of branches or 30% of methods.
+  methods, or of all main classes below 34% of lines, 35% of branches or 38% of methods.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
 
 ## Commits
@@ -86,9 +86,22 @@ Fixes #58
 ## Pull requests
 
 1. Rebase your branch on `origin/master`.
-2. Run `./gradlew check`, and `npm run check` if you changed a script.
-3. Update the README for user-facing changes and add screenshots for UI changes.
-4. Describe what changed and why, and link the issue.
+2. Run `./gradlew check`, and `npm run check` if you changed a script or a stylesheet.
+3. Before merge, if you changed sign-in, access rules or database migrations, run `./gradlew integrationTest` (needs
+   Docker).
+4. Before merge, if you changed `infrastructure/` or `scripts/`, run the delivery checks that `npm run check` leaves
+   out. They need ansible-core (on PATH, or downloaded by `uvx` or `pipx`); `check:image-tag` also needs Docker
+   Compose:
+
+   ```bash
+   npm run check:container-wait
+   npm run check:deploy-flow
+   npm run check:image-tag
+   npm run check:rollback
+   ```
+
+5. Update the README for user-facing changes and add screenshots for UI changes.
+6. Describe what changed and why, and link the issue.
 
 Keep build output and generated Vaadin frontend files out of the pull request. If you edited Markdown and have
 `slop-lint` on your PATH, run `make lint-docs DOC=path/to/file.md`; check the links and commands you changed.

@@ -26,7 +26,7 @@ const TEST_SYNTAX = [
 export default defineConfig(
   {
     // Build output is local and never reaches Git.
-    ignores: ["**/.DS_Store", "node_modules/**", ".gradle/**", "build/**"],
+    ignores: ["**/.DS_Store", "node_modules/**", ".gradle/**", "build/**", "logs/**"],
   },
   {
     // The Vaadin build writes these files; they stay outside Git.

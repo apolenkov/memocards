@@ -2,6 +2,7 @@ package org.apolenkov.application.service.user;
 
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.domain.port.UserRepository;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Profile({"dev", "prod", "test"})
-public class JdbcRegistrationService implements RegistrationService {
+public class JdbcRegistrationService implements RegistrationUseCase {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JdbcRegistrationService.class);
     private static final Logger AUDIT_LOGGER = LoggerFactory.getLogger("org.apolenkov.application.audit");

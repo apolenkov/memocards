@@ -1,6 +1,6 @@
 package org.apolenkov.application.views.deck.components.grid;
 
-import org.apolenkov.application.domain.model.FilterOption;
+import org.apolenkov.application.model.FilterOption;
 
 /**
  * Filter for card data provider.

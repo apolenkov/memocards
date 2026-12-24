@@ -13,7 +13,7 @@
     "@rolldown/plugin-babel": "0.3.1",
     "@rollup/plugin-replace": "6.0.3",
     "@rollup/pluginutils": "5.5.1",
-    "@stylistic/stylelint-plugin": "6.0.1",
+    "@stylistic/stylelint-plugin": "6.0.2",
     "@types/node": "26.6.11",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -21,7 +21,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "cspell": "10.7.0",
     "dependency-cruiser": "18.9.1",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-node-test": "1.0.1",
     "eslint-plugin-functional": "10.0.1",
     "eslint-plugin-project-structure": "3.14.7",
@@ -30,10 +30,10 @@
     "eslint-plugin-sonarjs": "4.2.3",
     "jiti": "2.7.0",
     "jscpd": "5.4.3",
-    "knip": "6.54.0",
-    "lefthook": "2.3.2",
+    "knip": "6.56.2",
+    "lefthook": "2.3.3",
     "magic-string": "1.4.5",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "rollup-plugin-brotli": "3.1.0",
     "rollup-plugin-visualizer": "7.1.3",
     "strip-css-comments": "5.0.0",
@@ -42,7 +42,7 @@
     "stylelint-order": "9.0.0",
     "transform-ast": "2.4.4",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.75.0",
+    "typescript-eslint": "8.76.0",
     "vite": "8.3.8",
     "vite-plugin-checker": "1.0.0",
     "yaml-lint": "1.7.0"
@@ -66,7 +66,7 @@
     "unused": "knip --no-progress",
     "copies": "jscpd --config standards/jscpd.json --format typescript --reporters console scripts",
     "test": "node --test \"scripts/**/*.test.ts\"",
-    "check": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies && npm test",
+    "check": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies && npm run lint:css && npm test",
     "layers": "depcruise --config .dependency-cruiser.ts scripts",
     "check:ansible-age": "node scripts/checks/check-ansible-age.ts",
     "check:command-shell-syntax": "node scripts/checks/check-command-shell-syntax.ts",
@@ -138,7 +138,7 @@
       "vite": "8.3.8",
       "vite-plugin-checker": "1.0.0"
     },
-    "hash": "ff45f63fa308b40e8a7d4c921e0c48881b6d6aaf442c0e9fe06674767eaadf77"
+    "hash": "43dd406b91f031b4645056108f56ec52c43166447985fefa8c018801409d2db8"
   },
   "overrides": {
     "@vaadin/a11y-base": "25.3.7",

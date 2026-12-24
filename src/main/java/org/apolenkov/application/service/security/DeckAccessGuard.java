@@ -35,21 +35,11 @@ public class DeckAccessGuard {
      * @param deckRepositoryValue repository for deck lookups
      * @param cardRepositoryValue repository for card lookups
      * @param userUseCaseValue source of the authenticated user
-     * @throws IllegalArgumentException if any parameter is null
      */
     public DeckAccessGuard(
             final DeckRepository deckRepositoryValue,
             final CardRepository cardRepositoryValue,
             final UserUseCase userUseCaseValue) {
-        if (deckRepositoryValue == null) {
-            throw new IllegalArgumentException("DeckRepository cannot be null");
-        }
-        if (cardRepositoryValue == null) {
-            throw new IllegalArgumentException("CardRepository cannot be null");
-        }
-        if (userUseCaseValue == null) {
-            throw new IllegalArgumentException("UserUseCase cannot be null");
-        }
         this.deckRepository = deckRepositoryValue;
         this.cardRepository = cardRepositoryValue;
         this.userUseCase = userUseCaseValue;

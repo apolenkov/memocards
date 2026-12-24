@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.util.UUID;
 import org.apolenkov.application.BaseIntegrationTest;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.service.auth.AuthService;
-import org.apolenkov.application.service.user.RegistrationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -67,7 +67,7 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private RegistrationService registrationService;
+    private RegistrationUseCase registrationUseCase;
 
     private MockMvc mvc;
     private AuditLogCapture audit;
@@ -148,7 +148,7 @@ class LoginRateLimitIntegrationTest extends BaseIntegrationTest {
 
     private String newUser() {
         final String email = "limit-" + UUID.randomUUID() + "@example.com";
-        registrationService.register(email, "Limit user", PASSWORD);
+        registrationUseCase.register(email, "Limit user", PASSWORD);
         return email;
     }
 

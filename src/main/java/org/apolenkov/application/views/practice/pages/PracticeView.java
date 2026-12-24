@@ -26,6 +26,7 @@ import org.apolenkov.application.views.core.exception.EntityNotFoundException;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.practice.components.PracticeActions;
 import org.apolenkov.application.views.practice.components.PracticeCard;
+import org.apolenkov.application.views.practice.components.PracticeCompletion;
 import org.apolenkov.application.views.practice.components.PracticeCongratulations;
 import org.apolenkov.application.views.practice.components.PracticeDisplay;
 import org.apolenkov.application.views.practice.components.PracticeUIStateManager;
@@ -394,39 +395,9 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         LOGGER.debug("Completing practice session for deck {}", currentDeck.getId());
 
         sessionManager.recordAndPersist(session, sessionService);
-        showCompletionDisplay();
-        showCompletionButtons();
+        new PracticeCompletion(sessionService, practiceCard, practiceActions)
+                .show(currentDeck, session, this::handleRepeatPractice);
         session = null;
-    }
-
-    /**
-     * Shows completion display with session statistics.
-     */
-    private void showCompletionDisplay() {
-        final PracticeSessionService.SessionCompletionMetrics metrics =
-                sessionService.calculateCompletionMetrics(session);
-
-        practiceCard.displayCompletion(
-                currentDeck.getTitle(),
-                session.getCorrectCount(),
-                metrics.totalCards(),
-                session.getHardCount(),
-                metrics.sessionMinutes(),
-                metrics.avgSeconds());
-    }
-
-    /**
-     * Shows completion action buttons.
-     */
-    private void showCompletionButtons() {
-        final List<Card> failedCards = sessionService.getFailedCards(currentDeck.getId(), session.getFailedCardIds());
-
-        final Runnable repeatHandler = failedCards.isEmpty() ? null : () -> handleRepeatPractice(failedCards);
-
-        practiceActions.showCompletionButtons(
-                repeatHandler,
-                () -> NavigationHelper.navigateToDeck(currentDeck.getId()),
-                NavigationHelper::navigateToDecks);
     }
 
     /**

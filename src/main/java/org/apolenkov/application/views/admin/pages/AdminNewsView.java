@@ -15,8 +15,8 @@ import java.util.Locale;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.config.ui.UIConfig;
+import org.apolenkov.application.domain.usecase.NewsUseCase;
 import org.apolenkov.application.model.News;
-import org.apolenkov.application.service.news.NewsService;
 import org.apolenkov.application.views.admin.components.AdminNewsDeleteDialog;
 import org.apolenkov.application.views.admin.components.AdminNewsDialog;
 import org.apolenkov.application.views.admin.components.NewsContainer;
@@ -36,7 +36,7 @@ import org.apolenkov.application.views.shared.utils.NotificationHelper;
 public class AdminNewsView extends BaseView implements AfterNavigationObserver {
 
     // Dependencies
-    private final transient NewsService newsService;
+    private final transient NewsUseCase newsUseCase;
     private final transient UIConfig uiConfig;
 
     // UI Components
@@ -51,14 +51,9 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      *
      * @param service the service for news operations
      * @param uiConfigParam UI configuration settings
-     * @throws IllegalArgumentException if service is null
      */
-    public AdminNewsView(final NewsService service, final UIConfig uiConfigParam) {
-        if (service == null) {
-            throw new IllegalArgumentException("NewsService cannot be null");
-        }
-
-        this.newsService = service;
+    public AdminNewsView(final NewsUseCase service, final UIConfig uiConfigParam) {
+        this.newsUseCase = service;
         this.uiConfig = uiConfigParam;
     }
 
@@ -136,7 +131,7 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      */
     private void createNews(final String title, final String content, final String author) {
         try {
-            newsService.createNews(title, content, author);
+            newsUseCase.createNews(title, content, author);
             NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_CREATED_KEY));
         } catch (RuntimeException e) {
             NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY, e.getMessage()));
@@ -153,7 +148,7 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      */
     private void updateNews(final long id, final String title, final String content, final String author) {
         try {
-            newsService.updateNews(id, title, content, author);
+            newsUseCase.updateNews(id, title, content, author);
             NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_UPDATED_KEY));
         } catch (RuntimeException e) {
             NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY, e.getMessage()));
@@ -168,7 +163,7 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
     private void deleteNews(final News news) {
         final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(news, () -> {
             try {
-                newsService.deleteNews(news.getId());
+                newsUseCase.deleteNews(news.getId());
                 refreshNews("");
                 NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_DELETED_KEY));
             } catch (RuntimeException ex) {
@@ -188,7 +183,7 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      * @param query the search query to filter news by title, content, or author
      */
     private void refreshNews(final String query) {
-        final List<News> allNews = newsService.getAllNews();
+        final List<News> allNews = newsUseCase.getAllNews();
         final List<News> filteredNews = filterNews(allNews, query);
         newsContainer.refreshNews(filteredNews);
     }

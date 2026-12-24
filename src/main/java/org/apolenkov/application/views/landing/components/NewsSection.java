@@ -4,8 +4,8 @@ import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
+import org.apolenkov.application.domain.usecase.NewsUseCase;
 import org.apolenkov.application.model.News;
-import org.apolenkov.application.service.news.NewsService;
 import org.apolenkov.application.views.landing.constants.LandingConstants;
 
 /**
@@ -14,15 +14,15 @@ import org.apolenkov.application.views.landing.constants.LandingConstants;
  */
 public final class NewsSection extends Composite<Div> {
 
-    private final transient NewsService newsService;
+    private final transient NewsUseCase newsUseCase;
 
     /**
      * Creates a new NewsSection component.
      *
      * @param service service for retrieving news content
      */
-    public NewsSection(final NewsService service) {
-        this.newsService = service;
+    public NewsSection(final NewsUseCase service) {
+        this.newsUseCase = service;
     }
 
     @Override
@@ -58,7 +58,7 @@ public final class NewsSection extends Composite<Div> {
         final Div newsList = new Div();
         newsList.addClassName(LandingConstants.LANDING_NEWS_LIST_CLASS);
 
-        for (final News item : newsService.getAllNews()) {
+        for (final News item : newsUseCase.getAllNews()) {
             final Div card = createNewsCard(item);
             newsList.add(card);
         }

@@ -4,7 +4,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
 import org.apolenkov.application.config.constants.RouteConstants;
-import org.apolenkov.application.service.news.NewsService;
+import org.apolenkov.application.domain.usecase.NewsUseCase;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.landing.components.HeroSection;
 import org.apolenkov.application.views.landing.components.NewsSection;
@@ -20,15 +20,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class LandingView extends BaseView {
 
     // Dependencies
-    private final transient NewsService newsService;
+    private final transient NewsUseCase newsUseCase;
 
     /**
      * Creates a new LandingView with news service dependency.
      *
      * @param service service for retrieving and displaying news content
      */
-    public LandingView(final NewsService service) {
-        this.newsService = service;
+    public LandingView(final NewsUseCase service) {
+        this.newsUseCase = service;
     }
 
     /**
@@ -60,7 +60,7 @@ public class LandingView extends BaseView {
         final var auth = SecurityContextHolder.getContext().getAuthentication();
 
         final HeroSection heroSection = new HeroSection(auth);
-        final NewsSection newsSection = new NewsSection(newsService);
+        final NewsSection newsSection = new NewsSection(newsUseCase);
 
         add(heroSection, newsSection);
     }

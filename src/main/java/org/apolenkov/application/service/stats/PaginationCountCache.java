@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.apolenkov.application.domain.event.DeckModifiedEvent;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
-import org.apolenkov.application.domain.model.FilterOption;
+import org.apolenkov.application.model.FilterOption;
 import org.apolenkov.application.service.stats.event.CacheInvalidationEvent;
 import org.apolenkov.application.service.stats.metrics.CacheMetricsCollector;
 import org.slf4j.Logger;

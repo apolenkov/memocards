@@ -38,12 +38,8 @@ public class AuthService {
      * Creates a new AuthService with authentication configuration.
      *
      * @param authConfig Spring Security authentication configuration
-     * @throws IllegalArgumentException if authConfig is null
      */
     public AuthService(final AuthenticationConfiguration authConfig) {
-        if (authConfig == null) {
-            throw new IllegalArgumentException("AuthenticationConfiguration cannot be null");
-        }
         this.authenticationConfiguration = authConfig;
     }
 

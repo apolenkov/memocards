@@ -10,6 +10,8 @@ Open a private GitHub security advisory:
 
 https://github.com/apolenkov/memocards/security/advisories/new
 
+We acknowledge a report within 7 days.
+
 Do not disclose vulnerabilities in a public issue. Include the affected component, reproduction steps, impact, and a suggested fix when available.
 
 ## Security boundaries

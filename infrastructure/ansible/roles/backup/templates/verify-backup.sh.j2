@@ -23,20 +23,15 @@ if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
     exit 1
 fi
 
-# For custom format backups, use pg_restore --list to verify
-# This doesn't restore data, just validates the backup structure
-if docker exec "${DB_CONTAINER}" \
-    pg_restore --list --file=- "${BACKUP_FILE}" 2>/dev/null | head -n 1 > /dev/null; then
-    echo "✅ Backup file is valid (structure verified)"
+# The dump is a pg_dump custom format archive inside gzip (backup-db.sh). gzip -t reads the whole file, then
+# pg_restore --list reads the archive from standard input inside the container. Nothing is restored.
+# cat drains the rest of the stream, so gunzip is not cut off after pg_restore has read the table of contents.
+if gzip -t "${BACKUP_FILE}" &&
+    gunzip -c "${BACKUP_FILE}" |
+    docker exec -i "${DB_CONTAINER}" sh -c 'pg_restore --list >/dev/null && cat >/dev/null'; then
+    echo "✅ Backup file is valid (archive listed)"
     exit 0
-else
-    # Fallback: check if file is not empty and is gzipped
-    if [ -s "${BACKUP_FILE}" ] && file "${BACKUP_FILE}" | grep -q "gzip compressed"; then
-        echo "⚠️  Backup file exists but structure verification failed (file appears valid)"
-        exit 0
-    else
-        echo "❌ Backup file is invalid or corrupted"
-        exit 1
-    fi
 fi
 
+echo "❌ Backup verification failed: cannot read the archive ${BACKUP_FILE}"
+exit 1

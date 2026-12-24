@@ -65,12 +65,8 @@ public class UserJdbcAdapter implements UserRepository {
      * Creates adapter with JdbcTemplate dependency.
      *
      * @param jdbcTemplateValue the JdbcTemplate for database operations
-     * @throws IllegalArgumentException if jdbcTemplate is null
      */
     public UserJdbcAdapter(final JdbcTemplate jdbcTemplateValue) {
-        if (jdbcTemplateValue == null) {
-            throw new IllegalArgumentException("JdbcTemplate cannot be null");
-        }
         this.jdbcTemplate = jdbcTemplateValue;
     }
 

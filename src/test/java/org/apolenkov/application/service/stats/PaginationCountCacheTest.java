@@ -12,7 +12,7 @@ import org.apolenkov.application.domain.event.DeckModifiedEvent;
 import org.apolenkov.application.domain.event.DeckModifiedEvent.ModificationType;
 import org.apolenkov.application.domain.event.ProgressChangedEvent;
 import org.apolenkov.application.domain.event.ProgressChangedEvent.ChangeType;
-import org.apolenkov.application.domain.model.FilterOption;
+import org.apolenkov.application.model.FilterOption;
 import org.apolenkov.application.service.stats.metrics.CacheMetricsCollector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

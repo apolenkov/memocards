@@ -15,6 +15,10 @@ On the deck screen the "Practice due cards" button next to "Practice" (an item o
 
 ![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/task-1338-media/demo.gif)
 
+Compared with ready-made flashcard programs, Memocards is a small graduation project that you run yourself: there is no
+public demo stand, no mobile app and no offline mode, decks cannot be imported or exported, and the review intervals are
+the fixed steps above.
+
 ## Stack
 
 - Java 21, Spring Boot 4.2, Spring Security, `JdbcTemplate` with explicit SQL
@@ -24,7 +28,7 @@ On the deck screen the "Practice due cards" button next to "Practice" (an item o
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
 - Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
 - On the server nginx terminates TLS in front of Traefik v3.8. Traefik v3.0 does not work with Docker Engine 29
-  (its Docker client is too old), so the compose file pins v3.8.0
+  (its Docker client is too old), so the compose file pins v3.8.2
 
 ## Architecture
 
@@ -131,8 +135,8 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
 - Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 63% of lines,
-  67% of branches and 78% of methods; a second gate keeps all main classes at 24% of lines,
-  31% of branches and 30% of methods, counting untested classes as zero.
+  67% of branches and 78% of methods; a second gate keeps all main classes at 34% of lines,
+  35% of branches and 38% of methods, counting untested classes as zero.
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords

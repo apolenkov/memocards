@@ -9,6 +9,7 @@ import org.apolenkov.application.BaseIntegrationTest;
 import org.apolenkov.application.domain.port.PasswordResetTokenRepository;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.PasswordResetUseCase;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.model.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     private static final String PASSWORD = "Passw0rd-case";
 
     @Autowired
-    private RegistrationService registrationService;
+    private RegistrationUseCase registrationUseCase;
 
     @Autowired
     private UserRepository userRepository;
@@ -53,7 +54,7 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     void registeredAddressIsStoredInLowerCase() {
         final String local = "stored-" + UUID.randomUUID();
 
-        registrationService.register(local + "@Example.COM", "Case user", PASSWORD);
+        registrationUseCase.register(local + "@Example.COM", "Case user", PASSWORD);
 
         final String stored = jdbcTemplate.queryForObject(
                 "SELECT email FROM users WHERE lower(email) = ?", String.class, local + "@example.com");
@@ -64,7 +65,7 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     @DisplayName("The user is found by any spelling of the address")
     void userIsFoundByAnySpelling() {
         final String local = "found-" + UUID.randomUUID();
-        registrationService.register(local + "@example.com", "Case user", PASSWORD);
+        registrationUseCase.register(local + "@example.com", "Case user", PASSWORD);
         final long userId =
                 userRepository.findByEmail(local + "@example.com").orElseThrow().getId();
 
@@ -80,9 +81,9 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     @DisplayName("A second registration in another letter case is refused")
     void secondRegistrationInOtherCaseIsRefused() {
         final String local = "twice-" + UUID.randomUUID();
-        registrationService.register(local + "@example.com", "First", PASSWORD);
+        registrationUseCase.register(local + "@example.com", "First", PASSWORD);
 
-        assertThatThrownBy(() -> registrationService.register(local + "@EXAMPLE.com", "Second", PASSWORD))
+        assertThatThrownBy(() -> registrationUseCase.register(local + "@EXAMPLE.com", "Second", PASSWORD))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("User already exists");
 
@@ -106,7 +107,7 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     @DisplayName("Login works with any spelling and the account keeps its lower case name")
     void loginWorksWithAnySpelling() {
         final String local = "login-" + UUID.randomUUID();
-        registrationService.register(local + "@example.com", "Case user", PASSWORD);
+        registrationUseCase.register(local + "@example.com", "Case user", PASSWORD);
 
         final UserDetails details = userDetailsService.loadUserByUsername(local + "@EXAMPLE.COM");
 
@@ -118,7 +119,7 @@ class UserEmailCaseIntegrationTest extends BaseIntegrationTest {
     @DisplayName("A password reset request finds the account in any spelling of the address")
     void resetRequestFindsAccountInAnySpelling() {
         final String local = "reset-" + UUID.randomUUID();
-        registrationService.register(local + "@example.com", "Case user", PASSWORD);
+        registrationUseCase.register(local + "@example.com", "Case user", PASSWORD);
         final long userId =
                 userRepository.findByEmail(local + "@example.com").orElseThrow().getId();
 

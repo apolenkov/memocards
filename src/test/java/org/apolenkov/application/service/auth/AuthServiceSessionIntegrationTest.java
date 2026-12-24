@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
 import org.apolenkov.application.BaseIntegrationTest;
-import org.apolenkov.application.service.user.RegistrationService;
+import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,14 +33,14 @@ class AuthServiceSessionIntegrationTest extends BaseIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private RegistrationService registrationService;
+    private RegistrationUseCase registrationUseCase;
 
     private String email;
 
     @BeforeEach
     void setUp() {
         email = "session-" + UUID.randomUUID() + "@example.com";
-        registrationService.register(email, "Session user", PASSWORD);
+        registrationUseCase.register(email, "Session user", PASSWORD);
     }
 
     @AfterEach

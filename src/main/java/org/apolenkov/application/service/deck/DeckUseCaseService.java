@@ -40,7 +40,6 @@ public class DeckUseCaseService implements DeckUseCase {
      * @param validatorValue validator for input validation
      * @param eventPublisherValue event publisher for domain events
      * @param accessGuardValue guard that limits access to the owner of a deck
-     * @throws IllegalArgumentException if any parameter is null
      */
     public DeckUseCaseService(
             final DeckRepository deckRepositoryValue,
@@ -48,22 +47,6 @@ public class DeckUseCaseService implements DeckUseCase {
             final Validator validatorValue,
             final ApplicationEventPublisher eventPublisherValue,
             final DeckAccessGuard accessGuardValue) {
-        if (deckRepositoryValue == null) {
-            throw new IllegalArgumentException("DeckRepository cannot be null");
-        }
-        if (cardRepositoryValue == null) {
-            throw new IllegalArgumentException("CardRepository cannot be null");
-        }
-        if (validatorValue == null) {
-            throw new IllegalArgumentException("Validator cannot be null");
-        }
-        if (eventPublisherValue == null) {
-            throw new IllegalArgumentException("ApplicationEventPublisher cannot be null");
-        }
-        if (accessGuardValue == null) {
-            throw new IllegalArgumentException("DeckAccessGuard cannot be null");
-        }
-
         this.deckRepository = deckRepositoryValue;
         this.cardRepository = cardRepositoryValue;
         this.validator = validatorValue;
