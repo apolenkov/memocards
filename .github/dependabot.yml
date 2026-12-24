@@ -4,7 +4,8 @@ version: 2
 multi-ecosystem-groups:
   all-dependencies:
     schedule:
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
     open-pull-requests-limit: 2
 
 updates:
@@ -13,7 +14,8 @@ updates:
     multi-ecosystem-group: "all-dependencies"
     patterns: ["*"]
     schedule:
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
     cooldown:
       default-days: 7
     # Name-only ignores suppress version and security PRs. Upgrade the Gradle Vaadin
@@ -50,7 +52,8 @@ updates:
     multi-ecosystem-group: "all-dependencies"
     patterns: ["*"]
     schedule:
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
     cooldown:
       default-days: 7
     groups:
@@ -60,7 +63,8 @@ updates:
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
     cooldown:
       default-days: 7
     # Loki 3 needs a new storage schema on the server, and Promtail follows Loki: that is a planned migration.
@@ -79,7 +83,8 @@ updates:
     multi-ecosystem-group: "all-dependencies"
     patterns: ["*"]
     schedule:
-      interval: "monthly"
+      interval: "cron"
+      cronjob: "0 9 1,15 * *"
     cooldown:
       default-days: 7
     groups:
