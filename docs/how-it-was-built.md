@@ -15,7 +15,7 @@ the trailer, run `git log -i --grep='co-authored-by: claude'`.
 
 Most changes reach `master` through pull requests, merged from the author's account. The [review rules](../REVIEW.md) ask for
 a review in a fresh context, separate from the author, and for a model-authored change to be reviewed by a model from a
-different family, with at most three review rounds. Dependabot opens version updates once a month
+different family, with at most three review rounds. Dependabot opens version updates on the 1st and the 15th of each month
 ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 
 ## Decisions

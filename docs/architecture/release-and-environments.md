@@ -47,7 +47,7 @@ placeholder values, never their values. The one-time migration from the old Vaul
 - `make jib-push` builds the image with Jib and pushes it to `ghcr.io/apolenkov/memocards`. The pipeline does not
   build or push (see [ci-cd.md](ci-cd.md)).
 - `make jib-push` refuses a working tree with changed tracked files: the version would end in `-dirty`.
-  `npm run check:jib-push` checks this: run it on your computer. The `pr.yml` job that also runs it is disabled on GitHub.
+  `npm run check:jib-push` checks this: it is part of `npm run check`. The `pr.yml` job that also runs it is disabled on GitHub.
 - Jib tags the image `latest`, the project version (from `git describe` on the last `v*` tag) and, when
   `GITHUB_SHA` is set, the short commit id. `latest` moves with every push, so only the version and
   commit tags identify one build.
@@ -65,12 +65,12 @@ placeholder values, never their values. The one-time migration from the old Vaul
   the template with Ansible and lets `docker compose` resolve the image of the app service. The cases combine `app_image`
   and `app_version`, among them a digest, a registry with a port, and tags with dots and hyphens. It also checks that
   `APP_IMAGE` in the process environment outranks the `.env` file, which the automatic rollback relies on.
-- `npm run check:image-trim` is a step of the same job. It evaluates the choice of the local images that `deploy.yml`
+- `npm run check:image-trim` is a step of the same job and part of `npm run check`. It evaluates the choice of the local images that `deploy.yml`
   and the role `app` remove, for sample outputs of `docker images`. It runs the shared tasks `tasks/trim-images.yml`
   against a fake docker and checks which images `docker rmi` gets. An `image_keep_count` below 1 or not a number never
   selects the newest image.
 - `npm run check:container-wait`, `npm run check:rollback`, `npm run check:deploy-flow`,
-  `npm run check:monitoring-diagnostics` and `npm run check:command-shell-syntax` run in the same job, the first three inside `npm run check`. They are described under the automatic rollback.
+  `npm run check:monitoring-diagnostics` and `npm run check:command-shell-syntax` run in the same job, all inside `npm run check`. They are described under the automatic rollback.
 
 ## Rollback
 

@@ -66,7 +66,7 @@
     "unused": "knip --no-progress",
     "copies": "jscpd --config standards/jscpd.json --format typescript --reporters console scripts",
     "test": "node --test \"scripts/**/*.test.ts\"",
-    "check": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies && npm run lint:css && npm run check:container-wait && npm run check:rollback && npm run check:deploy-flow && npm test",
+    "check": "npm run standards:verify && npm run typecheck && npm run lint && npm run format && npm run spell && npm run layers && npm run ls-lint && npm run unused && npm run copies && npm run lint:css && npm run check:container-wait && npm run check:rollback && npm run check:deploy-flow && npm run check:ansible-age && npm run check:jib-push && npm run check:image-trim && npm run check:monitoring-diagnostics && npm run check:command-shell-syntax && npm test",
     "layers": "depcruise --config .dependency-cruiser.ts scripts",
     "check:ansible-age": "node scripts/checks/check-ansible-age.ts",
     "check:command-shell-syntax": "node scripts/checks/check-command-shell-syntax.ts",

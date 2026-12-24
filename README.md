@@ -125,7 +125,7 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 ./gradlew test              # unit tests and the coverage gate
 ./gradlew integrationTest   # integration tests, needs Docker (Testcontainers)
 ./gradlew check             # unit tests and static analysis
-make verify                 # checks before merge; also needs Docker and Ansible
+make verify                 # checks before merge; also needs Docker, Ansible and age
 ```
 
 Changes to `infrastructure/` or `scripts/` also need `npm run check:image-tag`; the full list is in
