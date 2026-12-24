@@ -49,7 +49,7 @@ services:
 
   traefik:
     # v3.0 cannot talk to Docker Engine 29 and later: its Docker client asks for API 1.24, which the engine refuses.
-    image: ${TRAEFIK_IMAGE:-traefik:v3.8.0}
+    image: ${TRAEFIK_IMAGE:-traefik:v3.8.2}
     container_name: ${TRAEFIK_CONTAINER_NAME:-memocards-traefik}
     profiles:
       - prod
@@ -109,7 +109,7 @@ services:
       - "traefik.http.middlewares.traefik-basicauth.basicauth.usersfile=/etc/traefik/.htpasswd"
 
   prometheus:
-    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.16.0}
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0}
     container_name: ${PROMETHEUS_CONTAINER_NAME:-memocards-prometheus}
     profiles:
       - prod
@@ -203,7 +203,7 @@ services:
       - "traefik.http.services.alertmanager.loadbalancer.server.port=9093"
 
   loki:
-    image: ${LOKI_IMAGE:-grafana/loki:2.9.8}
+    image: ${LOKI_IMAGE:-grafana/loki:3.7.11}
     container_name: ${LOKI_CONTAINER_NAME:-memocards-loki}
     profiles:
       - prod
@@ -231,7 +231,7 @@ services:
       - JAEGER_AGENT_HOST=localhost
 
   promtail:
-    image: ${PROMTAIL_IMAGE:-grafana/promtail:2.9.8}
+    image: ${PROMTAIL_IMAGE:-grafana/promtail:3.6.8}
     container_name: ${PROMTAIL_CONTAINER_NAME:-memocards-promtail}
     profiles:
       - prod
@@ -267,7 +267,7 @@ services:
         condition: service_healthy
 
   grafana:
-    image: ${GRAFANA_IMAGE:-grafana/grafana:13.3.2}
+    image: ${GRAFANA_IMAGE:-grafana/grafana:13.4.0}
     container_name: ${GRAFANA_CONTAINER_NAME:-memocards-grafana}
     profiles:
       - prod
