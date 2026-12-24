@@ -117,7 +117,7 @@ class CacheMetricsCollectorTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly")
+    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly") // Forces a GC to prove the gauge keeps its value
     @DisplayName("Should report the latest cache size and keep the gauge after GC")
     void shouldReportLatestCacheSizeAfterGc() {
         // When: two updates with different sizes

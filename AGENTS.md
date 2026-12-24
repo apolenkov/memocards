@@ -23,7 +23,7 @@ standards/         copy of the shared code standard, verified by checksum
 ## Checks
 
 ```bash
-make verify                # everything below, before a merge
+make verify                # everything below; infrastructure/ and scripts/ also need npm run check:image-tag
 ./gradlew check            # unit tests and static analysis
 ./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker

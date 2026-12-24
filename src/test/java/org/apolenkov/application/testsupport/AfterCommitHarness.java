@@ -27,7 +27,7 @@ public final class AfterCommitHarness implements AutoCloseable {
      *
      * @param listeners objects with event listener methods
      */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked") // Listener classes are known only at runtime
     public AfterCommitHarness(final Object... listeners) {
         context.registerBean(TransactionalEventListenerFactory.class);
         for (int i = 0; i < listeners.length; i++) {

@@ -2,6 +2,7 @@
 
 Для релизов указаны время публикации и коммит тега.
 
+- 2026-12-24 12:09:33 UTC · `refs/tags/demo-media` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
 - 2026-12-10 15:33:19 UTC · `refs/tags/v0.10.0` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
 - 2026-12-10 09:10:57 UTC · `refs/tags/task-1338-media` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
 - 2026-11-18 18:32:47 UTC · `refs/tags/v0.9.1` (`f2e45afaac7bee5705e251514beb235c16b55bc0`) · GitHub Releases · автор релиза
