@@ -167,8 +167,7 @@ class UserSeedGeneratorTest {
         final int totalUsers = 15;
         final int batchSize = 10;
 
-        @SuppressWarnings("unchecked")
-        final ArgumentCaptor<List<User>> usersCaptor = ArgumentCaptor.forClass(List.class);
+        final ArgumentCaptor<List<User>> usersCaptor = ArgumentCaptor.captor();
 
         when(seedRepository.batchInsertUsers(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
