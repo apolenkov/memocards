@@ -6,9 +6,9 @@ your contributions are licensed under the same terms. Be respectful, patient and
 ## Setup
 
 You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
-`npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` and Ansible: `ansible-core`
-on your PATH, or `uvx` or `pipx` to download it. The check of the age-encrypted deploy path also needs `age` and
-`age-keygen`.
+`npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` with PyYAML and Ansible:
+`ansible-core` on your PATH, or `uvx` or `pipx` to download it. The check of the age-encrypted deploy path also needs
+`age` and `age-keygen`.
 The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
 
 ```bash
@@ -30,7 +30,7 @@ make dev              # the application with the dev profile
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
 ./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
-npm run check                # TypeScript scripts, stylesheets and the deploy playbooks; needs Ansible
+npm run check                # TypeScript scripts, stylesheets and the deploy playbooks; needs Ansible and age
 ```
 
 ## Bugs and ideas

@@ -101,17 +101,15 @@ jobs:
       - name: Install npm dependencies for the check scripts
         run: npm ci
 
-      # Also runs the container waits, the rollback and the whole deploy.yml against a fake docker.
-      - name: Check the scripts, the stylesheets and the deploy playbooks
-        run: npm run check
-
-      # npm run check:ansible-age proves the age round trip with a throwaway key; it does not need the real
-      # identity or the real secrets.
+      # npm run check includes check:ansible-age, which proves the age round trip with a throwaway key; it does not
+      # need the real identity or the real secrets.
       - name: Install age and PyYAML
         run: sudo apt-get update && sudo apt-get install -y age python3-yaml
 
-      - name: Check the age-encrypted deployment path
-        run: npm run check:ansible-age
+      # Also runs the container waits, the rollback, the whole deploy.yml against a fake docker and the
+      # age-encrypted deployment path.
+      - name: Check the scripts, the stylesheets and the deploy playbooks
+        run: npm run check
 
       - name: Validate docker-compose.yml
         run: |
@@ -144,24 +142,7 @@ jobs:
       # Renders env.prod.j2 with Ansible and resolves the image of the app service with docker compose.
       # Ansible is taken from the PATH of the runner; the script falls back to uvx or pipx if it is missing.
       # A pinned version or a rollback tag that is lost on the way fails the job.
+      # The other check scripts run inside npm run check above and have no step of their own; check:image-tag is
+      # the only one that npm run check does not include.
       - name: Check that the image tag reaches docker compose
         run: npm run check:image-tag
-
-      # make jib-push must refuse a working tree with changed tracked files, which would publish a "-dirty" tag.
-      - name: Check that jib-push refuses a changed working tree
-        run: npm run check:jib-push
-
-      # Evaluates the choice of the local images that deploy.yml removes, for sample outputs of docker images.
-      # The newest images by creation time and the image that ran before the deploy must stay.
-      - name: Check which local images deploy removes
-        run: npm run check:image-trim
-
-      # Runs the waits and the summary of the monitoring role, and the whole diagnostics.yml, against a fake docker: the
-      # states of the containers, the logs, the environment and the listening port must reach the output.
-      - name: Check the monitoring waits and diagnostics.yml against a fake docker
-        run: npm run check:monitoring-diagnostics
-
-      # The command module starts no shell: $(...), || and 2> in a command task reach the program as arguments. A shell
-      # task that uses bash syntax needs executable: /bin/bash, because without it Ansible runs dash.
-      - name: Check that command and shell tasks match the module that runs them
-        run: npm run check:command-shell-syntax
