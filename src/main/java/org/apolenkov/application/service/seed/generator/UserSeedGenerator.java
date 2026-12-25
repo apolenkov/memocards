@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.apolenkov.application.domain.port.SeedDataRepository;
 import org.apolenkov.application.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +28,7 @@ public class UserSeedGenerator {
         "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis"
     };
 
-    private final DataSeedRepository seedRepository;
+    private final SeedDataRepository seedRepository;
     private final TransactionTemplate transactionTemplate;
     private final SecureRandom random = new SecureRandom();
 
@@ -38,7 +39,7 @@ public class UserSeedGenerator {
      * @param transactionTemplateValue transaction template for TX control
      */
     public UserSeedGenerator(
-            final DataSeedRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
+            final SeedDataRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
         this.seedRepository = seedRepositoryValue;
         this.transactionTemplate = transactionTemplateValue;
     }

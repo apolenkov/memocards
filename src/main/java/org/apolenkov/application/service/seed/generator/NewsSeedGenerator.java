@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import org.apolenkov.application.domain.port.SeedDataRepository;
 import org.apolenkov.application.model.News;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,7 @@ public class NewsSeedGenerator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NewsSeedGenerator.class);
 
-    private final DataSeedRepository seedRepository;
+    private final SeedDataRepository seedRepository;
     private final TransactionTemplate transactionTemplate;
 
     /**
@@ -31,7 +32,7 @@ public class NewsSeedGenerator {
      * @param transactionTemplateValue transaction template for TX control
      */
     public NewsSeedGenerator(
-            final DataSeedRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
+            final SeedDataRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
         this.seedRepository = seedRepositoryValue;
         this.transactionTemplate = transactionTemplateValue;
     }

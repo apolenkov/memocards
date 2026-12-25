@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import org.apolenkov.application.domain.port.SeedDataRepository;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.User;
@@ -46,7 +47,7 @@ public class DeckAndCardSeedGenerator {
         "Unit tests, Integration tests, E2E testing"
     };
 
-    private final DataSeedRepository seedRepository;
+    private final SeedDataRepository seedRepository;
     private final TransactionTemplate transactionTemplate;
     private final SecureRandom random = new SecureRandom();
 
@@ -57,7 +58,7 @@ public class DeckAndCardSeedGenerator {
      * @param transactionTemplateValue transaction template for TX control
      */
     public DeckAndCardSeedGenerator(
-            final DataSeedRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
+            final SeedDataRepository seedRepositoryValue, final TransactionTemplate transactionTemplateValue) {
         this.seedRepository = seedRepositoryValue;
         this.transactionTemplate = transactionTemplateValue;
     }
