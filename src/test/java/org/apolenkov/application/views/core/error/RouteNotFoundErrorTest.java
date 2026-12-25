@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasText;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
@@ -15,6 +16,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.ErrorParameter;
 import com.vaadin.flow.router.NotFoundException;
+import com.vaadin.flow.server.VaadinSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.apolenkov.application.testsupport.ComponentTree;
@@ -80,12 +82,19 @@ class RouteNotFoundErrorTest {
     }
 
     @Test
-    @DisplayName("The back button never sends the visitor to the home page")
-    void backButtonDoesNotGoHome() {
+    @DisplayName("The back button goes back in the browser history, not to the home page")
+    void backButtonGoesBackInHistory() {
         try (MockedStatic<NavigationHelper> navigation = mockStatic(NavigationHelper.class)) {
             final RouteNotFoundError view = initialized();
+            final UI ui = new UI();
+            ui.getInternals().setSession(mock(VaadinSession.class));
+            ui.add(view);
 
             ComponentTree.click(buttons(view).get(1));
+            ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
+
+            assertThat(ui.getInternals().dumpPendingJavaScriptInvocations())
+                    .anyMatch(call -> call.getInvocation().getExpression().contains("history.back"));
 
             navigation.verify(NavigationHelper::navigateToHome, never());
         }
