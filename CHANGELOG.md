@@ -4,7 +4,6 @@
 
 - 2026-12-24 12:09:33 UTC · `refs/tags/demo-media` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
 - 2026-12-10 15:33:19 UTC · `refs/tags/v0.10.0` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
-- 2026-12-10 09:10:57 UTC · `refs/tags/task-1338-media` (`9ca98d4faf268abb09b3c1cd41aaf2961d469f1b`) · GitHub Releases · автор релиза
 - 2026-11-18 18:32:47 UTC · `refs/tags/v0.9.1` (`f2e45afaac7bee5705e251514beb235c16b55bc0`) · GitHub Releases · автор релиза
 - 2026-11-18 18:32:46 UTC · `refs/tags/v0.9.0` (`3c0be29b1b68a97226be5ee9213a0f9e5ea4dd4a`) · GitHub Releases · автор релиза
 - 2026-11-18 18:32:44 UTC · `refs/tags/v0.8.1` (`0ad77a9d5682ac7b964756d0b111f344ffaee212`) · GitHub Releases · автор релиза
