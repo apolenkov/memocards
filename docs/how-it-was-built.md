@@ -1,6 +1,6 @@
 # How this project is built
 
-Русская версия: [how-it-was-built.ru.md](how-it-was-built.ru.md).
+Russian version: [how-it-was-built.ru.md](how-it-was-built.ru.md).
 
 ## Who does what
 

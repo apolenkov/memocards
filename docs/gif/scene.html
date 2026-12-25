@@ -1,0 +1,328 @@
+<!doctype html>
+<!--
+  Scene for docs/gif/overview.gif (README demo). Stylized explainer, not an app screen.
+  Exactly four sense-frames, each with a words caption, no empty frame between them:
+  1 why: "Words you learn stay in memory"; 2 a word card with "Show answer"; 3 the translation,
+  answered Know / Hard (captions from messages_en.properties, practice.*); 4 known words come back less often: 1, 3, 7 days (intervals from
+  SpacedRepetitionScheduler.INTERVAL_DAYS). Wide 960x540, every frame fills the canvas.
+  Each phase is static once shown, so a frame can be captured anywhere inside its phase.
+  Frames are captured by opening this file with a #t=<ms> hash (or calling window.seek(ms))
+  from agent-browser and stitched with ffmpeg (each frame held 3.5 s, 14 s total), so
+  everything is driven by seek() only.
+-->
+<meta charset="utf-8" />
+<style>
+  * {
+    margin: 0;
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    width: 960px;
+    height: 540px;
+    overflow: hidden;
+  }
+  body {
+    background: #0b1220;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  #stage {
+    position: relative;
+    width: 960px;
+    height: 540px;
+  }
+  .ph {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .t {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+  }
+  .cap {
+    font-size: 44px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  .note {
+    font-size: 26px;
+    font-weight: 600;
+    color: #94a3b8;
+    padding: 0 20px;
+  }
+
+  /* frame 1: why — the benefit in big type, the deck under it */
+  #why {
+    top: 74px;
+    font-size: 84px;
+    line-height: 1.14;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  #whyCap {
+    top: 274px;
+    font-size: 28px;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+  .wcard {
+    position: absolute;
+    top: 330px;
+    width: 260px;
+    height: 178px;
+  }
+  #wc0 {
+    left: 60px;
+  }
+  #wc1 {
+    left: 350px;
+  }
+  #wc2 {
+    left: 640px;
+  }
+  .wback {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    background: #cbd5e1;
+  }
+  #wc0 .wback {
+    transform: translate(-8px, 12px) rotate(-3deg);
+  }
+  #wc1 .wback {
+    transform: translate(6px, 14px) rotate(2deg);
+  }
+  #wc2 .wback {
+    transform: translate(10px, 10px) rotate(4deg);
+  }
+  .wfront {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f172a;
+    font-size: 62px;
+    font-weight: 800;
+  }
+
+  /* frame 2: practice — one word, then "Show answer", as in the real UI */
+  #pracCard {
+    position: absolute;
+    left: 280px;
+    top: 128px;
+    width: 400px;
+    height: 224px;
+    border-radius: 26px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 96px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .abtn {
+    position: absolute;
+    top: 388px;
+    width: 230px;
+    height: 84px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  #btnShow {
+    left: 310px;
+    width: 340px;
+    background: #3b82f6;
+  }
+  #pracLine {
+    top: 502px;
+  }
+
+  /* frame 3: the answer — the translation, with the answer buttons under it */
+  #ansCard {
+    position: absolute;
+    left: 230px;
+    top: 122px;
+    width: 500px;
+    height: 244px;
+    border-radius: 26px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  #ansWord {
+    color: #64748b;
+    font-size: 40px;
+    font-weight: 700;
+  }
+  #ansTrans {
+    color: #0f172a;
+    font-size: 84px;
+    font-weight: 800;
+  }
+  #ansHard {
+    background: #ef4444;
+    left:  560px;
+    top: 398px;
+    width: 190px;
+    height: 74px;
+    font-size: 34px;
+  }
+  #ansKnow {
+    background: #22c55e;
+    left:  210px;
+    top: 398px;
+    width: 190px;
+    height: 74px;
+    font-size: 34px;
+  }
+  #ansLine {
+    top: 500px;
+  }
+
+  /* frame 4: the schedule — next review in 1, 3, 7 days, the ladder as a bar */
+  #revCap {
+    top: 248px;
+    font-size: 34px;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+  #revBig {
+    top: 56px;
+    font-size: 68px;
+    line-height: 1.15;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  #revBig .g {
+    color: #22c55e;
+  }
+  #revTrack {
+    position: absolute;
+    left: 120px;
+    top:  352px;
+    width: 720px;
+    height: 14px;
+    background: #1e293b;
+    border-radius: 7px;
+  }
+  #revFill {
+    position: absolute;
+    left: 120px;
+    top:  352px;
+    width: 560px;
+    height: 14px;
+    background: #22c55e;
+    border-radius: 7px;
+  }
+  .rnode {
+    position: absolute;
+    top:  332px;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 5px solid #0b1220;
+  }
+  .rday {
+    top:  410px;
+    width: 180px;
+    text-align: center;
+    color: #cbd5e1;
+    font-size: 34px;
+    font-weight: 800;
+  }
+  </style>
+
+<div id="stage">
+  <!-- frame 1: why -->
+  <div class="ph" id="ph0">
+    <div class="t" id="why">Words you learn<br />stay in memory</div>
+    <div class="t" id="whyCap">Memocards · flashcards with due dates · your own server</div>
+    <div class="wcard" id="wc0">
+      <div class="wback"></div>
+      <div class="wfront">dog</div>
+    </div>
+    <div class="wcard" id="wc1">
+      <div class="wback"></div>
+      <div class="wfront">house</div>
+    </div>
+    <div class="wcard" id="wc2">
+      <div class="wback"></div>
+      <div class="wfront">star</div>
+    </div>
+  </div>
+
+  <!-- frame 2: practice — the word, answer still hidden -->
+  <div class="ph" id="ph1">
+    <div class="t cap" id="pracCap" style="top: 48px">One card — do you know it?</div>
+    <div id="pracCard">dog</div>
+    <div class="abtn" id="btnShow">Show answer</div>
+    <div class="t note" id="pracLine">Card 3 of 20 · Progress 10%</div>
+  </div>
+
+  <!-- frame 3: the answer — the translation is revealed, then you answer -->
+  <div class="ph" id="ph2">
+    <div class="t cap" id="ansCap" style="top: 48px">The answer is the translation</div>
+    <div id="ansCard">
+      <div id="ansWord">dog</div>
+      <div id="ansTrans">собака</div>
+    </div>
+    <div class="abtn" id="ansKnow">Know</div>
+    <div class="abtn" id="ansHard">Hard</div>
+    <div class="t note" id="ansLine">Know moves the card up · Hard sends it back to day 0</div>
+  </div>
+
+  <!-- frame 4: the schedule — real intervals of the Leitner ladder -->
+  <div class="ph" id="ph3">
+    <div class="t" id="revBig">Words you know<br />come back <span class="g">less often</span></div>
+    <div class="t" id="revCap">Next review: in 1 → 3 → 7 days</div>
+    <div id="revTrack"></div>
+    <div id="revFill"></div>
+    <div class="rnode" style="left: 145px"></div>
+    <div class="t rday" style="left: 82px">1 day</div>
+    <div class="rnode" style="left: 393px"></div>
+    <div class="t rday" style="left: 330px">3 days</div>
+    <div class="rnode" style="left: 641px"></div>
+    <div class="t rday" style="left: 578px">7 days</div>
+  </div>
+</div>
+
+<script>
+  var $ = function (id) {
+    return document.getElementById(id);
+  };
+  var clamp = function (v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  };
+
+  // Four static sense-frames, each held 3.5 s; capture anywhere inside a phase.
+  var PHASE = [0, 3500, 7000, 10500];
+
+  function seek(ms) {
+    var i = ms >= PHASE[3] ? 3 : ms >= PHASE[2] ? 2 : ms >= PHASE[1] ? 1 : 0;
+    for (var k = 0; k < 4; k++) {
+      // the current frame fades in over the first 300 ms of its phase and then holds;
+      // no instant between phases is ever empty — one full frame is always on screen
+      $("ph" + k).style.opacity = k === i ? clamp((ms - PHASE[k]) / 300) : 0;
+    }
+  }
+  window.seek = seek;
+  // a URL hash like #t=9000 shows that instant, so the scene opens on a frame directly
+  var m = location.hash.match(/^#t=(\d+)$/);
+  seek(m ? Number(m[1]) : 0);
+</script>

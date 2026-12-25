@@ -1,5 +1,14 @@
 # Memocards
 
+![Animated diagram, not a screen recording: four frames — words you learn stay in memory; a word card with a Show answer button; the translation, answered Know or Hard; words you know come back less often, after 1, 3 and 7 days](docs/gif/overview.gif)
+
+A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
+a news admin page, and a UI in three languages (en, ru, es). Every answered card gets a due date,
+so a "Practice due cards" session starts with what is due today. For people who want to learn words
+and to run the tool themselves, not to sign up for a hosted service.
+
+![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/demo-media/demo.gif)
+
 [![CI](https://github.com/apolenkov/memocards/actions/workflows/ci.yml/badge.svg)](https://github.com/apolenkov/memocards/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
@@ -7,17 +16,11 @@
 
 [Русская версия](README.ru.md)
 
-A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
-a news admin page, and a UI in three languages (en, ru, es).
-
 Spaced repetition gives every answered card a due date: after "Know" it returns after 1, 3, 7, 14, 30, 60 and 120 days in turn, after "Hard" the same day.
 On the deck screen the "Practice due cards" button next to "Practice" (an item of the actions menu on a narrow screen) starts a session of the cards that are due, followed by up to 10 new cards a day.
 
-![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/demo-media/demo.gif)
-
-Compared with ready-made flashcard programs, Memocards is a small graduation project that you run yourself: there is no
-public demo stand, no mobile app and no offline mode, decks cannot be imported or exported, and the review intervals are
-the fixed steps above.
+Compared with ready-made flashcard programs, Memocards is narrower: there is no public demo stand, no mobile app and
+no offline mode, decks cannot be imported or exported, and the review intervals are the fixed steps above.
 
 ## Stack
 
