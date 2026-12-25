@@ -92,6 +92,9 @@ async function reported(code: string): Promise<boolean> {
   const results = await eslint.lintText(code, {
     filePath: "scripts/checks/check-jib-push.test.ts",
   });
+  for (const result of results) {
+    assert.equal(result.fatalErrorCount, 0, "Unable to parse fixture");
+  }
   return results.some((result) => result.messages.some((message) => message.ruleId === RULE));
 }
 
@@ -106,3 +109,7 @@ for (const [name, code] of Object.entries(ACCEPTED)) {
     assert.equal(await reported(code), false);
   });
 }
+
+await test("a fatal parse failure cannot be treated as accepted syntax", async () => {
+  await assert.rejects(reported("const ="), /Unable to parse fixture/);
+});
