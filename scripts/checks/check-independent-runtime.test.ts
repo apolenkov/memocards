@@ -1,6 +1,6 @@
 // Regression checks for the local demo and deployment operations. Only fake Docker is used.
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -74,6 +74,13 @@ await test("both local launch paths use the shared bounded database readiness ch
 await test("the local Java demo and development server bind only to loopback", () => {
   assert.match(source("scripts/demo.ts"), /--server\.address=127\.0\.0\.1/u);
   assert.match(source("Makefile"), /--server\.address=127\.0\.0\.1/u);
+  assert.match(
+    source("src/main/resources/application.yml"),
+    /address: \$\{SERVER_ADDRESS:127\.0\.0\.1\}/u,
+  );
+  const compose = source("docker-compose.dev.yml");
+  assert.match(compose, /127\.0\.0\.1:8080:8080/u);
+  assert.match(compose, /SERVER_ADDRESS: 0\.0\.0\.0/u);
 });
 
 const FAKE_PRUNE = `#!/bin/sh
@@ -117,6 +124,10 @@ esac
 function readinessWork(): string {
   const work = makeWork();
   writeFileSync(join(work, "docker"), READINESS_DOCKER, { mode: EXECUTABLE });
+  mkdirSync(join(work, "scripts", "lib"), { recursive: true });
+  for (const path of ["Makefile", "scripts/wait-postgres.ts", "scripts/lib/check.ts"]) {
+    copyFileSync(join(ROOT, path), join(work, path));
+  }
   writeFileSync(
     join(work, "clock.mjs"),
     "let now = 0; Object.defineProperty(performance, 'now', { value: () => (now += 10000) });",
@@ -126,7 +137,7 @@ function readinessWork(): string {
 
 function readiness(work: string, env: NodeJS.ProcessEnv): Promise<{ rc: number; out: string }> {
   return runMerged(["make", "start"], {
-    cwd: ROOT,
+    cwd: work,
     env: { ...process.env, PATH: `${work}:${String(process.env.PATH)}`, ...env },
   });
 }
