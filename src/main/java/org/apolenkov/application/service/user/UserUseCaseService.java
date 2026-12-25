@@ -2,6 +2,7 @@ package org.apolenkov.application.service.user;
 
 import java.util.List;
 import java.util.Optional;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.User;
@@ -86,7 +87,7 @@ public class UserUseCaseService implements UserUseCase {
 
         try {
             final User user = userRepository.findByEmail(username).orElseThrow(() -> {
-                AUDIT_LOGGER.error("Authenticated principal has no domain user: username={}", username);
+                AUDIT_LOGGER.error("Authenticated principal has no domain user: username={}", LogText.clean(username));
                 return new IllegalStateException("Authenticated principal has no domain user");
             });
 

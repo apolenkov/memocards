@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpSessionListener;
 import java.time.Duration;
 import java.time.Instant;
 import org.apolenkov.application.config.logging.LogFingerprint;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,14 +94,14 @@ public class SessionEventListener implements HttpSessionListener {
             AUDIT_LOGGER.warn(
                     "Session timeout: session={}, user={}, duration={}",
                     sessionRef,
-                    username != null ? username : "anonymous",
+                    username != null ? LogText.clean(username) : "anonymous",
                     duration);
             LOGGER.info("Session timed out: session={}, duration={}", sessionRef, duration);
         } else {
             AUDIT_LOGGER.info(
                     "Session destroyed (logout): session={}, user={}, duration={}",
                     sessionRef,
-                    username != null ? username : "anonymous",
+                    username != null ? LogText.clean(username) : "anonymous",
                     duration);
             LOGGER.debug("Session destroyed: session={}, duration={}", sessionRef, duration);
         }

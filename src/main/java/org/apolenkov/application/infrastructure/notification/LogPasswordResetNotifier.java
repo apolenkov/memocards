@@ -1,6 +1,7 @@
 package org.apolenkov.application.infrastructure.notification;
 
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.port.PasswordResetNotifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +29,9 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
     @Override
     public void sendResetLink(final String email, final String token) {
         LOGGER.warn(
-                "LOCAL ONLY: password reset link for {}: /{}/{}", email, RouteConstants.RESET_PASSWORD_ROUTE, token);
+                "LOCAL ONLY: password reset link for {}: /{}/{}",
+                LogText.clean(email),
+                RouteConstants.RESET_PASSWORD_ROUTE,
+                token);
     }
 }

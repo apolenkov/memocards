@@ -3,6 +3,7 @@ package org.apolenkov.application.views.core.navigation;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinServletResponse;
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
@@ -128,12 +129,13 @@ public class TopMenuAuthService {
             new SecurityContextLogoutHandler()
                     .logout(request.getHttpServletRequest(), response.getHttpServletResponse(), auth);
 
-            AUDIT_LOGGER.info("User logged out successfully: {}", username);
+            AUDIT_LOGGER.info("User logged out successfully: {}", LogText.clean(username));
         } catch (AuthenticationException e) {
-            AUDIT_LOGGER.warn("Logout failed: username={}, reason={}", username, e.getMessage());
+            AUDIT_LOGGER.warn(
+                    "Logout failed: username={}, reason={}", LogText.clean(username), LogText.clean(e.getMessage()));
             NavigationHelper.navigateToError(RouteConstants.HOME_ROUTE);
         } catch (RuntimeException e) {
-            AUDIT_LOGGER.error("Logout failed: username={}", username);
+            AUDIT_LOGGER.error("Logout failed: username={}", LogText.clean(username));
             LOGGER.error("Logout error", e);
             NavigationHelper.navigateToError(RouteConstants.HOME_ROUTE);
         }

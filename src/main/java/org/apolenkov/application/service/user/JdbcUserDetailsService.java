@@ -2,6 +2,7 @@ package org.apolenkov.application.service.user;
 
 import java.util.Collection;
 import java.util.List;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.model.User;
@@ -62,7 +63,7 @@ public class JdbcUserDetailsService implements UserDetailsService {
             if (user == null || !hasValidPasswordHash(user)) {
                 // Security events: AUDIT_LOGGER writes to audit.log only
                 if (user == null) {
-                    AUDIT_LOGGER.warn("Authentication failed: username={}", username);
+                    AUDIT_LOGGER.warn("Authentication failed: username={}", LogText.clean(username));
                 } else {
                     AUDIT_LOGGER.error("User has no password hash: userId={}", user.getId());
                 }
@@ -139,7 +140,10 @@ public class JdbcUserDetailsService implements UserDetailsService {
      * @param e the exception that occurred
      */
     private void logAuthenticationError(final String username, final Exception e) {
-        AUDIT_LOGGER.error("Error loading user details: username={}, error={}", username, e.getMessage());
+        AUDIT_LOGGER.error(
+                "Error loading user details: username={}, error={}",
+                LogText.clean(username),
+                LogText.clean(e.getMessage()));
         LOGGER.error("Unexpected error loading user details", e);
     }
 }

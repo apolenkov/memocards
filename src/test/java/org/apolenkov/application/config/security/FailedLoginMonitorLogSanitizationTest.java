@@ -7,6 +7,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.ArrayList;
 import java.util.List;
+import org.apolenkov.application.testsupport.DocumentationAddresses;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,17 +28,15 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @DisplayName("FailedLoginMonitor log sanitization")
 class FailedLoginMonitorLogSanitizationTest {
 
-    private static final String CLIENT = "203.0.113.7";
+    private static final String CLIENT = DocumentationAddresses.SANITIZATION_CLIENT;
     private static final String HOSTILE_USERNAME = "evil\u0001user\n2026-12-06 ERROR fake line";
     private static final String HOSTILE_USER_AGENT = "curl\r\n2026-12-06 ERROR forged entry";
 
+    private final AuditLogCapture audit = new AuditLogCapture();
+    private final ListAppender<ILoggingEvent> securityLines = new ListAppender<>();
+    private final ListAppender<ILoggingEvent> applicationLines = new ListAppender<>();
+
     private FailedLoginMonitor monitor;
-    private ListAppender<ILoggingEvent> auditLines;
-    private ListAppender<ILoggingEvent> securityLines;
-    private ListAppender<ILoggingEvent> applicationLines;
-    private Logger auditLogger;
-    private Logger securityLogger;
-    private Logger applicationLogger;
 
     @BeforeEach
     void setUp() {
@@ -45,23 +44,15 @@ class FailedLoginMonitorLogSanitizationTest {
         // One failure reaches the limit, so a single event also raises the alert
         ReflectionTestUtils.setField(monitor, "maxFailedAttempts", 1);
         ReflectionTestUtils.setField(monitor, "failedAttemptsWindowMinutes", 15);
-
-        auditLogger = (Logger) LoggerFactory.getLogger("org.apolenkov.application.audit");
-        securityLogger = (Logger) LoggerFactory.getLogger("org.apolenkov.application.security");
-        applicationLogger = (Logger) LoggerFactory.getLogger(FailedLoginMonitor.class);
-        auditLines = attach(auditLogger);
-        securityLines = attach(securityLogger);
-        applicationLines = attach(applicationLogger);
+        attachTo(LoggerFactory.getLogger("org.apolenkov.application.security"), securityLines);
+        attachTo(LoggerFactory.getLogger(FailedLoginMonitor.class), applicationLines);
     }
 
     @AfterEach
     void tearDown() {
-        auditLogger.detachAppender(auditLines);
-        securityLogger.detachAppender(securityLines);
-        applicationLogger.detachAppender(applicationLines);
-        auditLines.stop();
-        securityLines.stop();
-        applicationLines.stop();
+        audit.close();
+        detachFrom(LoggerFactory.getLogger("org.apolenkov.application.security"), securityLines);
+        detachFrom(LoggerFactory.getLogger(FailedLoginMonitor.class), applicationLines);
     }
 
     @Test
@@ -91,17 +82,19 @@ class FailedLoginMonitorLogSanitizationTest {
     }
 
     private List<String> loggedLines() {
-        final List<String> lines = new ArrayList<>();
-        for (final ListAppender<ILoggingEvent> appender : List.of(auditLines, securityLines, applicationLines)) {
-            appender.list.forEach(event -> lines.add(event.getFormattedMessage()));
-        }
+        final List<String> lines = new ArrayList<>(audit.messages());
+        securityLines.list.forEach(event -> lines.add(event.getFormattedMessage()));
+        applicationLines.list.forEach(event -> lines.add(event.getFormattedMessage()));
         return lines;
     }
 
-    private static ListAppender<ILoggingEvent> attach(final Logger logger) {
-        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    private static void attachTo(final org.slf4j.Logger logger, final ListAppender<ILoggingEvent> appender) {
         appender.start();
-        logger.addAppender(appender);
-        return appender;
+        ((Logger) logger).addAppender(appender);
+    }
+
+    private static void detachFrom(final org.slf4j.Logger logger, final ListAppender<ILoggingEvent> appender) {
+        ((Logger) logger).detachAppender(appender);
+        appender.stop();
     }
 }
