@@ -4,8 +4,10 @@
 
 A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
 a news admin page, and a UI in three languages (en, ru, es). Every answered card gets a due date,
-so a practice session asks only what is due today. For people who want to learn words and to run
-the tool themselves, not to sign up for a hosted service.
+so a "Practice due cards" session starts with what is due today. For people who want to learn words
+and to run the tool themselves, not to sign up for a hosted service.
+
+![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/demo-media/demo.gif)
 
 [![CI](https://github.com/apolenkov/memocards/actions/workflows/ci.yml/badge.svg)](https://github.com/apolenkov/memocards/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
