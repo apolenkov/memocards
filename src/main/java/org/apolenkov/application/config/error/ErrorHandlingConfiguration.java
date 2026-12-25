@@ -66,7 +66,11 @@ public class ErrorHandlingConfiguration {
 
         // Filter out normal client disconnection events - not actual errors
         if (isClientAbortException(error)) {
-            LOGGER.debug("Client disconnected [uiId={}, route={}]: {}", ui.getUIId(), loggedRoute, error.getMessage());
+            LOGGER.debug(
+                    "Client disconnected [uiId={}, route={}]: {}",
+                    ui.getUIId(),
+                    loggedRoute,
+                    LogText.clean(error.getMessage()));
             return;
         }
 

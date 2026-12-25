@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.port.NewsRepository;
 import org.apolenkov.application.domain.usecase.NewsUseCase;
 import org.apolenkov.application.model.News;
@@ -59,14 +60,14 @@ public class NewsService implements NewsUseCase {
     @Override
     public void createNews(final String title, final String content, final String author) {
         adminAccessGuard.requireAdmin();
-        LOGGER.debug("Creating news: author={}", author);
+        LOGGER.debug("Creating news: author={}", LogText.clean(author));
 
         validate(title, content);
 
         final News news = new News(null, title, content, author, LocalDateTime.now(ZoneId.systemDefault()));
         newsRepository.save(news);
 
-        AUDIT_LOGGER.info("News created: author={}, contentLength={}", author, content.length());
+        AUDIT_LOGGER.info("News created: author={}, contentLength={}", LogText.clean(author), content.length());
     }
 
     /**
@@ -102,7 +103,7 @@ public class NewsService implements NewsUseCase {
 
         newsRepository.save(existing);
 
-        AUDIT_LOGGER.info("News updated: id={}, titleChanged={}, author={}", id, titleChanged, author);
+        AUDIT_LOGGER.info("News updated: id={}, titleChanged={}, author={}", id, titleChanged, LogText.clean(author));
     }
 
     /**
@@ -125,7 +126,7 @@ public class NewsService implements NewsUseCase {
         final News news = newsOpt.get();
         newsRepository.deleteById(id);
 
-        AUDIT_LOGGER.warn("News deleted: id={}, author={}", id, news.getAuthor());
+        AUDIT_LOGGER.warn("News deleted: id={}, author={}", id, LogText.clean(news.getAuthor()));
     }
 
     /**

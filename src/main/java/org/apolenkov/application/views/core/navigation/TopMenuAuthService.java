@@ -3,6 +3,7 @@ package org.apolenkov.application.views.core.navigation;
 import com.vaadin.flow.server.VaadinServletRequest;
 import com.vaadin.flow.server.VaadinServletResponse;
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.config.security.SecurityConstants;
 import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
@@ -70,10 +71,11 @@ public class TopMenuAuthService {
             final String displayName = userUseCase.getCurrentUser().getName();
             return (displayName == null || displayName.isBlank()) ? authName : displayName;
         } catch (AuthenticationException e) {
-            LOGGER.warn("Failed to get user display name due to authentication issue: {}", e.getMessage());
+            LOGGER.warn(
+                    "Failed to get user display name due to authentication issue: {}", LogText.clean(e.getMessage()));
             return authName;
         } catch (DataAccessException e) {
-            LOGGER.warn("Failed to get user display name due to database issue: {}", e.getMessage());
+            LOGGER.warn("Failed to get user display name due to database issue: {}", LogText.clean(e.getMessage()));
             return authName;
         } catch (RuntimeException e) {
             LOGGER.error("Unexpected error getting user display name", e);
@@ -128,12 +130,13 @@ public class TopMenuAuthService {
             new SecurityContextLogoutHandler()
                     .logout(request.getHttpServletRequest(), response.getHttpServletResponse(), auth);
 
-            AUDIT_LOGGER.info("User logged out successfully: {}", username);
+            AUDIT_LOGGER.info("User logged out successfully: {}", LogText.clean(username));
         } catch (AuthenticationException e) {
-            AUDIT_LOGGER.warn("Logout failed: username={}, reason={}", username, e.getMessage());
+            AUDIT_LOGGER.warn(
+                    "Logout failed: username={}, reason={}", LogText.clean(username), LogText.clean(e.getMessage()));
             NavigationHelper.navigateToError(RouteConstants.HOME_ROUTE);
         } catch (RuntimeException e) {
-            AUDIT_LOGGER.error("Logout failed: username={}", username);
+            AUDIT_LOGGER.error("Logout failed: username={}", LogText.clean(username));
             LOGGER.error("Logout error", e);
             NavigationHelper.navigateToError(RouteConstants.HOME_ROUTE);
         }

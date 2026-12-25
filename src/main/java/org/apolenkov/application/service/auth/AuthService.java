@@ -6,6 +6,7 @@ import com.vaadin.flow.server.VaadinServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.config.security.TooManyLoginAttemptsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +65,7 @@ public class AuthService {
         final Authentication auth = performAuthentication(username, rawPassword);
         persistAuthenticationContext(auth);
 
-        AUDIT_LOGGER.info("User logged in successfully: {}", username);
+        AUDIT_LOGGER.info("User logged in successfully: {}", LogText.clean(username));
     }
 
     /**
@@ -97,22 +98,28 @@ public class AuthService {
     private Authentication performAuthentication(final String username, final String rawPassword) {
         final UsernamePasswordAuthenticationToken authRequest =
                 new UsernamePasswordAuthenticationToken(username, rawPassword);
+        // An exception goes to a logger only as a cleaned copy: logback prints its raw message even when the pattern
+        // does not ask for it. Expected refusals need no stack, the reason is enough.
         try {
             return authenticationConfiguration.getAuthenticationManager().authenticate(authRequest);
         } catch (BadCredentialsException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=BAD_CREDENTIALS", username, e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=BAD_CREDENTIALS", LogText.clean(username));
             throw new IllegalArgumentException("Invalid username or password", e);
         } catch (DisabledException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", username, e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", LogText.clean(username));
             throw new IllegalArgumentException("Account is disabled", e);
         } catch (TooManyLoginAttemptsException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", username, e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", LogText.clean(username));
             throw new IllegalArgumentException("Too many failed sign-ins", e);
         } catch (LockedException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", username, e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", LogText.clean(username));
             throw new IllegalArgumentException("Account is locked", e);
         } catch (Exception e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=UNKNOWN", username, e);
+            AUDIT_LOGGER.warn(
+                    "Failed login attempt: username={}, reason=UNKNOWN, error={}",
+                    LogText.clean(username),
+                    LogText.clean(e.getMessage()));
+            LOGGER.error("Unexpected error during authentication", LogText.clean(e));
             throw new IllegalArgumentException("Authentication failed", e);
         }
     }

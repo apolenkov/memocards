@@ -21,10 +21,17 @@ public final class LogText {
         if (value == null) {
             return null;
         }
+        // Cut first, so a long value from an unauthenticated caller is never scanned and copied in full.
+        // The replacement below swaps one character for one, so cutting before it gives the same result,
+        // and calling replaceAll stays the form the CodeQL log-injection query recognizes as a sanitizer.
         final boolean tooLong = value.length() > MAX_LENGTH;
-        final String limited = tooLong ? value.substring(0, MAX_LENGTH) : value;
-        final StringBuilder out = new StringBuilder(limited.length() + 3);
-        limited.codePoints().forEach(codePoint -> {
+        // Cut before a surrogate pair, so half of an emoji never stays in front of "...".
+        final int limit =
+                tooLong && Character.isHighSurrogate(value.charAt(MAX_LENGTH - 1)) ? MAX_LENGTH - 1 : MAX_LENGTH;
+        final String limited = tooLong ? value.substring(0, limit) : value;
+        final String singleLine = limited.replaceAll("[\\r\\n\\u2028\\u2029]", "_");
+        final StringBuilder out = new StringBuilder(singleLine.length() + 3);
+        singleLine.codePoints().forEach(codePoint -> {
             final boolean unsafe = Character.isISOControl(codePoint)
                     || codePoint == LINE_SEPARATOR
                     || codePoint == PARAGRAPH_SEPARATOR;
@@ -34,6 +41,23 @@ public final class LogText {
             out.append("...");
         }
         return out.toString();
+    }
+
+    /**
+     * Copies an exception for logging: the stack stays, the messages of it and of its causes are cleaned.
+     * Logback prints the message of a passed exception as it is, line breaks included.
+     *
+     * @param error the exception to log; may be null
+     * @return a copy that is safe to pass to a logger, or null
+     */
+    public static Throwable clean(final Throwable error) {
+        if (error == null) {
+            return null;
+        }
+        final Throwable copy =
+                new Throwable(error.getClass().getName() + ": " + clean(error.getMessage()), clean(error.getCause()));
+        copy.setStackTrace(error.getStackTrace());
+        return copy;
     }
 
     /**

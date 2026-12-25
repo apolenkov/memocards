@@ -52,7 +52,8 @@ public class PasswordResetTokenJdbcAdapter implements PasswordResetTokenReposito
      */
     @Override
     public void save(final PasswordResetToken token) {
-        LOGGER.debug("Saving password reset token: {}", token);
+        // Only the user ID goes to the log: a reset token is a secret and must never be written
+        LOGGER.debug("Saving password reset token for user ID: {}", token.getUserId());
         if (token.getId() == null) {
             jdbcTemplate.update(
                     PasswordResetTokenSqlQueries.INSERT_TOKEN,

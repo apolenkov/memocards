@@ -1,5 +1,6 @@
 package org.apolenkov.application.infrastructure.repository.jdbc.adapter;
 
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.port.UserSettingsRepository;
 import org.apolenkov.application.infrastructure.repository.jdbc.sql.UserSettingsSqlQueries;
 import org.slf4j.Logger;
@@ -37,7 +38,7 @@ public class UserSettingsJdbcAdapter implements UserSettingsRepository {
      */
     @Override
     public void savePreferredLocaleCode(final long userId, final String localeCode) {
-        LOGGER.debug("Saving preferred locale code '{}' for user ID: {}", localeCode, userId);
+        LOGGER.debug("Saving preferred locale code '{}' for user ID: {}", LogText.clean(localeCode), userId);
         jdbcTemplate.update(UserSettingsSqlQueries.UPSERT_PREFERRED_LOCALE, userId, localeCode, localeCode);
     }
 }

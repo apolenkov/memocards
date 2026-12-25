@@ -191,7 +191,8 @@ public final class DeckCardList extends VerticalLayout {
         }
 
         // Load known card IDs once for all cards (prevents N+50 cache hits)
-        final Set<Long> knownCardIds = currentDeckId != null ? statsUseCase.getKnownCardIds(currentDeckId) : Set.of();
+        // currentDeckId is null-checked at the top of this method, so no second check here
+        final Set<Long> knownCardIds = statsUseCase.getKnownCardIds(currentDeckId);
 
         // Clear existing cards and render mnew ones
         cardsContainer.removeAll();

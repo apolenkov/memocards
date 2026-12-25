@@ -22,6 +22,9 @@ public final class DocumentationAddresses {
     /** Client of the login page in the rate limit test. */
     public static final String RATE_LIMIT_PAGE_CLIENT = "198.51.100.32";
 
+    /** Client of the log sanitization test. */
+    public static final String SANITIZATION_CLIENT = "198.51.100.9";
+
     /** Client below the limit in the rate limit test. */
     public static final String RATE_LIMIT_COUNT_CLIENT = "198.51.100.33";
 
