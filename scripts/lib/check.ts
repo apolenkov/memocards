@@ -98,7 +98,7 @@ const signalState: SignalState = {
   pending: undefined,
   current: undefined,
 };
-/** After this call a signal ends the script with the code (bash: trap 'exit CODE' HUP INT TERM). */
+/** After this call a signal ends the script with the code (bash: trap 'exit CODE' HUP INT QUIT TERM). */
 export function setSignalExit(code: number): void {
   signalState.exit = code;
 }
@@ -119,7 +119,7 @@ function endBySignal(signal: NodeJS.Signals): never {
   process.kill(process.pid, signal);
   process.exit(SIGNAL_EXIT_OFFSET + signalNumber(signal));
 }
-for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+for (const signal of ["SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM"] as const) {
   process.on(signal, () => {
     if (signalState.handler) {
       signalState.handler(signal);

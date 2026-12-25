@@ -1,7 +1,10 @@
 ---
 name: Security Audit
 
+# Once a week, plus a manual start.
 on:
+  schedule:
+    - cron: "7 4 * * 1"
   workflow_dispatch:
 
 # Read-only by default; the Trivy job raises only what it needs.

@@ -1,12 +1,12 @@
 version: 2
 
-# One version PR per scheduled run for the three members marked multi-ecosystem-group below.
+# One version PR per scheduled run for the whole repository.
 multi-ecosystem-groups:
   all-dependencies:
     schedule:
       interval: "cron"
       cronjob: "0 9 1,15 * *"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
 
 updates:
   - package-ecosystem: "npm"
@@ -62,19 +62,25 @@ updates:
         patterns: ["*"]
   - package-ecosystem: "docker-compose"
     directory: "/"
+    multi-ecosystem-group: "all-dependencies"
+    patterns: ["*"]
     schedule:
       interval: "cron"
       cronjob: "0 9 1,15 * *"
     cooldown:
       default-days: 7
     # Loki 3 needs a new storage schema on the server, and Promtail follows Loki: that is a planned migration.
+    # A new PostgreSQL major cannot read the existing data directory; it needs a dump and a restore.
     ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "grafana/loki"
         update-types: ["version-update:semver-major"]
       - dependency-name: "grafana/promtail"
         update-types: ["version-update:semver-major"]
     groups:
-      infrastructure-images:
+      security-updates:
+        applies-to: security-updates
         patterns: ["*"]
   - package-ecosystem: "github-actions"
     directories:
