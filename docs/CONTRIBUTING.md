@@ -54,6 +54,9 @@ Spotless (Palantir Java Format), Checkstyle, PMD, SpotBugs and SonarLint check t
 5. **`@Transactional`** is used on services, not on repositories.
 6. **UI text** goes through `getTranslation("key")`, with the key in the English, Spanish and Russian files.
 7. **Javadoc** is required for public classes, methods and constants, except for obvious getters and for tests.
+8. **Language.** The repository is in English: Russian is allowed only in the `*.ru.md` translations, the UI
+   translation files and the demo word data, and `scripts/checks/check-repo-language.test.ts` fails on Cyrillic
+   outside that list.
 
 ```java
 static final String FIND_BY_ID = """

@@ -1,6 +1,6 @@
 # Memocards
 
-[Русская версия](README.ru.md)
+[Russian version](README.ru.md)
 
 ![Animated diagram, not a screen recording: four frames — words you learn stay in memory; a word card with a Show answer button; the translation, answered Know or Hard; words you know come back less often, after 1, 3 and 7 days](docs/gif/overview.gif)
 
