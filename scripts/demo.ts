@@ -26,6 +26,7 @@ import {
   isExecutable,
   isFile,
   nonEmptyOr,
+  onCleanup,
   out,
   outRaw,
   ROOT,
@@ -217,6 +218,10 @@ const app = spawn(
 );
 closeSync(log);
 const appState: { status: number | undefined } = { status: undefined };
+// The terminal does not reach the detached application, so every end of the script stops it.
+onCleanup(() => {
+  if (appState.status === undefined) app.kill();
+});
 const appEnded = new Promise<number>((done) => {
   app.on("error", (error) => {
     err(`${JAVA}: ${error.message}`);
