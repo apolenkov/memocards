@@ -28,6 +28,15 @@ final class AuditLogCapture implements AutoCloseable {
         return lines.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
+    /**
+     * Returns the audit events written so far, so a test can also look at the attached exception.
+     *
+     * @return the logging events
+     */
+    List<ILoggingEvent> events() {
+        return List.copyOf(lines.list);
+    }
+
     @Override
     public void close() {
         logger.detachAppender(lines);

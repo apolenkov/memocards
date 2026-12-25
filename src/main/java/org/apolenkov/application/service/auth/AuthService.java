@@ -98,22 +98,31 @@ public class AuthService {
     private Authentication performAuthentication(final String username, final String rawPassword) {
         final UsernamePasswordAuthenticationToken authRequest =
                 new UsernamePasswordAuthenticationToken(username, rawPassword);
+        // The exception is never passed to a logger: logback prints its raw message and stack even when the pattern
+        // does not ask for them. The full stack stays the cause of the rethrown IllegalArgumentException.
         try {
             return authenticationConfiguration.getAuthenticationManager().authenticate(authRequest);
         } catch (BadCredentialsException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=BAD_CREDENTIALS", LogText.clean(username), e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=BAD_CREDENTIALS", LogText.clean(username));
             throw new IllegalArgumentException("Invalid username or password", e);
         } catch (DisabledException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", LogText.clean(username), e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_DISABLED", LogText.clean(username));
             throw new IllegalArgumentException("Account is disabled", e);
         } catch (TooManyLoginAttemptsException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", LogText.clean(username), e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ADDRESS_BLOCKED", LogText.clean(username));
             throw new IllegalArgumentException("Too many failed sign-ins", e);
         } catch (LockedException e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", LogText.clean(username), e);
+            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=ACCOUNT_LOCKED", LogText.clean(username));
             throw new IllegalArgumentException("Account is locked", e);
         } catch (Exception e) {
-            AUDIT_LOGGER.warn("Failed login attempt: username={}, reason=UNKNOWN", LogText.clean(username), e);
+            AUDIT_LOGGER.warn(
+                    "Failed login attempt: username={}, reason=UNKNOWN, error={}",
+                    LogText.clean(username),
+                    LogText.clean(e.getMessage()));
+            LOGGER.error(
+                    "Unexpected error during authentication: {}: {}",
+                    e.getClass().getName(),
+                    LogText.clean(e.getMessage()));
             throw new IllegalArgumentException("Authentication failed", e);
         }
     }

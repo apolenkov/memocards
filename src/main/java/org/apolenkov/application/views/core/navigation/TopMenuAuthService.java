@@ -71,10 +71,11 @@ public class TopMenuAuthService {
             final String displayName = userUseCase.getCurrentUser().getName();
             return (displayName == null || displayName.isBlank()) ? authName : displayName;
         } catch (AuthenticationException e) {
-            LOGGER.warn("Failed to get user display name due to authentication issue: {}", e.getMessage());
+            LOGGER.warn(
+                    "Failed to get user display name due to authentication issue: {}", LogText.clean(e.getMessage()));
             return authName;
         } catch (DataAccessException e) {
-            LOGGER.warn("Failed to get user display name due to database issue: {}", e.getMessage());
+            LOGGER.warn("Failed to get user display name due to database issue: {}", LogText.clean(e.getMessage()));
             return authName;
         } catch (RuntimeException e) {
             LOGGER.error("Unexpected error getting user display name", e);

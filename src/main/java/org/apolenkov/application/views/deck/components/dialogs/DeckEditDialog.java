@@ -10,6 +10,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import java.util.function.Consumer;
+import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
@@ -175,7 +176,7 @@ public class DeckEditDialog extends Dialog {
                 onSaved.accept(saved);
             }
         } catch (RuntimeException ex) {
-            LOGGER.error("Error editing deck ID {}: {}", deck.getId(), ex.getMessage(), ex);
+            LOGGER.error("Error editing deck ID {}: {}", deck.getId(), LogText.clean(ex.getMessage()), ex);
             NotificationHelper.showError(ex.getMessage());
         }
     }

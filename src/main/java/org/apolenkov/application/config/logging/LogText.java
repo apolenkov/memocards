@@ -25,7 +25,10 @@ public final class LogText {
         // The replacement below swaps one character for one, so cutting before it gives the same result,
         // and calling replaceAll stays the form the CodeQL log-injection query recognizes as a sanitizer.
         final boolean tooLong = value.length() > MAX_LENGTH;
-        final String limited = tooLong ? value.substring(0, MAX_LENGTH) : value;
+        // Cut before a surrogate pair, so half of an emoji never stays in front of "...".
+        final int limit =
+                tooLong && Character.isHighSurrogate(value.charAt(MAX_LENGTH - 1)) ? MAX_LENGTH - 1 : MAX_LENGTH;
+        final String limited = tooLong ? value.substring(0, limit) : value;
         final String singleLine = limited.replaceAll("[\\r\\n\\u2028\\u2029]", "_");
         final StringBuilder out = new StringBuilder(singleLine.length() + 3);
         singleLine.codePoints().forEach(codePoint -> {

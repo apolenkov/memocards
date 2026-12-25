@@ -37,6 +37,27 @@ class LogTextTest {
     }
 
     @Test
+    @DisplayName("Should not cut a surrogate pair in half when cutting")
+    void shouldNotCutSurrogatePairInHalf() {
+        // An emoji occupies index 119 and 120: cutting at MAX_LENGTH - 1 keeps either the whole pair or neither.
+        final String value = "a".repeat(119) + "\uD83D\uDE00";
+        final String cleaned = LogText.clean(value);
+
+        assertEquals("a".repeat(119) + "...", cleaned);
+        assertTrue(
+                cleaned.chars().noneMatch(c -> Character.getType(c) == Character.SURROGATE),
+                "no half of a pair left: " + cleaned);
+    }
+
+    @Test
+    @DisplayName("Should keep a surrogate pair that ends exactly at the limit")
+    void shouldKeepSurrogatePairAtTheLimit() {
+        final String value = "a".repeat(118) + "\uD83D\uDE00";
+
+        assertEquals(value, LogText.clean(value));
+    }
+
+    @Test
     @DisplayName("Should accept null")
     void shouldAcceptNull() {
         assertNull(LogText.clean(null));
