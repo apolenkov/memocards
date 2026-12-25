@@ -86,14 +86,14 @@ class RouteNotFoundErrorTest {
     void backButtonGoesBackInHistory() {
         try (MockedStatic<NavigationHelper> navigation = mockStatic(NavigationHelper.class)) {
             final RouteNotFoundError view = initialized();
-            final UI ui = new UI();
-            ui.getInternals().setSession(mock(VaadinSession.class));
-            ui.add(view);
+            final UI browserTab = new UI();
+            browserTab.getInternals().setSession(mock(VaadinSession.class));
+            browserTab.add(view);
 
             ComponentTree.click(buttons(view).get(1));
-            ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
+            browserTab.getInternals().getStateTree().runExecutionsBeforeClientResponse();
 
-            assertThat(ui.getInternals().dumpPendingJavaScriptInvocations())
+            assertThat(browserTab.getInternals().dumpPendingJavaScriptInvocations())
                     .anyMatch(call -> call.getInvocation().getExpression().contains("history.back"));
 
             navigation.verify(NavigationHelper::navigateToHome, never());
