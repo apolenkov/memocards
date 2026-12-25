@@ -39,7 +39,6 @@ import {
 } from "./lib/check.ts";
 
 const EXIT_COMMAND_NOT_FOUND = 127;
-const READY_DELAY_MS = 1000;
 const HEALTH_ATTEMPTS = 120;
 const HEALTH_DELAY_MS = 2000;
 const TAIL_LINES = 40;
@@ -138,24 +137,7 @@ const DB_NAME = nonEmptyOr(env.DB_NAME, "memocards");
 const DB_JDBC_URL = `jdbc:postgresql://localhost:${dbPort}/${DB_NAME}`;
 out(`Starting PostgreSQL on 127.0.0.1:${dbPort}...`);
 await must([...COMPOSE, "up", "-d", "postgres"]);
-while (
-  (await run(
-    [
-      ...COMPOSE,
-      "exec",
-      "-T",
-      "postgres",
-      "pg_isready",
-      "-U",
-      nonEmptyOr(env.DB_USER, "memocards_user"),
-      "-d",
-      DB_NAME,
-    ],
-    quiet,
-  )) !== 0
-) {
-  await sleep(READY_DELAY_MS);
-}
+await must([process.execPath, "scripts/wait-postgres.ts", ...COMPOSE]);
 out("PostgreSQL is ready.");
 
 // --- application jar (production UI bundle, no dev tools)
@@ -210,6 +192,7 @@ const app = spawn(
     "--spring.profiles.active=prod,demo",
     `--spring.datasource.url=${DB_JDBC_URL}`,
     `--server.port=${PORT}`,
+    "--server.address=127.0.0.1",
     "--vaadin.productionMode=true",
     "--vaadin.launch-browser=false",
     "--app.seed.demo.enabled=true",

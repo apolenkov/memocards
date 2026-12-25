@@ -29,12 +29,8 @@ start: ## Start PostgreSQL database (with dev profile and port mapping)
 	fi; \
 	$(DOCKER_COMPOSE) --profile dev up -d postgres
 	@echo "PostgreSQL started. Waiting for readiness..."
-	@if [ -f .env ]; then \
-		set -a && . ./.env && set +a; \
-		until $(DOCKER_COMPOSE) --profile dev exec -T postgres pg_isready -U $$DB_USER -d $$DB_NAME; do sleep 1; done; \
-	else \
-		until $(DOCKER_COMPOSE) --profile dev exec -T postgres pg_isready -U memocards_user -d memocards; do sleep 1; done; \
-	fi
+	@if [ -f .env ]; then set -a && . ./.env && set +a; fi; \
+	node scripts/wait-postgres.ts $(DOCKER_COMPOSE) --profile dev
 	@echo "PostgreSQL is ready!"
 
 stop: ## Stop PostgreSQL database
@@ -89,7 +85,7 @@ verify: ## Run the checks before merge (Gradle check, mutation test, integration
 dev: start ## Start application in development mode
 	@echo "Starting application in development mode..."
 	@if [ -f .env ]; then set -a && . ./.env && set +a; fi; \
-	exec $(GRADLE) bootRun --args="--spring.profiles.active=dev"
+	exec $(GRADLE) bootRun --args="--spring.profiles.active=dev --server.address=127.0.0.1"
 
 demo: ## One-command demo: PostgreSQL in Docker + app with demo data on http://localhost:8080
 	@npm run --silent demo

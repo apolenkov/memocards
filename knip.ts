@@ -42,6 +42,7 @@ const config: KnipConfig = {
     "scripts/deploy/ansible-playbook.ts",
     "scripts/deploy/ansible-secrets.ts",
     "scripts/lib/fake-docker.ts",
+    "scripts/wait-postgres.ts",
   ],
   project: ["*.ts", "scripts/**/*.ts", "standards/**/*.ts"],
   // The copy of the shared standard is pinned by its hash; the source repository uses all its exports.

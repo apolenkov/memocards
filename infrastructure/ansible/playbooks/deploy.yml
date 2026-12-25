@@ -162,7 +162,7 @@
 
         - name: Clean up stopped containers (fixes cAdvisor duplicates)
           ansible.builtin.command:
-            cmd: docker container prune -f
+            cmd: docker container prune -f --filter label=com.docker.compose.project=memocards-prod
           register: container_cleanup
           changed_when: "'Total reclaimed space' in container_cleanup.stdout or 'No space reclaimed' not in container_cleanup.stdout"
           failed_when: false

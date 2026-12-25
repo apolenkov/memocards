@@ -52,7 +52,8 @@ if docker exec "${DB_CONTAINER}" \
     if "${BACKUP_PATH}/verify-backup.sh" "${BACKUP_FILE}"; then
         log "✅ Backup verification passed"
     else
-        log "⚠️  Backup verification failed, but backup file exists"
+        log "❌ Backup verification failed; keeping the archive for diagnosis"
+        exit 1
     fi
     
     exit 0
