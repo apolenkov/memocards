@@ -144,6 +144,6 @@ public class JdbcUserDetailsService implements UserDetailsService {
                 "Error loading user details: username={}, error={}",
                 LogText.clean(username),
                 LogText.clean(e.getMessage()));
-        LOGGER.error("Unexpected error loading user details", e);
+        LOGGER.error("Unexpected error loading user details", LogText.clean(e));
     }
 }

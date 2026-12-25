@@ -97,6 +97,9 @@ class LoginLogSanitizationTest {
         assertLogIsClean();
         assertThat(lines())
                 .anySatisfy(line -> assertThat(line).contains(CLEANED_USERNAME).contains(CLEANED_CAUSE));
+        assertThat(userDetailsServiceLines.list).hasSize(1);
+        assertThat(userDetailsServiceLines.list.getFirst().getThrowableProxy().getMessage())
+                .contains(CLEANED_CAUSE);
     }
 
     @ParameterizedTest(name = "reason={1}")
@@ -120,7 +123,7 @@ class LoginLogSanitizationTest {
         assertThat(audit.messages().getFirst()).contains("reason=" + reason).contains(CLEANED_USERNAME);
         if (appLines == UNKNOWN_APP_LINES) {
             assertThat(audit.messages().getFirst()).contains(CLEANED_CAUSE);
-            assertThat(authServiceLines.list.getFirst().getFormattedMessage()).contains(CLEANED_CAUSE);
+            assertCleanStack(authServiceLines.list.getFirst(), failure);
         }
     }
 
@@ -157,16 +160,22 @@ class LoginLogSanitizationTest {
     }
 
     /**
-     * Checks every captured record: no line may carry a character that starts a new line or separates
-     * text. For the audit log and the sign-in service this also covers the message of an attached
-     * exception; the developer log of {@code JdbcUserDetailsService} keeps its stack trace by design,
-     * so only its lines are checked there.
+     * Checks every captured record and the message of its exception: no character may start a new line
+     * or separate text.
      */
     private void assertLogIsClean() {
         assertThat(audit.events()).isNotEmpty();
         assertCleanWithAttached(audit.events());
         assertCleanWithAttached(authServiceLines.list);
-        assertThat(userDetailsServiceLines.list).allSatisfy(event -> assertSingleLine(event.getFormattedMessage()));
+        assertCleanWithAttached(userDetailsServiceLines.list);
+    }
+
+    private static void assertCleanStack(final ILoggingEvent event, final Throwable failure) {
+        assertThat(event.getThrowableProxy().getMessage())
+                .contains(failure.getClass().getName())
+                .contains(CLEANED_CAUSE);
+        assertThat(event.getThrowableProxy().getStackTraceElementProxyArray()[0].getStackTraceElement())
+                .isEqualTo(failure.getStackTrace()[0]);
     }
 
     private static void assertCleanWithAttached(final List<ILoggingEvent> events) {

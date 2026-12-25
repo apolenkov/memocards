@@ -98,8 +98,8 @@ public class AuthService {
     private Authentication performAuthentication(final String username, final String rawPassword) {
         final UsernamePasswordAuthenticationToken authRequest =
                 new UsernamePasswordAuthenticationToken(username, rawPassword);
-        // The exception is never passed to a logger: logback prints its raw message and stack even when the pattern
-        // does not ask for them. The full stack stays the cause of the rethrown IllegalArgumentException.
+        // An exception goes to a logger only as a cleaned copy: logback prints its raw message even when the pattern
+        // does not ask for it. Expected refusals need no stack, the reason is enough.
         try {
             return authenticationConfiguration.getAuthenticationManager().authenticate(authRequest);
         } catch (BadCredentialsException e) {
@@ -119,10 +119,7 @@ public class AuthService {
                     "Failed login attempt: username={}, reason=UNKNOWN, error={}",
                     LogText.clean(username),
                     LogText.clean(e.getMessage()));
-            LOGGER.error(
-                    "Unexpected error during authentication: {}: {}",
-                    e.getClass().getName(),
-                    LogText.clean(e.getMessage()));
+            LOGGER.error("Unexpected error during authentication", LogText.clean(e));
             throw new IllegalArgumentException("Authentication failed", e);
         }
     }

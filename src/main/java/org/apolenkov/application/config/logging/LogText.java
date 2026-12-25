@@ -44,6 +44,23 @@ public final class LogText {
     }
 
     /**
+     * Copies an exception for logging: the stack stays, the messages of it and of its causes are cleaned.
+     * Logback prints the message of a passed exception as it is, line breaks included.
+     *
+     * @param error the exception to log; may be null
+     * @return a copy that is safe to pass to a logger, or null
+     */
+    public static Throwable clean(final Throwable error) {
+        if (error == null) {
+            return null;
+        }
+        final Throwable copy =
+                new Throwable(error.getClass().getName() + ": " + clean(error.getMessage()), clean(error.getCause()));
+        copy.setStackTrace(error.getStackTrace());
+        return copy;
+    }
+
+    /**
      * Private constructor to prevent instantiation.
      */
     private LogText() {
