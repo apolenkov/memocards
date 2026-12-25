@@ -492,7 +492,7 @@ Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-com
 | **Monitoring** | Actuator + Prometheus + Grafana + Loki | Metrics, logs, dashboards |
 | **Reverse Proxy** | Nginx + Traefik (Hybrid) | SSL termination + internal routing |
 | **Deployment** | Docker + Ansible | Playbooks started by hand |
-| **CI** | GitHub Actions | Tests and security checks, started by hand |
+| **CI** | GitHub Actions | Tests by hand, security checks once a week |
 
 ---
 
