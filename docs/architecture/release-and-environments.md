@@ -4,7 +4,7 @@
 
 | Environment | How it runs | What differs |
 |-------------|-------------|--------------|
-| local | `make start` (PostgreSQL) and `./gradlew bootRun`, or `make demo` | Direct port 8080; `make demo` seeds demo data |
+| local | `make dev` (starts PostgreSQL and Gradle), or `make demo` | Loopback port 8080; `make demo` seeds demo data |
 | dev compose | `docker-compose.dev.yml` | The app and PostgreSQL published on `127.0.0.1`; no Traefik or nginx in front |
 | production | `docker-compose.prod.yml`, deployed by Ansible | No published ports; nginx (TLS) in front of Traefik; the monitoring stack from `docker-compose.infrastructure.yml` |
 

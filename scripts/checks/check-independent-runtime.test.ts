@@ -116,7 +116,7 @@ const READINESS_DOCKER = `#!/bin/sh
 case "$*" in
   *"pg_isready"*) exit "\${FAKE_READY:-1}" ;;
   *"ps --status running --services postgres"*) printf '%s' "\${FAKE_RUNNING:-}" ;;
-  *"up -d postgres"*) exit 0 ;;
+  *"up -d postgres"*|*"ps -q postgres"|info) exit 0 ;;
   *) exit 64 ;;
 esac
 `;
@@ -163,4 +163,30 @@ await test("make start still succeeds when the database answers", async () => {
   const result = await readiness(readinessWork(), { FAKE_READY: "0" });
   assert.equal(result.rc, 0, result.out);
   assert.match(result.out, /PostgreSQL is ready/);
+});
+
+function demoWork(): string {
+  const work = readinessWork();
+  mkdirSync(join(work, "bin"));
+  for (const path of ["package.json", ".env.example", "scripts/demo.ts"]) {
+    copyFileSync(join(ROOT, path), join(work, path));
+  }
+  writeFileSync(join(work, "bin", "java"), `#!/bin/sh\necho 'openjdk version "21"'\n`, {
+    mode: EXECUTABLE,
+  });
+  for (const command of ["lsof", "curl"]) {
+    writeFileSync(join(work, command), "#!/bin/sh\nexit 1\n", { mode: EXECUTABLE });
+  }
+  return work;
+}
+
+await test("make demo refuses to build the app when its database container stops", async () => {
+  const work = demoWork();
+  const result = await runMerged(["make", "demo"], {
+    cwd: work,
+    env: { ...process.env, JAVA_HOME: work, PATH: `${work}:${String(process.env.PATH)}` },
+  });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /PostgreSQL container is not running/);
+  assert.doesNotMatch(result.out, /Building application jar/);
 });

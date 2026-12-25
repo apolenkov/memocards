@@ -43,6 +43,8 @@ const config: KnipConfig = {
     "scripts/deploy/ansible-secrets.ts",
     "scripts/lib/fake-docker.ts",
     "scripts/wait-postgres.ts",
+    // The programmatic Node runner discovers these files by glob.
+    "scripts/**/*.test.ts",
   ],
   project: ["*.ts", "scripts/**/*.ts", "standards/**/*.ts"],
   // The copy of the shared standard is pinned by its hash; the source repository uses all its exports.
