@@ -9,8 +9,8 @@
   for 7 days and removes any backup older than `backup_retention_days` (30).
 - Restore check: `verify-backup.sh` runs after each backup. It tests the gzip file and lists the archive with
   `pg_restore --list` inside the database container, which reads it from standard input. If either step fails, the
-  script exits with code 1; `backup-db.sh` then writes a warning to `backup.log`, keeps the file and still exits
-  with code 0. Listing the archive does not prove that the dump restores.
+  script exits with code 1; `backup-db.sh` then logs the failure to `backup.log`, keeps the file for diagnosis and
+  exits with code 1. Listing the archive does not prove that the dump restores.
   `scripts/checks/check-verify-backup.test.ts` covers the script with a fake docker.
 - The dumps are files in `backup_path` (`/opt/memocards/backups`) on the host, outside Docker.
   `playbooks/cleanup-docker.yml` deletes the database volume and every other volume of the project, but not these files

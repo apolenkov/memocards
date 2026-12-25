@@ -149,6 +149,9 @@ spring:
     activate:
       on-profile: dev
 
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
 vaadin:
   frontend:
     hotdeploy: true

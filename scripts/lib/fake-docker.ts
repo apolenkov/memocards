@@ -12,7 +12,7 @@
 //                                            docker does: rc 1 and an error for each, the first name still prints.
 //   docker images ...                        prints state/images
 //   docker rmi -f ID                         exits with state/rmi.rc.ID (default 0)
-//   docker container prune -f                prints a reclaimed-space line
+//   docker container prune -f --filter label=com.docker.compose.project=memocards-prod prints a reclaimed-space line
 //   docker logs --tail N NAME                prints state/logs.NAME, or an error and rc 1 when there is no such file
 //   docker exec NAME env                     prints state/env.NAME, or an error and rc 1 when there is no such file
 //   docker exec NAME sh -c SCRIPT            exactly these five arguments: SCRIPT must arrive as one argument. Prints a
@@ -321,6 +321,11 @@ const DOCKER_HANDLERS: Record<string, (request: DockerRequest) => number> = {
   rmi: rmiCommand,
   container: (request) => {
     log(`container ${request.all}`);
+    if (
+      request.all !== "container prune -f --filter label=com.docker.compose.project=memocards-prod"
+    ) {
+      return fail("fake docker: unscoped container cleanup", EXIT_BAD_ARGS);
+    }
     print(1, "Total reclaimed space: 0B\n");
     return 0;
   },
