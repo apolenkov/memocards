@@ -155,7 +155,7 @@ class NewsServiceTest {
     @DisplayName("Should update existing news")
     void shouldUpdateExistingNews() {
         // Given
-        final Long newsId = 1L;
+        final long newsId = 1L;
         final String newTitle = "Updated Title";
         final String newContent = "Updated Content";
         final String newAuthor = "Updated Author";

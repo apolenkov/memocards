@@ -21,8 +21,12 @@ public final class LogText {
         if (value == null) {
             return null;
         }
-        final boolean tooLong = value.length() > MAX_LENGTH;
-        final String limited = tooLong ? value.substring(0, MAX_LENGTH) : value;
+        // Replace the line separators directly on the value with replaceAll: this call is the form
+        // the CodeQL log-injection query recognizes as a sanitizer, so the cleaning stays visible
+        // to the scanner. It replaces one character by one, so the length limit below is unaffected.
+        final String singleLine = value.replaceAll("[\\r\\n\\u2028\\u2029]", "_");
+        final boolean tooLong = singleLine.length() > MAX_LENGTH;
+        final String limited = tooLong ? singleLine.substring(0, MAX_LENGTH) : singleLine;
         final StringBuilder out = new StringBuilder(limited.length() + 3);
         limited.codePoints().forEach(codePoint -> {
             final boolean unsafe = Character.isISOControl(codePoint)

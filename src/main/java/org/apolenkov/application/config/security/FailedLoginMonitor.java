@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apolenkov.application.config.logging.LogText;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -82,14 +83,20 @@ public class FailedLoginMonitor {
         });
         final int attemptCount = recorded.get();
 
+        // Every user-controlled value (username, ip, userAgent) goes through LogText.clean at the
+        // point of writing, so a request cannot forge log lines (CodeQL java/log-injection).
         AUDIT_LOGGER.warn(
                 "Failed login attempt: username={}, ip={}, attemptNumber={}, reason={}",
-                username,
-                ipAddress,
+                LogText.clean(username),
+                LogText.clean(ipAddress),
                 attemptCount,
                 event.getException().getClass().getSimpleName());
 
-        LOGGER.warn("Authentication failure: ip={}, attempts={}, userAgent={}", ipAddress, attemptCount, userAgent);
+        LOGGER.warn(
+                "Authentication failure: ip={}, attempts={}, userAgent={}",
+                LogText.clean(ipAddress),
+                attemptCount,
+                LogText.clean(userAgent));
 
         // One alert per window, when the count reaches the limit
         if (attemptCount == maxFailedAttempts) {
@@ -146,7 +153,10 @@ public class FailedLoginMonitor {
      * @param address client address
      */
     public void logRefusal(final String username, final String address) {
-        AUDIT_LOGGER.warn("Sign-in refused, address is blocked: username={}, ip={}", username, address);
+        AUDIT_LOGGER.warn(
+                "Sign-in refused, address is blocked: username={}, ip={}",
+                LogText.clean(username),
+                LogText.clean(address));
     }
 
     /**
@@ -242,18 +252,20 @@ public class FailedLoginMonitor {
     private void alertSuspiciousActivity(
             final String username, final String ipAddress, final int attemptCount, final String userAgent) {
 
+        // Cleaning happens on the value itself in LogText.clean (a replaceAll CodeQL accepts),
+        // applied here at every line these request values are written.
         SECURITY_LOGGER.error(
                 "SECURITY ALERT: Potential brute-force attack detected! "
                         + "username={}, ip={}, failedAttempts={}, userAgent={}",
-                username,
-                ipAddress,
+                LogText.clean(username),
+                LogText.clean(ipAddress),
                 attemptCount,
-                userAgent);
+                LogText.clean(userAgent));
 
         AUDIT_LOGGER.error(
                 "SECURITY ALERT: Brute-force detected: username={}, ip={}, attempts={}",
-                username,
-                ipAddress,
+                LogText.clean(username),
+                LogText.clean(ipAddress),
                 attemptCount);
 
         // Future enhancements for consideration:
