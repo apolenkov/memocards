@@ -33,6 +33,7 @@ and stop automatic deployments and backups until verification is complete. Keep 
      docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml \
        -f docker-compose.prod.yml --profile prod "$@"
    }
+   current_app_image=$(docker inspect --format '{{.Image}}' memocards-app-prod)
    memo_compose stop app
    docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' \
      memocards-postgres-prod
@@ -46,6 +47,11 @@ and stop automatic deployments and backups until verification is complete. Keep 
 
    ```bash
    restore_volume="memocards_restore_$(date -u +%Y%m%d_%H%M%S)"
+   if docker volume inspect "$restore_volume" >/dev/null 2>&1 ||
+      docker container inspect memocards-postgres-restore >/dev/null 2>&1; then
+     echo "Restore volume or container already exists; choose a new restore before continuing." >&2
+     exit 1
+   fi
    docker volume create "$restore_volume"
    read -rsp "Existing database password: " POSTGRES_PASSWORD
    echo
@@ -102,7 +108,7 @@ and stop automatic deployments and backups until verification is complete. Keep 
    ```
 
    Compare the reported volume name with `$restore_volume`; do not continue if they differ. The original volume
-   remains untouched. After the database reports healthy, run `restore_compose up -d --no-deps app` and verify
+   remains untouched. After the database reports healthy, run `APP_IMAGE="$current_app_image" restore_compose up -d --no-deps app` and verify
    the app's health and learner smoke tests while inbound traffic remains blocked.
 
 5. If any verification fails, roll back before permitting traffic on the restored database:
@@ -111,7 +117,7 @@ and stop automatic deployments and backups until verification is complete. Keep 
    restore_compose stop app postgres
    memo_compose up -d --no-deps postgres
    # Verify the recorded original volume is mounted and PostgreSQL reports healthy.
-   memo_compose up -d --no-deps app
+   APP_IMAGE="$current_app_image" memo_compose up -d --no-deps app
    ```
 
    This starts the original volume without the restore override; repeat the health and learner checks.

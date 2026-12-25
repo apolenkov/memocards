@@ -3,7 +3,7 @@ import { pipeline } from "node:stream/promises";
 import { type EventData, run } from "node:test";
 import { spec } from "node:test/reporters";
 
-const MIN_TESTS = 85;
+const MIN_TESTS = 86;
 const result: { summary?: EventData.TestSummary } = {};
 const runner = run({ globPatterns: ["scripts/**/*.test.ts"], concurrency: true });
 runner.on("test:summary", (summary) => {

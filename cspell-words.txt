@@ -17,3 +17,5 @@ sed
 tlnp
 uvx
 vaadin
+perro
+promtail
