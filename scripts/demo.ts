@@ -79,6 +79,14 @@ if (version.rc !== 0 || !version.out.includes('version "21')) {
   exit(1);
 }
 
+// --- tools required for port and health checks
+for (const command of ["curl", "lsof"]) {
+  if (!commandExists(command)) {
+    err(`Required command not found: ${command}. Install it before running make demo.`);
+    exit(1);
+  }
+}
+
 // --- Docker
 if ((await run(["docker", "info"], quiet)) !== 0) {
   err("Docker is not running. Start Docker Desktop or OrbStack (orb start) and retry.");

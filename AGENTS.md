@@ -16,7 +16,8 @@ src/main/resources/db/migration/  Flyway migrations
 src/test/                         unit and integration tests
 scripts/           TypeScript checks and deploy tools
 infrastructure/    Ansible, server settings
-docs/architecture/ architecture and ADRs
+docs/architecture/ architecture
+docs/adr/          ADRs
 standards/         copy of the shared code standard, verified by checksum
 ```
 

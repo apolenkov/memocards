@@ -5,7 +5,7 @@ your contributions are licensed under the same terms. Be respectful, patient and
 
 ## Setup
 
-You need JDK 21, Docker with Docker Compose, Git, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
+You need JDK 21, Docker with Docker Compose, Git, make, curl, lsof, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
 `npm run check` runs the deploy playbooks against a fake docker, so it also needs `python3` with PyYAML and Ansible:
 `ansible-core` on your PATH, or `uvx` or `pipx` to download it. The check of the age-encrypted deploy path also needs
 `age` and `age-keygen`.
@@ -43,10 +43,12 @@ Open an [issue](https://github.com/apolenkov/memocards/issues); questions go the
 
 ## Coding rules
 
+TypeScript tools follow the [shared coding standard](../standards/README.md); run `npm run standards:verify`.
+
 Spotless (Palantir Java Format), Checkstyle, PMD, SpotBugs and SonarLint check the Java style. The project adds:
 
 1. **Layers.** `domain/` holds ports, use case interfaces and domain events and uses Spring only for `Pageable` and
-   `ApplicationEvent` ([ADR-0003](architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md)). `service/` implements the
+   `ApplicationEvent` ([ADR-0003](adr/adr-0003-vaadin-25-and-jdbctemplate.md)). `service/` implements the
    use cases, `infrastructure/` the JDBC adapters, `views/` the Vaadin screens.
 2. **Dependencies** come through the constructor, not through `@Autowired` fields.
 3. **DTOs** are records.

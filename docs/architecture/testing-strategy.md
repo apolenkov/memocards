@@ -34,8 +34,8 @@ Run `make demo` and walk through these steps in a browser:
    with every card. Answer all of them with "Know": the summary says "Correct: 5/5".
 3. The deck screen says "All cards learned!", and the deck list shows 100%.
 4. Press "Practice due cards" again. The page says that no cards are due and offers a way back.
-5. Open "IT - terms" and answer the first card with "Hard". The summary offers "Repeat hard", which starts a session with
-   that card.
+5. Open "IT - terms" and start practice. Answer the first card "Hard", then answer all remaining cards "Know".
+   The summary offers "Repeat hard", which starts a session with that card.
 6. The statistics page counts the sessions and the answers of both decks.
 
 Repeat the changed pages on a narrow screen and in the other two languages, and open the admin news page as

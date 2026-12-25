@@ -17,7 +17,7 @@ and to run the tool themselves, not to sign up for a hosted service.
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 
 Spaced repetition gives every answered card a due date: after "Know" it returns after 1, 3, 7, 14, 30, 60 and 120 days in turn, after "Hard" the same day.
-On the deck screen the "Practice due cards" button next to "Practice" (an item of the actions menu on a narrow screen) starts a session of the cards that are due, followed by up to 10 new cards a day.
+On the deck screen the "Practice due cards" button next to "Practice" (an item of the actions menu on a narrow screen) starts a session of the cards that are due, followed by up to 10 new cards per deck per server day.
 
 Compared with ready-made flashcard programs, Memocards is narrower: there is no public demo stand, no mobile app and
 no offline mode, decks cannot be imported or exported, and the review intervals are the fixed steps above.
@@ -37,7 +37,7 @@ no offline mode, decks cannot be imported or exported, and the review intervals 
 
 Ports and adapters. Services depend on repository interfaces in `domain/port`; JDBC adapters implement
 them. The domain is not fully framework-free: the card port uses Spring `Pageable` and domain events extend
-`ApplicationEvent` ([ADR-0003](docs/architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md)).
+`ApplicationEvent` ([ADR-0003](docs/adr/adr-0003-vaadin-25-and-jdbctemplate.md)).
 
 ```text
 views/ (Vaadin UI)
@@ -70,7 +70,7 @@ Documents:
 
 - [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
   database schema, authentication and cache invalidation flows, deployment
-- [ADR](docs/architecture/adr/README.md): architecture decisions
+- [ADR](docs/adr/README.md): architecture decisions
 - [how-it-was-built.md](docs/how-it-was-built.md): pull requests, review rules, agent participation, decisions
 - [author-decisions.md](docs/architecture/author-decisions.md): decisions that the repository records, each with its source
 - [security.md](docs/architecture/security.md),
@@ -83,18 +83,23 @@ Documents:
 ## Getting started: run locally
 
 The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
-The scripts in `scripts/` also need Node.js (version in `.nvmrc`); the checks are npm commands from `package.json`, the deploy scripts run with `node`.
+Install Git, make, curl, lsof and Node.js (the version in `.nvmrc`, with npm). The checks are npm commands from
+`package.json`; the deploy scripts run with `node`.
 
 ### Demo in one command
 
 ```bash
+git clone https://github.com/apolenkov/memocards.git
+cd memocards
 make demo         # PostgreSQL in Docker and the app with demo data on http://localhost:8080
 make demo-stop    # stop the containers; the data volume stays
 ```
 
 `make demo` creates `.env` from `.env.example` if it is missing, starts the database, builds the jar
 with the production frontend bundle and prints the URL and demo logins when the app is ready.
-The first run takes a few minutes while Gradle downloads dependencies and builds the frontend.
+On a fresh database, the English Basics deck teaches English words with Spanish translations. Travel and IT use Russian translations.
+The first run takes a few minutes while Gradle downloads dependencies and builds the frontend. Both local Java launch
+commands bind to 127.0.0.1; database readiness has a 90-second deadline.
 Stop the app with Ctrl+C.
 
 ### Development

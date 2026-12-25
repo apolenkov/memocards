@@ -18,7 +18,6 @@ const ALLOWED: readonly { path: string; reason: string }[] = [
     path: "docs/how-it-was-built.ru.md",
     reason: "the Russian translation of docs/how-it-was-built.md",
   },
-  { path: "docs/gif/scene.html", reason: "the Russian word shown in the overview animation" },
   {
     path: "src/main/java/org/apolenkov/application/config/seed/DataInitializer.java",
     reason: "demo cards whose answers are Russian words",
