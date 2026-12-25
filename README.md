@@ -1,5 +1,7 @@
 # Memocards
 
+![Animated diagram, not a screen recording: a deck of word cards, one card answered in a practice session, the finished deck and its cards returning after 1, 3, 7 and 14 days](docs/gif/overview.gif)
+
 A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
 a news admin page, and a UI in three languages (en, ru, es). Every answered card gets a due date,
 so a practice session asks only what is due today. For people who want to learn words and to run
@@ -14,8 +16,6 @@ the tool themselves, not to sign up for a hosted service.
 
 Spaced repetition gives every answered card a due date: after "Know" it returns after 1, 3, 7, 14, 30, 60 and 120 days in turn, after "Hard" the same day.
 On the deck screen the "Practice due cards" button next to "Practice" (an item of the actions menu on a narrow screen) starts a session of the cards that are due, followed by up to 10 new cards a day.
-
-![Practice in Memocards: a study deck, a word, its translation and the session summary](https://github.com/apolenkov/memocards/releases/download/demo-media/demo.gif)
 
 Compared with ready-made flashcard programs, Memocards is narrower: there is no public demo stand, no mobile app and
 no offline mode, decks cannot be imported or exported, and the review intervals are the fixed steps above.
