@@ -1,6 +1,6 @@
 # Memocards
 
-![Animated diagram, not a screen recording: a deck of word cards, one card answered in a practice session, the finished deck and its cards returning after 1, 3, 7 and 14 days](docs/gif/overview.gif)
+![Animated diagram, not a screen recording: four frames — words you learn stay in memory; a word card with a Show answer button; the translation, answered Know or Hard; words you know come back less often, after 1, 3 and 7 days](docs/gif/overview.gif)
 
 A web app for learning words with flashcards: decks, cards, practice sessions, statistics,
 a news admin page, and a UI in three languages (en, ru, es). Every answered card gets a due date,
