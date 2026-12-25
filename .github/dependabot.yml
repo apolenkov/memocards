@@ -68,12 +68,18 @@ updates:
     cooldown:
       default-days: 7
     # Loki 3 needs a new storage schema on the server, and Promtail follows Loki: that is a planned migration.
+    # A new PostgreSQL major cannot read the existing data directory; it needs a dump and a restore.
     ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "grafana/loki"
         update-types: ["version-update:semver-major"]
       - dependency-name: "grafana/promtail"
         update-types: ["version-update:semver-major"]
     groups:
+      security-updates:
+        applies-to: security-updates
+        patterns: ["*"]
       infrastructure-images:
         patterns: ["*"]
   - package-ecosystem: "github-actions"
