@@ -200,13 +200,10 @@ if (jar === "") {
 mkdirSync("logs", { recursive: true });
 out(`Starting ${jar} ...`);
 const log = openSync("logs/demo-console.log", "w");
-// Like a bash background job, the application ignores INT and QUIT from the terminal; stop() sends it TERM.
+// Detached, so INT and QUIT from the terminal reach only this script; stop() sends the application TERM.
 const app = spawn(
-  "/bin/sh",
+  JAVA,
   [
-    "-c",
-    'trap "" INT QUIT; exec "$0" "$@"',
-    JAVA,
     "-jar",
     jar,
     "--spring.profiles.active=prod,demo",
@@ -216,7 +213,7 @@ const app = spawn(
     "--vaadin.launch-browser=false",
     "--app.seed.demo.enabled=true",
   ],
-  { stdio: ["ignore", log, log] },
+  { detached: true, stdio: ["ignore", log, log] },
 );
 closeSync(log);
 const appState: { status: number | undefined } = { status: undefined };
