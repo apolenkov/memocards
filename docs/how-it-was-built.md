@@ -20,13 +20,13 @@ different family, with at most three review rounds. Dependabot opens version upd
 
 ## Decisions
 
-Architecture decisions are recorded in [docs/architecture/adr/](architecture/adr/README.md):
+Architecture decisions are recorded in [docs/adr/](adr/README.md):
 
-- [ADR-0001](architecture/adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md) chose Vaadin 24 and Spring Data JDBC with
+- [ADR-0001](adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md) chose Vaadin 24 and Spring Data JDBC with
   explicit SQL. ADR-0003 supersedes it.
-- [ADR-0002](architecture/adr/adr-0002-nginx-plus-traefik-hybrid.md) puts Nginx at the edge (SSL, headers) and Traefik
+- [ADR-0002](adr/adr-0002-nginx-plus-traefik-hybrid.md) puts Nginx at the edge (SSL, headers) and Traefik
   behind it as the internal router.
-- [ADR-0003](architecture/adr/adr-0003-vaadin-25-and-jdbctemplate.md) describes what the code does: Vaadin 25 and
+- [ADR-0003](adr/adr-0003-vaadin-25-and-jdbctemplate.md) describes what the code does: Vaadin 25 and
   `JdbcTemplate` with explicit SQL.
 
 Smaller decisions, each with its source: [author-decisions.md](architecture/author-decisions.md).

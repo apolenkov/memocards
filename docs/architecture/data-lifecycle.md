@@ -22,33 +22,109 @@
 A dump is a `pg_dump --format=custom` archive inside gzip (see `backup-db.sh`). Names below come from the Ansible
 variables: database `memocards`, user `memocards_user`, dumps in `/opt/memocards/backups/{daily,weekly,monthly}/`.
 
-1. Stop app access (maintenance): `docker stop memocards-app-prod`.
-2. Create a fresh Postgres container with its own volume. Use the production image, `postgres:16-alpine`:
+These commands are for a maintenance window on the deployment host, not the local demo. Block incoming traffic
+and stop automatic deployments and backups until verification is complete. Keep the original database volume.
+
+1. Change to the deployment directory (the one with production `.env` and the Compose files). In a Bash shell,
+   define the same production Compose command that the deployment uses:
 
    ```bash
-   docker run -d --name memocards-postgres-restore \
-     -e POSTGRES_DB=memocards -e POSTGRES_USER=memocards_user \
-     -e POSTGRES_PASSWORD='<database password>' \
-     -v memocards_restore:/var/lib/postgresql/data postgres:16-alpine
+   memo_compose() {
+     docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml \
+       -f docker-compose.prod.yml --profile prod "$@"
+   }
+   memo_compose stop app
+   docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' \
+     memocards-postgres-prod
    ```
 
-3. Restore the dump into the target database. `pg_restore` reads the archive from standard input:
+   Record the original volume name. Keep PostgreSQL available for read-only comparison, but do not write to it.
+
+2. Create a separate volume and a container without network access. Set the database and user to the production
+   values. In this example the names are the defaults. Enter the existing database password at the hidden prompt;
+   it is not placed on the command line or in shell history.
 
    ```bash
+   restore_volume="memocards_restore_$(date -u +%Y%m%d_%H%M%S)"
+   docker volume create "$restore_volume"
+   read -rsp "Existing database password: " POSTGRES_PASSWORD
+   echo
+   export POSTGRES_PASSWORD
+   docker run -d --network none --name memocards-postgres-restore \
+     -e POSTGRES_DB=memocards -e POSTGRES_USER=memocards_user -e POSTGRES_PASSWORD \
+     -v "$restore_volume:/var/lib/postgresql/data" postgres:16-alpine
+   unset POSTGRES_PASSWORD
+   docker exec memocards-postgres-restore pg_isready -U memocards_user -d memocards
+   ```
+
+   Stop on any error and wait for readiness before restoring. Never reuse an existing restore volume or overwrite
+   an existing restore container.
+
+3. Restore the dump into the empty target database using `pg_restore` on standard input:
+
+   ```bash
+   set -o pipefail
    gunzip -c /opt/memocards/backups/daily/<dump>.sql.gz | docker exec -i memocards-postgres-restore \
      pg_restore -U memocards_user -d memocards --no-owner --no-acl --exit-on-error
    ```
 
-   The target database has to be empty. A restore over existing tables fails with "relation already exists".
-   Add `--clean --if-exists` for that case.
-4. Point app to restored DB or swap volumes.
-5. Verify smoke tests; reopen traffic. Compare the row counts of a few tables with the source, for example
+   Replace `<dump>` with the chosen backup name before running this command. Stop if the restore fails; do not
+   retry onto a partially restored database. Compare relevant table counts and inspect the restored data while
+   the original database still exists. For example, use
    `docker exec memocards-postgres-restore psql -U memocards_user -d memocards -c 'SELECT count(*) FROM <table>'`.
+
+4. If the restored data is correct, stop the temporary container and remove only that container (not its volume).
+   Stop the original PostgreSQL service. In the deployment directory create a restore override preserving the
+   service name `postgres`, which the app's database URL already uses.
+
+   ```bash
+   docker stop memocards-postgres-restore
+   docker rm memocards-postgres-restore
+   memo_compose stop postgres
+   cat > restore-volume.yml <<YAML
+   services:
+     postgres:
+       volumes:
+         - restored_data:/var/lib/postgresql/data
+   volumes:
+     restored_data:
+       external: true
+       name: "$restore_volume"
+   YAML
+   restore_compose() {
+     docker compose -p memocards-prod -f docker-compose.yml -f docker-compose.infrastructure.yml \
+       -f docker-compose.prod.yml -f restore-volume.yml --profile prod "$@"
+   }
+   restore_compose config --quiet
+   restore_compose up -d --no-deps postgres
+   docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' \
+     memocards-postgres-prod
+   ```
+
+   Compare the reported volume name with `$restore_volume`; do not continue if they differ. The original volume
+   remains untouched. After the database reports healthy, run `restore_compose up -d --no-deps app` and verify
+   the app's health and learner smoke tests while inbound traffic remains blocked.
+
+5. If any verification fails, roll back before permitting traffic on the restored database:
+
+   ```bash
+   restore_compose stop app postgres
+   memo_compose up -d --no-deps postgres
+   # Verify the recorded original volume is mounted and PostgreSQL reports healthy.
+   memo_compose up -d --no-deps app
+   ```
+
+   This starts the original volume without the restore override; repeat the health and learner checks.
+   Keep both volumes for diagnosis. Never use `docker compose down -v` during restore or rollback.
+   If the restore succeeds, keep the override in every subsequent Compose invocation and arrange its inclusion
+   in deployment and backup operations before resuming automation; otherwise a later deployment can switch back
+   to the original volume. Reopen traffic only after this persistence, the mounted volume and the smoke checks
+   have all been verified.
 
 Step 3 was run on two throwaway `postgres:16-alpine` containers. The dump came from the command of `backup-db.sh`,
 from a database with two tables (3 and 1000 rows). The restore into an empty database gave the same counts. A restore
-over existing tables failed as described and passed with `--clean --if-exists`. The other steps were not run, and
-nothing was run against a server.
+over existing tables failed as described and passed with `--clean --if-exists`. The revised cutover and rollback commands above were not run on a server. Rehearse them on a
+throwaway deployment before using a production backup.
 
 ## Data Evolution
 - Backward-compatible migrations preferred; index management tracked.

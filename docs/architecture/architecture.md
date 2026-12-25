@@ -114,7 +114,7 @@ graph TB
 - **Internal Router**: Traefik v3.8 (dynamic service discovery)
 - **UI**: Vaadin 25.3 with server push
 - **Business Logic**: Spring Boot services with @Transactional
-- **Data Access**: JdbcTemplate with explicit SQL ([ADR-0003](./adr/adr-0003-vaadin-25-and-jdbctemplate.md))
+- **Data Access**: JdbcTemplate with explicit SQL ([ADR-0003](../adr/adr-0003-vaadin-25-and-jdbctemplate.md))
 - **Cache**: Caffeine for users; custom session-scoped caches (`@VaadinSessionScope`, `@SessionScope`) for decks, known cards and counts
 - **Events**: Spring Events for decoupled cache invalidation
 - **Monitoring**: Prometheus, Grafana, Loki, Promtail
@@ -460,7 +460,7 @@ graph TB
 - **Monitoring**: Prometheus + Grafana + Loki + Promtail
 
 nginx keeps TLS and the security headers in one stable place. Traefik finds the containers by their Docker labels, so a
-new service needs labels and no nginx change ([ADR-0002](./adr/adr-0002-nginx-plus-traefik-hybrid.md)).
+new service needs labels and no nginx change ([ADR-0002](../adr/adr-0002-nginx-plus-traefik-hybrid.md)).
 
 ### Traefik routing rules
 
@@ -529,7 +529,7 @@ Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-com
 - CI/CD: [ci-cd.md](./ci-cd.md)
 - Testing Strategy: [testing-strategy.md](./testing-strategy.md)
 - Operations Runbooks: [operations-runbooks.md](./operations-runbooks.md)
-- ADRs: [adr/](./adr/)
+- ADRs: [adr/](../adr/)
 - Recorded decisions with their sources: [author-decisions.md](./author-decisions.md)
 - Settings and their defaults: [application.yml](../../src/main/resources/application.yml) and [.env.example](../../.env.example)
 

@@ -244,11 +244,11 @@ public class DataInitializer {
      */
     private void createEnglishCards(final Deck english, final CardRepository cards) {
         final List<Card> englishCards = List.of(
-                new Card(null, english.getId(), "Apple", "Яблоко", "I eat an apple every day"),
-                new Card(null, english.getId(), "Beautiful", "Красивый", "She has beautiful eyes"),
-                new Card(null, english.getId(), "Computer", "Компьютер", "I work on my computer"),
-                new Card(null, english.getId(), "Dog", "Собака", "My dog is very friendly"),
-                new Card(null, english.getId(), "Education", "Образование", "Education is very important"));
+                new Card(null, english.getId(), "Apple", "Manzana", "I eat an apple every day"),
+                new Card(null, english.getId(), "Beautiful", "Hermoso", "She has beautiful eyes"),
+                new Card(null, english.getId(), "Computer", "Computadora", "I work on my computer"),
+                new Card(null, english.getId(), "Dog", "Perro", "My dog is very friendly"),
+                new Card(null, english.getId(), "Education", "Educación", "Education is very important"));
         englishCards.forEach(cards::save);
     }
 
