@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import java.util.ArrayList;
 import java.util.List;
 import org.apolenkov.application.testsupport.DocumentationAddresses;
 import org.junit.jupiter.api.AfterEach;
@@ -24,13 +23,24 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 /**
  * Checks that values taken from a request (user name, client address, user agent) never carry
  * a line break into the log, so a caller cannot forge a log line (CodeQL java/log-injection).
+ * Each log the monitor writes is checked on its own, with its own number of events, and the
+ * hostile values go through every writing place, including the line of a refused sign-in.
  */
 @DisplayName("FailedLoginMonitor log sanitization")
 class FailedLoginMonitorLogSanitizationTest {
 
-    private static final String CLIENT = DocumentationAddresses.SANITIZATION_CLIENT;
-    private static final String HOSTILE_USERNAME = "evil\u0001user\n2026-12-06 ERROR fake line";
+    // Every hostile value carries control characters a log line must not receive: \u0001 and the
+    // U+2028/U+2029 separators in the user name, CRLF in the user agent and in the client address
+    private static final String HOSTILE_USERNAME = "evil\u0001user\u2028one\u2029two\n2026-12-06 ERROR fake line";
     private static final String HOSTILE_USER_AGENT = "curl\r\n2026-12-06 ERROR forged entry";
+    private static final String HOSTILE_CLIENT =
+            DocumentationAddresses.SANITIZATION_CLIENT + "\r\n2026-12-06 ERROR forged from address";
+
+    // What LogText.clean must leave of each hostile value: control characters replaced one by one
+    private static final String CLEANED_USERNAME = "evil_user_one_two_2026-12-06 ERROR fake line";
+    private static final String CLEANED_USER_AGENT = "curl__2026-12-06 ERROR forged entry";
+    private static final String CLEANED_CLIENT =
+            DocumentationAddresses.SANITIZATION_CLIENT + "__2026-12-06 ERROR forged from address";
 
     private final AuditLogCapture audit = new AuditLogCapture();
     private final ListAppender<ILoggingEvent> securityLines = new ListAppender<>();
@@ -56,36 +66,75 @@ class FailedLoginMonitorLogSanitizationTest {
     }
 
     @Test
-    @DisplayName("A failure from a hostile request is logged without line breaks")
+    @DisplayName("A failure and a refusal from a hostile request are logged without line breaks")
     void failureIsLoggedWithoutLineBreaks() {
         final MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setRemoteAddr(CLIENT);
+        request.setRemoteAddr(HOSTILE_CLIENT);
         request.addHeader("User-Agent", HOSTILE_USER_AGENT);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         try {
             monitor.onAuthenticationFailure(new AuthenticationFailureBadCredentialsEvent(
                     UsernamePasswordAuthenticationToken.unauthenticated(HOSTILE_USERNAME, "wrong"),
                     new BadCredentialsException("Bad credentials")));
-            monitor.logRefusal(HOSTILE_USERNAME, CLIENT);
+            monitor.logRefusal(HOSTILE_USERNAME, HOSTILE_CLIENT);
         } finally {
             RequestContextHolder.resetRequestAttributes();
         }
 
-        final List<String> lines = loggedLines();
-        assertThat(lines).isNotEmpty();
-        assertThat(lines).allSatisfy(line -> {
-            assertThat(line).doesNotContain("\n").doesNotContain("\r");
-        });
-        // The hostile values still identify the attempt, only their control characters are gone
-        assertThat(lines).anySatisfy(line -> assertThat(line).contains("evil_user_2026-12-06 ERROR fake line"));
-        assertThat(lines).anySatisfy(line -> assertThat(line).contains("curl__2026-12-06 ERROR forged entry"));
+        // One failure at the limit writes to the audit log the failure line and the alert line,
+        // the refusal adds a third one; the alert adds one line to the security log and the
+        // failure one line to the log of the monitor itself
+        assertThat(audit.messages()).hasSize(3);
+        assertThat(messages(securityLines)).hasSize(1);
+        assertThat(messages(applicationLines)).hasSize(1);
+
+        assertThat(audit.messages()).allSatisfy(FailedLoginMonitorLogSanitizationTest::assertSingleLine);
+        assertThat(messages(securityLines)).allSatisfy(FailedLoginMonitorLogSanitizationTest::assertSingleLine);
+        assertThat(messages(applicationLines)).allSatisfy(FailedLoginMonitorLogSanitizationTest::assertSingleLine);
+
+        // Every hostile value identifies the attempt where it is expected, only its
+        // control characters are gone
+        assertThat(audit.messages())
+                .anySatisfy(line -> assertThat(line)
+                        .contains("Failed login attempt")
+                        .contains(CLEANED_USERNAME)
+                        .contains(CLEANED_CLIENT));
+        assertThat(audit.messages())
+                .anySatisfy(line -> assertThat(line)
+                        .contains("Sign-in refused")
+                        .contains(CLEANED_USERNAME)
+                        .contains(CLEANED_CLIENT));
+        assertThat(messages(securityLines))
+                .singleElement()
+                .satisfies(line -> assertThat(line)
+                        .contains("SECURITY ALERT")
+                        .contains(CLEANED_USERNAME)
+                        .contains(CLEANED_CLIENT)
+                        .contains(CLEANED_USER_AGENT));
+        assertThat(messages(applicationLines))
+                .singleElement()
+                .satisfies(line -> assertThat(line)
+                        .contains("Authentication failure")
+                        .contains(CLEANED_CLIENT)
+                        .contains(CLEANED_USER_AGENT));
     }
 
-    private List<String> loggedLines() {
-        final List<String> lines = new ArrayList<>(audit.messages());
-        securityLines.list.forEach(event -> lines.add(event.getFormattedMessage()));
-        applicationLines.list.forEach(event -> lines.add(event.getFormattedMessage()));
-        return lines;
+    /**
+     * Asserts a logged line carries neither a line break nor a control or separator character.
+     *
+     * @param line a formatted log message
+     */
+    private static void assertSingleLine(final String line) {
+        assertThat(line)
+                .doesNotContain("\r")
+                .doesNotContain("\n")
+                .doesNotContain("\u2028")
+                .doesNotContain("\u2029")
+                .doesNotContain("\u0001");
+    }
+
+    private static List<String> messages(final ListAppender<ILoggingEvent> appender) {
+        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
     private static void attachTo(final org.slf4j.Logger logger, final ListAppender<ILoggingEvent> appender) {

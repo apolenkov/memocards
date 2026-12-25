@@ -21,14 +21,14 @@ public final class LogText {
         if (value == null) {
             return null;
         }
-        // Replace the line separators directly on the value with replaceAll: this call is the form
-        // the CodeQL log-injection query recognizes as a sanitizer, so the cleaning stays visible
-        // to the scanner. It replaces one character by one, so the length limit below is unaffected.
-        final String singleLine = value.replaceAll("[\\r\\n\\u2028\\u2029]", "_");
-        final boolean tooLong = singleLine.length() > MAX_LENGTH;
-        final String limited = tooLong ? singleLine.substring(0, MAX_LENGTH) : singleLine;
-        final StringBuilder out = new StringBuilder(limited.length() + 3);
-        limited.codePoints().forEach(codePoint -> {
+        // Cut first, so a long value from an unauthenticated caller is never scanned and copied in full.
+        // The replacement below swaps one character for one, so cutting before it gives the same result,
+        // and calling replaceAll stays the form the CodeQL log-injection query recognizes as a sanitizer.
+        final boolean tooLong = value.length() > MAX_LENGTH;
+        final String limited = tooLong ? value.substring(0, MAX_LENGTH) : value;
+        final String singleLine = limited.replaceAll("[\\r\\n\\u2028\\u2029]", "_");
+        final StringBuilder out = new StringBuilder(singleLine.length() + 3);
+        singleLine.codePoints().forEach(codePoint -> {
             final boolean unsafe = Character.isISOControl(codePoint)
                     || codePoint == LINE_SEPARATOR
                     || codePoint == PARAGRAPH_SEPARATOR;

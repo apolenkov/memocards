@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apolenkov.application.domain.port.PasswordResetNotifier;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -29,6 +30,16 @@ class PasswordResetNotifierProfilesTest {
             assertThat(context).hasSingleBean(PasswordResetNotifier.class);
             assertThat(context.getBean(PasswordResetNotifier.class).getClass().getSimpleName())
                     .isEqualTo(expected);
+        });
+    }
+
+    @Test
+    @DisplayName("No active profile picks the unconfigured notifier")
+    void shouldPickUnconfiguredNotifierWithoutActiveProfile() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(PasswordResetNotifier.class);
+            assertThat(context.getBean(PasswordResetNotifier.class).getClass().getSimpleName())
+                    .isEqualTo("UnconfiguredPasswordResetNotifier");
         });
     }
 }
