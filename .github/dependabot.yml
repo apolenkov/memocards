@@ -1,12 +1,12 @@
 version: 2
 
-# One version PR per scheduled run for the three members marked multi-ecosystem-group below.
+# One version PR per scheduled run for the whole repository.
 multi-ecosystem-groups:
   all-dependencies:
     schedule:
       interval: "cron"
       cronjob: "0 9 1,15 * *"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
 
 updates:
   - package-ecosystem: "npm"
@@ -62,6 +62,8 @@ updates:
         patterns: ["*"]
   - package-ecosystem: "docker-compose"
     directory: "/"
+    multi-ecosystem-group: "all-dependencies"
+    patterns: ["*"]
     schedule:
       interval: "cron"
       cronjob: "0 9 1,15 * *"
@@ -79,8 +81,6 @@ updates:
     groups:
       security-updates:
         applies-to: security-updates
-        patterns: ["*"]
-      infrastructure-images:
         patterns: ["*"]
   - package-ecosystem: "github-actions"
     directories:
