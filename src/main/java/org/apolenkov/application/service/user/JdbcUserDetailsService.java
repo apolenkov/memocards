@@ -63,7 +63,8 @@ public class JdbcUserDetailsService implements UserDetailsService {
             if (user == null || !hasValidPasswordHash(user)) {
                 // Security events: AUDIT_LOGGER writes to audit.log only
                 if (user == null) {
-                    AUDIT_LOGGER.warn("Authentication failed: username={}", LogText.clean(username));
+                    final String loggedUsername = LogText.clean(username);
+                    AUDIT_LOGGER.warn("Authentication failed: username={}", loggedUsername);
                 } else {
                     AUDIT_LOGGER.error("User has no password hash: userId={}", user.getId());
                 }
@@ -140,10 +141,9 @@ public class JdbcUserDetailsService implements UserDetailsService {
      * @param e the exception that occurred
      */
     private void logAuthenticationError(final String username, final Exception e) {
-        AUDIT_LOGGER.error(
-                "Error loading user details: username={}, error={}",
-                LogText.clean(username),
-                LogText.clean(e.getMessage()));
+        final String loggedUsername = LogText.clean(username);
+        final String loggedMessage = LogText.clean(e.getMessage());
+        AUDIT_LOGGER.error("Error loading user details: username={}, error={}", loggedUsername, loggedMessage);
         LOGGER.error("Unexpected error loading user details", LogText.clean(e));
     }
 }

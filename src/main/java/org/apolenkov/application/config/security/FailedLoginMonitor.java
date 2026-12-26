@@ -83,20 +83,24 @@ public class FailedLoginMonitor {
         });
         final int attemptCount = recorded.get();
 
-        // Every user-controlled value (username, ip, userAgent) goes through LogText.clean at the
-        // point of writing, so a request cannot forge log lines (CodeQL java/log-injection).
+        // Every user-controlled value (username, ip, userAgent) goes through LogText.clean right before
+        // writing, so a request cannot forge log lines (CodeQL java/log-injection).
+        final String loggedUsername = LogText.clean(username);
+        final String loggedAddress = LogText.clean(ipAddress);
+        final String loggedUserAgent = LogText.clean(userAgent);
+        final String reason = event.getException().getClass().getSimpleName();
         AUDIT_LOGGER.warn(
                 "Failed login attempt: username={}, ip={}, attemptNumber={}, reason={}",
-                LogText.clean(username),
-                LogText.clean(ipAddress),
+                loggedUsername,
+                loggedAddress,
                 attemptCount,
-                event.getException().getClass().getSimpleName());
+                reason);
 
         LOGGER.warn(
                 "Authentication failure: ip={}, attempts={}, userAgent={}",
-                LogText.clean(ipAddress),
+                loggedAddress,
                 attemptCount,
-                LogText.clean(userAgent));
+                loggedUserAgent);
 
         // One alert per window, when the count reaches the limit
         if (attemptCount == maxFailedAttempts) {
@@ -153,10 +157,9 @@ public class FailedLoginMonitor {
      * @param address client address
      */
     public void logRefusal(final String username, final String address) {
-        AUDIT_LOGGER.warn(
-                "Sign-in refused, address is blocked: username={}, ip={}",
-                LogText.clean(username),
-                LogText.clean(address));
+        final String loggedUsername = LogText.clean(username);
+        final String loggedAddress = LogText.clean(address);
+        AUDIT_LOGGER.warn("Sign-in refused, address is blocked: username={}, ip={}", loggedUsername, loggedAddress);
     }
 
     /**
@@ -253,19 +256,22 @@ public class FailedLoginMonitor {
             final String username, final String ipAddress, final int attemptCount, final String userAgent) {
 
         // Cleaning happens on the value itself in LogText.clean (a replaceAll CodeQL accepts),
-        // applied here at every line these request values are written.
+        // applied here to every request value before it is written.
+        final String loggedUsername = LogText.clean(username);
+        final String loggedAddress = LogText.clean(ipAddress);
+        final String loggedUserAgent = LogText.clean(userAgent);
         SECURITY_LOGGER.error(
                 "SECURITY ALERT: Potential brute-force attack detected! "
                         + "username={}, ip={}, failedAttempts={}, userAgent={}",
-                LogText.clean(username),
-                LogText.clean(ipAddress),
+                loggedUsername,
+                loggedAddress,
                 attemptCount,
-                LogText.clean(userAgent));
+                loggedUserAgent);
 
         AUDIT_LOGGER.error(
                 "SECURITY ALERT: Brute-force detected: username={}, ip={}, attempts={}",
-                LogText.clean(username),
-                LogText.clean(ipAddress),
+                loggedUsername,
+                loggedAddress,
                 attemptCount);
 
         // Future enhancements for consideration:
