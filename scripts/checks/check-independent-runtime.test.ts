@@ -32,8 +32,13 @@ await test("the local Java demo and development server bind only to loopback", (
 
 const READINESS_DOCKER = `#!/bin/sh
 case "$*" in
+  *"pg_isready"*|*"ps --status running"*) sleep "\${FAKE_DELAY:-0}" ;;
+esac
+case "$*" in
   *"pg_isready"*) exit "\${FAKE_READY:-1}" ;;
-  *"ps --status running --services postgres"*) printf '%s' "\${FAKE_RUNNING:-}" ;;
+  *"ps --status running --services postgres"*)
+    printf '%s' "\${FAKE_RUNNING:-}"
+    exit "\${FAKE_PS_STATUS:-0}" ;;
   *"up -d postgres"*|*"ps -q postgres"|info) exit 0 ;;
   *) exit 64 ;;
 esac
@@ -81,6 +86,34 @@ await test("make start still succeeds when the database answers", async () => {
   const result = await readiness(readinessWork(), { FAKE_READY: "0" });
   assert.equal(result.rc, 0, result.out);
   assert.match(result.out, /PostgreSQL is ready/);
+});
+
+await test("make start waits for docker that needs seconds to answer", async () => {
+  const result = await readiness(readinessWork(), { FAKE_READY: "0", FAKE_DELAY: "4" });
+  assert.equal(result.rc, 0, result.out);
+  assert.match(result.out, /PostgreSQL is ready/);
+});
+
+await test("make start does not take a failed container listing for a stopped container", async () => {
+  const work = readinessWork();
+  const result = await readiness(work, {
+    FAKE_PS_STATUS: "1",
+    NODE_OPTIONS: `--import=${join(work, "clock.mjs")}`,
+  });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /did not become ready within 90 seconds/);
+});
+
+await test("make start reports the deadline when listing finishes at the deadline", async () => {
+  const work = readinessWork();
+  writeFileSync(
+    join(work, "clock.mjs"),
+    "let now = 0; Object.defineProperty(performance, 'now', { value: () => (now += 20000) });",
+  );
+  const result = await readiness(work, { NODE_OPTIONS: `--import=${join(work, "clock.mjs")}` });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /did not become ready within 90 seconds/);
+  assert.doesNotMatch(result.out, /PostgreSQL container is not running/);
 });
 
 function demoWork(): string {
