@@ -24,8 +24,9 @@ Architecture decisions are recorded in [docs/adr/](adr/README.md):
 
 - [ADR-0001](adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md) chose Vaadin 24 and Spring Data JDBC with
   explicit SQL. ADR-0003 supersedes it.
-- [ADR-0002](adr/adr-0002-nginx-plus-traefik-hybrid.md) puts Nginx at the edge (SSL, headers) and Traefik
-  behind it as the internal router.
+- [ADR-0002](adr/adr-0002-nginx-plus-traefik-hybrid.md) put Nginx at the edge (SSL, headers) and Traefik
+  behind it as the internal router. That was the earlier deployment architecture; the supported
+  [local runtime](architecture/release-and-environments.md#environments) uses direct loopback HTTP without a bundled reverse proxy.
 - [ADR-0003](adr/adr-0003-vaadin-25-and-jdbctemplate.md) describes what the code does: Vaadin 25 and
   `JdbcTemplate` with explicit SQL.
 

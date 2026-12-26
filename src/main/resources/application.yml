@@ -37,7 +37,7 @@ vaadin:
 # Server configuration
 server:
   port: ${SERVER_PORT:8080}
-  # Behind nginx and Traefik: take the client address and https from X-Forwarded-* set by trusted proxies
+  # The supported local runtime uses direct loopback HTTP without a bundled reverse proxy.
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
   servlet:
     session:
@@ -83,7 +83,7 @@ management:
       # This enables hikaricp_connections_usage_seconds_bucket metric for percentile calculations
       percentiles-histogram:
         "[hikaricp.connections.usage]": ${MANAGEMENT_HIKARI_HISTOGRAM_ENABLED:true}
-        # Buckets for the p95 latency alert and dashboard panels
+        # Histogram buckets for latency metrics available to local inspection.
         "[http.server.requests]": ${MANAGEMENT_HTTP_HISTOGRAM_ENABLED:true}
       # Pre-calculate percentiles for faster queries
       percentiles:
@@ -105,7 +105,7 @@ app:
       ttl-ms: ${CACHE_KNOWN_CARDS_TTL:300000}  # 5 minutes (less volatile than decks)
       max-size: ${CACHE_KNOWN_CARDS_MAX_SIZE:1000}
     pagination-count:
-      ttl-ms: ${CACHE_PAGINATION_COUNT_TTL:60000}  # 1 minute; the production env template sets 5
+      ttl-ms: ${CACHE_PAGINATION_COUNT_TTL:60000}  # Defaults to 1 minute
       max-size: ${CACHE_PAGINATION_COUNT_MAX_SIZE:500}
   practice:
     max-due-per-session: ${PRACTICE_MAX_DUE_PER_SESSION:50}  # Due cards in one due session; the rest stay due

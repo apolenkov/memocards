@@ -25,6 +25,8 @@ make dev              # the application with the dev profile
 ./gradlew spotlessApply      # format the Java code
 ./gradlew test               # unit tests and the coverage gate
 ./gradlew integrationTest    # integration tests, needs Docker
+./gradlew installBrowser     # install the pinned headless Chromium once
+./gradlew browserTest        # learner flow and persisted session, needs Docker
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
 ./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
@@ -72,7 +74,8 @@ static final String FIND_BY_ID = """
   `IntegrationTest` and runs on PostgreSQL in Testcontainers.
 - New service code comes with unit tests, a change to SQL with an integration test, a change to access rules or
   authentication with a test for the other user's case.
-- There are no automated browser tests: run `make demo` and click through the page you changed.
+- `LearnerFlowBrowserTest` runs the learner flow against a real test instance and independently checks the saved result.
+  For other pages, run `make demo` and click through what you changed.
 - The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
   methods, or of all main classes below 34% of lines, 35% of branches or 38% of methods.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
@@ -94,7 +97,8 @@ Fixes #58
 
 1. Rebase your branch on `origin/master`.
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` (needs Docker) and `npm run check`.
+   `./gradlew integrationTest` (needs Docker) and `npm run check`. Run `./gradlew browserTest` separately for browser
+   changes, with Docker and the pinned Chromium.
 3. Update the README for user-facing changes and add screenshots for UI changes.
 4. Describe what changed and why, and link the issue.
 
