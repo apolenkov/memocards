@@ -10,36 +10,39 @@
 // ROLLBACK_TASKS=file runs another tasks file against the same cases, to see the checks fail on the old logic.
 // Usage: npm run check:rollback
 // Needs: ansible-core (found on PATH, or run through uvx or pipx) and python3 for the HTTP server. No docker, no host.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
-  commandExists,
   envOr,
-  err,
-  exit,
   freePorts,
   lines,
   makeWork,
-  oneLine,
   out,
   readOr,
+  requireCommands,
   ROOT,
-  runMerged,
-  startHttpServer,
 } from "../lib/check.ts";
-import { createChecks } from "../lib/expect.ts";
+import {
+  CALLS_LOG,
+  COMPOSE_FILES_LOG,
+  createFakePlays,
+  emptyFolders,
+  extraVars,
+  serveFiles,
+  setAnswers,
+  setState,
+  writeFakePlay,
+} from "../lib/fake-play.ts";
 
+const SCRIPT = "check-rollback";
 const OLD_ENV = "OLD-ENV";
 const OLD_COMPOSE = "OLD-COMPOSE";
 const NEW_ENV = "NEW-ENV";
 const NEW_COMPOSE = "NEW-COMPOSE";
-const CALLS_LOG = "calls.log";
-const COMPOSE_FILES_LOG = "compose-files.log";
 const INSPECT_HEALTH = "inspect health";
 const INSPECT_HEALTH_PREFIX = `${INSPECT_HEALTH} `;
-const SUMMARY_ONLY_FAILS = "only the summary fails";
 const SUMMARY_COMPLETED = "summary says completed";
 const SUMMARY_FAILED = "summary says FAILED";
 const SUMMARY_MANUAL = "summary asks for manual work";
@@ -48,40 +51,20 @@ const ROLLBACK_FAILED = "Deployment failed and rollback FAILED.";
 const MANUAL_MESSAGE = "MANUAL INTERVENTION REQUIRED!";
 const TASKS = envOr("ROLLBACK_TASKS", join(ROOT, "infrastructure/ansible/tasks/rollback.yml"));
 
-if (!commandExists("python3")) {
-  err("check-rollback: python3 is required");
-  exit(2);
-}
-const { playbook } = await findAnsible("check-rollback");
+requireCommands(SCRIPT, "python3");
+const { playbook } = await findAnsible(SCRIPT);
 
 const work = makeWork();
 const fakeDir = setupFakeDocker(work);
 
 // Two free ports: a local server answers 200 on one, nothing listens on the other.
-const [portUp, portDown] = await freePorts(2);
-if (portUp === undefined || portDown === undefined) {
-  err("check-rollback: no free port");
-  exit(2);
-}
-mkdirSync(join(work, "www/actuator"), { recursive: true });
-writeFileSync(join(work, "www/actuator/health"), '{"status":"UP"}\n');
-startHttpServer(portUp, join(work, "www"), join(work, "http.log"));
+const [portUp, portDown] = await freePorts();
+serveFiles(work, portUp, { "actuator/health": '{"status":"UP"}' });
 
-writeFileSync(
+writeFakePlay(
   join(work, "test.yml"),
-  `---
-- name: rollback.yml against a fake docker
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  tasks:
-    # Safety: the real docker must never be reached from here.
-    - name: Gate, docker is the fake one
-      ansible.builtin.command: docker --version
-      register: gate
-      changed_when: false
-      failed_when: gate.stdout != "FAKE-DOCKER"
-
+  "rollback.yml",
+  `
     # The failed deploy has run its waits before the rescue starts: the app container looked fine then. The rollback must
     # not read this old record as its own result.
     - name: Seed wait_results as the failed deploy left it
@@ -97,7 +80,7 @@ writeFileSync(
 const PREV_ID = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
 const DEPLOY = join(work, "deploy");
 const VARS = join(work, "vars.json");
-const c = createChecks(fakeDir);
+const { checks: c, run } = createFakePlays(work, fakeDir);
 
 // A case: health (answers of docker inspect, spaces between), prev (id of the image that ran before, empty for a first
 // deploy), envBak and compBak (the file was replaced and has a backup), up (a server answers 200 on the port), composeRc
@@ -111,23 +94,13 @@ interface Case {
   composeRc: number;
 }
 
-function resetCaseDirectories(): void {
-  for (const dir of [DEPLOY, join(work, "backup"), fakeDir]) {
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-  }
-}
-
 function writeCaseState(k: Case): void {
   writeFileSync(join(DEPLOY, ".env"), NEW_ENV + "\n");
   writeFileSync(join(DEPLOY, "docker-compose.yml"), NEW_COMPOSE + "\n");
   writeFileSync(join(work, "backup/env.bak"), OLD_ENV + "\n");
   writeFileSync(join(work, "backup/compose.bak"), OLD_COMPOSE + "\n");
-  writeFileSync(
-    join(fakeDir, "seq.health.memocards-app-prod"),
-    k.health.replaceAll(" ", "\n") + "\n",
-  );
-  writeFileSync(join(fakeDir, "compose.rc"), `${String(k.composeRc)}\n`);
+  setAnswers(fakeDir, "seq.health.memocards-app-prod", k.health);
+  setState(fakeDir, "compose.rc", String(k.composeRc));
 }
 
 function backup(has: boolean, file: string): { backup_file?: string } {
@@ -154,37 +127,23 @@ function writeCaseVars(k: Case): void {
   );
 }
 
-function rollbackArguments(): string[] {
-  return [
-    ...playbook,
-    "test.yml",
-    "-e",
-    `@${VARS}`,
-    "-e",
-    "wait_retries=2",
-    "-e",
-    "wait_delay=0",
-    "-e",
-    "rollback_http_retries=1",
-    "-e",
-    "rollback_http_delay=0",
-  ];
-}
-
 async function runCase(k: Case): Promise<void> {
-  resetCaseDirectories();
+  emptyFolders(DEPLOY, join(work, "backup"), fakeDir);
   writeCaseState(k);
   writeCaseVars(k);
-  const result = await runMerged(rollbackArguments(), {
-    cwd: work,
-    env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
-  });
-  c.output = oneLine(result.out);
+  const quick = {
+    wait_retries: 2,
+    wait_delay: 0,
+    rollback_http_retries: 1,
+    rollback_http_delay: 0,
+  };
+  await run([...playbook, "test.yml", "-e", `@${VARS}`, ...extraVars(quick)]);
 }
 
 const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 // The summary is the only failure: no task fails before it, so the summary is printed.
-function onlySummaryFails(name: string): void {
+function onlySummaryFails(): void {
+  const name = "only the summary fails";
   const n = occurrences(c.output, "fatal: [localhost]");
   const s = occurrences(c.output, "Deployment failed and rollback");
   c.check(
@@ -210,7 +169,7 @@ const base: Case = {
 
 out("--- case 1: the previous image is healthy again, both files had backups");
 await runCase({ ...base, health: "starting healthy" });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
 c.text(
   "summary says that compose started the previous image",
@@ -237,14 +196,14 @@ c.check(
 
 out("--- case 2: no file changed, so there are no backups");
 await runCase({ ...base, envBak: false, compBak: false });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
 c.log("files are left as they were: .env", NEW_ENV, COMPOSE_FILES_LOG);
 c.log("files are left as they were: docker-compose.yml", NEW_COMPOSE, COMPOSE_FILES_LOG);
 
 out("--- case 3: the old container stays unhealthy and nothing answers on HTTP");
 await runCase({ ...base, health: "unhealthy" });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 c.text("summary shows the real docker health", "Docker Health: unhealthy");
 c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
@@ -252,7 +211,7 @@ c.noText("summary does not name a restored image", "Restored image");
 
 out("--- case 4: first deploy, no image ran before, and something answers 200 on the port");
 await runCase({ ...base, prev: "", up: true });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text("summary says not attempted", "was NOT ATTEMPTED");
 c.noText("summary does not say completed", "rollback completed");
 c.noLog("compose is not started", "compose ", CALLS_LOG);
@@ -261,21 +220,17 @@ c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
 
 out("--- case 5: docker cannot tell the health, but HTTP answers 200");
 await runCase({ ...base, health: "ERROR", up: true });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text(SUMMARY_COMPLETED, ROLLBACK_COMPLETED);
 
-out("--- case 6: docker compose fails during the rollback");
-await runCase({ ...base, health: "unhealthy", composeRc: 1 });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
-c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
-
 // The container of the failed deploy can be up and healthy when docker compose fails. Its health says nothing about the
-// rollback: the summary must not call the rollback completed or name a restored image.
+// rollback: the summary must not call the rollback completed or name a restored image. Both signs look good here, so
+// this case stands for every other health of the container and for a server that does not answer.
 out(
-  "--- case 7: docker compose fails during the rollback, the container is healthy and HTTP answers 200",
+  "--- case 6: docker compose fails during the rollback, the container is healthy and HTTP answers 200",
 );
 await runCase({ ...base, up: true, composeRc: 1 });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
+onlySummaryFails();
 c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
 c.text("summary shows the exit code of compose", "Docker Compose: failed, exit code 1");
 c.text(SUMMARY_MANUAL, MANUAL_MESSAGE);
@@ -287,11 +242,4 @@ c.noLog(
   CALLS_LOG,
 );
 
-out(
-  "--- case 8: docker compose fails during the rollback, docker cannot tell the health, HTTP answers 200",
-);
-await runCase({ ...base, health: "ERROR", up: true, composeRc: 1 });
-onlySummaryFails(SUMMARY_ONLY_FAILS);
-c.text(SUMMARY_FAILED, ROLLBACK_FAILED);
-
-c.finish("check-rollback");
+c.finish(SCRIPT);

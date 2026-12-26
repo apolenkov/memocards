@@ -9,48 +9,46 @@
 //
 // Usage: npm run check:deploy-flow
 // Needs: ansible-core (found on PATH, or run through uvx or pipx) and python3.
-import { copyFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "../lib/ansible.ts";
 import {
   catText,
-  commandExists,
-  err,
-  exit,
   freePorts,
   jqRaw,
   makeWork,
-  oneLine,
   out,
   readOr,
+  requireCommands,
   ROOT,
-  runMerged,
-  runToFile,
-  startHttpServer,
-  tailFileToStderr,
 } from "../lib/check.ts";
-import { createChecks } from "../lib/expect.ts";
+import {
+  CALLS_LOG,
+  COMPOSE_FILES_LOG,
+  createCopiedPlays,
+  emptyFolders,
+  extraVars,
+  serveFiles,
+  setAnswers,
+  setState,
+} from "../lib/fake-play.ts";
+import { FIVE_IMAGES } from "../lib/image-samples.ts";
 
+const SCRIPT = "check-deploy-flow";
 const COMPOSE_FILE = "docker-compose.yml";
 const ENV_FILE = ".env";
 const OLD_ENV_CONTENT = "OLD-ENV\n";
 const OLD_COMPOSE_CONTENT = "OLD-COMPOSE\n";
 const OLD_ENV = "OLD-ENV";
 const OLD_COMPOSE = "OLD-COMPOSE";
-const CALLS_LOG = "calls.log";
-const COMPOSE_FILES_LOG = "compose-files.log";
 const COMPOSE_CALL_PATTERN = "^compose ";
 const PLAY_SUCCEEDS = "the play succeeds";
 const PLAY_FAILS = "the play fails";
 const DEPLOYED_SUMMARY = "Application Deployed Successfully";
-const TAIL_LINES = 15;
 
-if (!commandExists("python3")) {
-  err("check-deploy-flow: python3 is required");
-  exit(2);
-}
-const { playbook } = await findAnsible("check-deploy-flow");
+requireCommands(SCRIPT, "python3");
+const { playbook } = await findAnsible(SCRIPT);
 const work = makeWork();
 
 // A copy of the playbooks and an inventory. The playbooks no longer read a secrets file; the example values arrive as
@@ -95,53 +93,23 @@ if __name__ == "__main__":
 const fakeDir = setupFakeDocker(work, { ANSIBLE_COLLECTIONS_PATH: join(work, "colls") });
 
 // The health URL: a local server answers 200 on one port.
-const [port] = await freePorts(1);
-if (port === undefined) {
-  err("check-deploy-flow: no free port");
-  exit(2);
-}
-mkdirSync(join(work, "www/actuator"), { recursive: true });
-writeFileSync(join(work, "www/actuator/health"), '{"status":"UP"}\n');
-writeFileSync(join(work, "www/actuator/info"), '{"app":{"version":"test"}}\n');
-startHttpServer(port, join(work, "www"), join(work, "http.log"));
+const [port] = await freePorts();
+serveFiles(work, port, {
+  "actuator/health": '{"status":"UP"}',
+  "actuator/info": '{"app":{"version":"test"}}',
+});
 
 const PREV_ID = "sha256:dddddddddddd0000000000000000000000000000000000000000000000000000";
 const DEPLOY = join(work, "opt/memocards");
-const lastRun = join(work, "last-run.log");
-const c = createChecks(fakeDir, lastRun);
-const playEnv = () => ({ ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` });
-
-// Safety: the playbook runs the real prune, compose and rmi tasks. Before it does, the same play settings (become on in
-// the play, off by the extra variable, the same PATH) must lead to the fake docker.
-writeFileSync(
-  join(ans, "playbooks/gate.yml"),
-  `---
-- name: Gate, docker is the fake one
-  hosts: vps
-  become: true
-  gather_facts: false
-  tasks:
-    - name: Ask which docker runs
-      ansible.builtin.command: docker --version
-      register: gate
-      changed_when: false
-      failed_when: gate.stdout != "FAKE-DOCKER"
-`,
-);
-mkdirSync(fakeDir, { recursive: true });
-const gateOut = join(work, "gate.out");
-const gateRc = await runToFile(
-  [...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"],
-  gateOut,
-  { cwd: join(ans, "playbooks"), env: playEnv() },
-);
-if (gateRc !== 0) {
-  err(
-    "check-deploy-flow: the gate failed, the fake docker is not the one that runs; nothing was run",
-  );
-  tailFileToStderr(gateOut, TAIL_LINES);
-  exit(2);
-}
+const { checks: c, play } = await createCopiedPlays({
+  script: SCRIPT,
+  playbook,
+  work,
+  fakeDir,
+  ans,
+  deploy: DEPLOY,
+  port,
+});
 
 // A case: pg (answers of the postgres healthcheck), appStatus (answers of the app container status), grafana (answers of
 // the Grafana healthcheck), grafanaEnabled (true or false, the playbook default when empty), prev (id of the image that
@@ -166,70 +134,28 @@ const base: Case = {
   appVersion: "",
   check: false,
 };
-const answers = (text: string) => text.replaceAll(" ", "\n") + "\n";
-
-function resetDirectories(): void {
-  for (const dir of [DEPLOY, fakeDir]) {
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-  }
-}
-
-function writeFakeState(name: string, text: string): void {
-  writeFileSync(join(fakeDir, name), text);
-}
-
 function writeCaseFiles(k: Case): void {
   writeFileSync(join(DEPLOY, ENV_FILE), OLD_ENV_CONTENT);
   writeFileSync(join(DEPLOY, COMPOSE_FILE), OLD_COMPOSE_CONTENT);
-  writeFakeState("seq.health.memocards-postgres-prod", answers(k.pg));
-  writeFakeState("seq.status.memocards-app-prod", answers(k.appStatus));
-  writeFakeState("seq.health.memocards-app-prod", "healthy\n");
-  writeFakeState("seq.health.memocards-grafana-prod", answers(k.grafana));
-  writeFakeState("seq.status.memocards-traefik", "running\n");
-  writeFakeState(
+  setAnswers(fakeDir, "seq.health.memocards-postgres-prod", k.pg);
+  setAnswers(fakeDir, "seq.status.memocards-app-prod", k.appStatus);
+  setAnswers(fakeDir, "seq.health.memocards-app-prod", "healthy");
+  setAnswers(fakeDir, "seq.health.memocards-grafana-prod", k.grafana);
+  setAnswers(fakeDir, "seq.status.memocards-traefik", "running");
+  setState(
+    fakeDir,
     "seq.full.memocards-app-prod",
-    "Status: running, Health: healthy, ExitCode: 0, RestartCount: 0\n",
+    "Status: running, Health: healthy, ExitCode: 0, RestartCount: 0",
   );
-  writeFakeState("seq.config.memocards-app-prod", "ghcr.io/apolenkov/memocards:0.4\n");
-  if (k.prev !== "") writeFakeState("seq.image.memocards-app-prod", k.prev + "\n");
-  writeFakeState(
-    "images",
-    [
-      "2026-12-05 10:00:00 +0000 UTC|aaaaaaaaaaaa|0.5",
-      "2026-12-04 10:00:00 +0000 UTC|bbbbbbbbbbbb|0.4",
-      "2026-12-03 10:00:00 +0000 UTC|cccccccccccc|0.3",
-      "2026-12-02 10:00:00 +0000 UTC|dddddddddddd|0.2",
-      "2026-12-01 10:00:00 +0000 UTC|eeeeeeeeeeee|0.1",
-    ].join("\n") + "\n",
-  );
+  setAnswers(fakeDir, "seq.config.memocards-app-prod", "ghcr.io/apolenkov/memocards:0.4");
+  if (k.prev !== "") setAnswers(fakeDir, "seq.image.memocards-app-prod", k.prev);
+  setState(fakeDir, "images", FIVE_IMAGES.join("\n"));
 }
 
-function deployArguments(k: Case): string[] {
-  const args = [
-    ...playbook,
-    "-i",
-    "../inventory/flow-hosts.ini",
-    "deploy.yml",
-    "-e",
-    `@${ans}/secrets.yml`,
-    "-e",
-    "ansible_become=false",
-    "-e",
-    `app_deploy_path=${DEPLOY}`,
-    "-e",
-    `app_port=${String(port)}`,
-    "-e",
-    "wait_retries=1",
-    "-e",
-    "wait_delay=0",
-    "-e",
-    "rollback_http_retries=1",
-    "-e",
-    "rollback_http_delay=0",
-  ];
+function deployOptions(k: Case): string[] {
+  const args = extraVars({ rollback_http_retries: 1, rollback_http_delay: 0 });
   if (k.grafanaEnabled) args.push("-e", `{"grafana_enabled": ${k.grafanaEnabled}}`);
-  if (k.appVersion) args.push("-e", `app_version=${k.appVersion}`, "-v");
+  if (k.appVersion) args.push(...extraVars({ app_version: k.appVersion }), "-v");
   if (k.tags) args.push("--tags", k.tags);
   if (k.check) args.push("--check");
   return args;
@@ -237,15 +163,9 @@ function deployArguments(k: Case): string[] {
 
 async function runCase(change: Partial<Case>): Promise<void> {
   const k = { ...base, ...change };
-  resetDirectories();
+  emptyFolders(DEPLOY, fakeDir);
   writeCaseFiles(k);
-  const result = await runMerged(deployArguments(k), {
-    cwd: join(ans, "playbooks"),
-    env: playEnv(),
-  });
-  c.rc = result.rc;
-  writeFileSync(lastRun, result.out + "\n");
-  c.output = oneLine(result.out);
+  await play("deploy.yml", ...deployOptions(k));
 }
 
 /** find DEPLOY -maxdepth 1 -name PATTERN | wc -l, for a pattern NAME.*~ */
@@ -434,4 +354,4 @@ c.rcIs("the check run with --tags history succeeds", 0);
 c.text("the check summary says the disk space was not checked", "Disk space: NOT CHECKED");
 c.noText("the deploy summary is not printed", DEPLOYED_SUMMARY);
 
-c.finish("check-deploy-flow");
+c.finish(SCRIPT);

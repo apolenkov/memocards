@@ -1,4 +1,4 @@
-// The ok/FAIL lines of the check scripts that run plays against the fake docker: monitoring, rollback and deploy flow.
+// The ok/FAIL lines of the check scripts. The scripts that run plays against the fake docker also check its logs.
 // Texts are fixed strings (grep -F); expectCount takes a regular expression, as grep -c does.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -160,7 +160,7 @@ function fileMethod(recordFailure: () => void): (name: string, path: string, wan
   };
 }
 
-export function createChecks(fakeDir: string, lastRunLog = ""): Checks {
+export function createChecks(fakeDir = "", lastRunLog = ""): Checks {
   const state: CheckState = { fakeDir, lastRunLog, failures: 0, output: "", rc: 0 };
   const recordFailure = (): void => {
     state.failures++;

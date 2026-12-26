@@ -9,14 +9,14 @@
 import { chmodSync, copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { capture, err, exit, makeWork, out, ROOT, run, runToFile } from "../lib/check.ts";
+import { capture, exit, makeWork, ROOT, run, runToFile } from "../lib/check.ts";
+import { createChecks } from "../lib/expect.ts";
 
 type Outcome = "publishes" | "refuses";
 
 const GRADLE_STUB = "gradle-stub";
 const EXECUTABLE_MODE = 0o755;
-const NAME_WIDTH = 40;
-const state = { failures: 0 };
+const c = createChecks();
 
 const work = makeWork();
 const tracked = join(work, "tracked");
@@ -63,14 +63,11 @@ async function check(name: string, expected: Outcome): Promise<void> {
   );
   const actual: Outcome = existsSync(calls) ? "publishes" : "refuses";
   const passed = actual === expected && (expected === "publishes" ? rc === 0 : rc !== 0);
-  if (passed) {
-    out(`ok    ${name.padEnd(NAME_WIDTH)} ${actual}`);
-  } else {
-    out(
-      `FAIL  ${name.padEnd(NAME_WIDTH)} expected ${expected}, got ${actual} (make rc ${String(rc)})`,
-    );
-    state.failures++;
-  }
+  c.check(
+    passed,
+    `${name}: ${expected}`,
+    `${name}: expected ${expected}, got ${actual} (make rc ${String(rc)})`,
+  );
 }
 
 // Each change applies to the same repository in order: the staged case stages the tracked change before it.
@@ -82,9 +79,4 @@ await check("a changed tracked file", "refuses");
 await git("add", "tracked");
 await check("a staged change", "refuses");
 
-if (state.failures !== 0) {
-  err(`check-jib-push: ${String(state.failures)} check(s) failed`);
-  exit(1);
-}
-out("check-jib-push: all checks passed");
-exit(0);
+c.finish("check-jib-push");

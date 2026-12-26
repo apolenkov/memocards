@@ -298,6 +298,13 @@ export function commandExists(name: string): boolean {
     .split(delimiter)
     .some((dir) => isExecutable(join(dir || ".", name)));
 }
+/** Ends the script with 2 when a command it needs is not on PATH. */
+export function requireCommands(script: string, ...names: string[]): void {
+  const missing = names.find((name) => !commandExists(name));
+  if (missing === undefined) return;
+  err(`${script}: ${missing} is required`);
+  exit(2);
+}
 export function isExecutable(path: string): boolean {
   try {
     accessSync(path, constants.X_OK);
@@ -344,10 +351,6 @@ export function lines(text: string): string[] {
   if (all.at(-1) === "") all.pop();
   return all;
 }
-/** printf '%s\n' "$TEXT" | tail -N >&2 */
-export function tailToStderr(text: string, count: number): void {
-  for (const line of lines(text + "\n").slice(-count)) err(line);
-}
 /** tail -N FILE >&2 */
 export function tailFileToStderr(file: string, count: number): void {
   for (const line of lines(readOr(file)).slice(-count)) err(line);
@@ -355,10 +358,6 @@ export function tailFileToStderr(file: string, count: number): void {
 /** The output on one line: literal \n and newlines become spaces, runs of spaces become one (sed 's/\\n/ /g' | tr -s ' \n' ' '). */
 export function oneLine(text: string): string {
   return text.replace(/\\n/g, " ").replace(/[ \n]+/g, " ");
-}
-/** The output on one line without the sed step (tr -s ' \n' ' '). */
-export function squeeze(text: string): string {
-  return text.replace(/[ \n]+/g, " ");
 }
 function jqNext(value: unknown, key: string): unknown {
   if (value === null || typeof value !== "object") return undefined;
@@ -380,15 +379,20 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
 }
 
-/** Free TCP ports on 127.0.0.1, all held open together so they differ. */
-export async function freePorts(count: number): Promise<number[]> {
-  const servers: Server[] = [];
-  for (let i = 0; i < count; i++) {
-    const server = createServer();
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    servers.push(server);
-  }
-  const ports = servers.map((server) => (server.address() as { port: number }).port);
+async function listenAnywhere(): Promise<Server> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return server;
+}
+/** Three free TCP ports on 127.0.0.1, all held open together so they differ. */
+export async function freePorts(): Promise<[number, number, number]> {
+  const servers = [await listenAnywhere(), await listenAnywhere(), await listenAnywhere()] as const;
+  const portOf = (server: Server): number => (server.address() as { port: number }).port;
+  const ports: [number, number, number] = [
+    portOf(servers[0]),
+    portOf(servers[1]),
+    portOf(servers[2]),
+  ];
   await Promise.all(servers.map((server) => new Promise((done) => server.close(done))));
   return ports;
 }

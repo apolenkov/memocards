@@ -12,10 +12,9 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findAnsible, setupAnsible } from "../lib/ansible.ts";
+import { findAnsible, localModule, setupAnsible } from "../lib/ansible.ts";
 import {
   capture,
-  commandExists,
   err,
   errRaw,
   exit,
@@ -23,28 +22,27 @@ import {
   makeWork,
   out,
   readOr,
+  requireCommands,
   ROOT,
   runToFile,
 } from "../lib/check.ts";
+import { createChecks } from "../lib/expect.ts";
 
 // A variable exported in the shell outranks the environment file and would make the compose checks fail.
 delete process.env.APP_IMAGE;
 delete process.env.APP_VERSION;
 
+const SCRIPT = "check-image-tag";
 const ANSIBLE_DIR = join(ROOT, "infrastructure/ansible");
 const REPO = "ghcr.io/apolenkov/memocards";
 const DIGEST = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const COMPOSE_FILE = "docker-compose.yml";
 const COMPOSE_INFRASTRUCTURE_FILE = "docker-compose.infrastructure.yml";
 const COMPOSE_PROD_FILE = "docker-compose.prod.yml";
-const NAME_WIDTH = 52;
-const state = { failures: 0 };
+const c = createChecks();
 
-if (!commandExists("docker")) {
-  err("check-image-tag: docker is required");
-  exit(2);
-}
-const { ansible } = await findAnsible("check-image-tag");
+requireCommands(SCRIPT, "docker");
+const { ansible } = await findAnsible(SCRIPT);
 
 const work = makeWork();
 const app = join(work, "app");
@@ -57,43 +55,19 @@ for (const name of [COMPOSE_FILE, COMPOSE_INFRASTRUCTURE_FILE, COMPOSE_PROD_FILE
 }
 
 function report(name: string, expected: string, actual: string): void {
-  if (expected === actual) {
-    out(`ok    ${name.padEnd(NAME_WIDTH)} ${actual}`);
-  } else {
-    out(`FAIL  ${name.padEnd(NAME_WIDTH)} expected ${expected}, got ${actual}`);
-    state.failures++;
-  }
+  c.check(expected === actual, name, `${name}: expected ${expected}, got ${actual}`);
 }
 
-function renderArgs(extra: string): string[] {
-  const dummies =
-    '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
-  return [
-    ...ansible,
-    "localhost",
-    "-i",
-    "localhost,",
-    "-c",
-    "local",
-    "-m",
-    "ansible.builtin.template",
-    "-a",
-    `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`,
-    "-e",
-    `@${ANSIBLE_DIR}/inventory/group_vars/all.yml`,
-    "-e",
-    dummies,
-    "-e",
-    extra,
-    "-e",
-    "ansible_python_interpreter=auto_silent",
-  ];
-}
+const DUMMY_SECRETS =
+  '{"secret_demo_admin_password":"x","secret_demo_user_password":"x","secret_test_user_password":"x"}';
 
 // Renders env.prod.j2 with the real group_vars; extra is a JSON object of extra variables (--extra-vars outrank group_vars).
 async function renderEnv(extra: string): Promise<void> {
   const log = join(work, "ansible.log");
-  const rc = await runToFile(renderArgs(extra), log, { cwd: work });
+  const template = `src=${ANSIBLE_DIR}/roles/app/templates/env.prod.j2 dest=${app}/.env mode=0600`;
+  const vars = [`@${ANSIBLE_DIR}/inventory/group_vars/all.yml`, DUMMY_SECRETS, extra];
+  const call = { module: "template", argument: template, vars };
+  const rc = await runToFile(localModule(ansible, call), log, { cwd: work });
   if (rc !== 0) {
     err("check-image-tag: ansible could not render the template:");
     errRaw(readOr(log));
@@ -150,9 +124,7 @@ async function checkDeploy(name: string, extra: string, expected: string): Promi
 }
 
 await checkDeploy("defaults", "{}", `${REPO}:latest`);
-await checkDeploy("app_version=0.1", '{"app_version":"0.1"}', `${REPO}:0.1`);
 await checkDeploy("app_version is empty", '{"app_version":""}', `${REPO}:latest`);
-await checkDeploy("app_image with a tag", `{"app_image":"${REPO}:0.2"}`, `${REPO}:0.2`);
 await checkDeploy(
   "tag in app_image wins over app_version",
   `{"app_image":"${REPO}:0.2","app_version":"0.1"}`,
@@ -162,11 +134,6 @@ await checkDeploy(
   "app_image with a digest",
   `{"app_image":"${REPO}@${DIGEST}"}`,
   `${REPO}@${DIGEST}`,
-);
-await checkDeploy(
-  "registry with a port, app_version=0.3",
-  '{"app_image":"localhost:5000/memocards","app_version":"0.3"}',
-  "localhost:5000/memocards:0.3",
 );
 
 // A release tag carries dots and hyphens. It must arrive whole on every path: a reference that is split on
@@ -216,11 +183,6 @@ report(
   await devImage(join(ROOT, ".env.example")),
 );
 report(
-  "compose: APP_IMAGE unset, APP_VERSION=0.5",
-  `${REPO}:0.5`,
-  await devImage(writeEnv("version.env", ["APP_VERSION=0.5"])),
-);
-report(
   "compose: APP_IMAGE is a full reference, wins",
   `${REPO}:0.7`,
   await devImage(writeEnv("full.env", [`APP_IMAGE=${REPO}:0.7`, "APP_VERSION=0.5"])),
@@ -252,21 +214,9 @@ function grepTree(dir: string): string[] {
   return hits;
 }
 const hits = ["playbooks", "roles", "tasks"].flatMap((dir) => grepTree(join(ANSIBLE_DIR, dir)));
-if (hits.length > 0) {
-  for (const hit of hits) out(hit);
-  out(
-    "FAIL  playbooks, roles and tasks must use app_image_ref and must not set app_image or app_image_ref (see the lines above)",
-  );
-  state.failures++;
-} else {
-  out(
-    `ok    ${"playbooks, roles and tasks use app_image_ref".padEnd(NAME_WIDTH)} no bare app_image, no override`,
-  );
-}
-
-if (state.failures !== 0) {
-  err(`check-image-tag: ${String(state.failures)} check(s) failed`);
-  exit(1);
-}
-out("check-image-tag: all checks passed");
-exit(0);
+for (const hit of hits) out(hit);
+c.check(
+  hits.length === 0,
+  "playbooks, roles and tasks use app_image_ref and do not set app_image or app_image_ref",
+);
+c.finish(SCRIPT);

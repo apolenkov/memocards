@@ -9,32 +9,26 @@
 //
 // Usage: npm run check:monitoring-diagnostics
 // Needs: ansible-core (found on PATH, or run through uvx or pipx).
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { copyAnsibleForCheck, findAnsible, setupFakeDocker } from "../lib/ansible.ts";
+import { freePorts, makeWork, out } from "../lib/check.ts";
 import {
-  err,
-  exit,
-  freePorts,
-  makeWork,
-  oneLine,
-  out,
-  runMerged,
-  runToFile,
-  tailFileToStderr,
-} from "../lib/check.ts";
-import { createChecks } from "../lib/expect.ts";
+  CALLS_LOG,
+  createCopiedPlays,
+  emptyFolders,
+  extraVars,
+  setState,
+} from "../lib/fake-play.ts";
 
-const TAIL_LINES = 15;
+const SCRIPT = "check-monitoring-diagnostics";
 const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
-const PORT_COUNT = 3;
 const DIAGNOSTICS = "diagnostics.yml";
-const CALLS_LOG = "calls.log";
 const PLAY_SUCCEEDS = "the play succeeds";
-const { playbook } = await findAnsible("check-monitoring-diagnostics");
+const { playbook } = await findAnsible(SCRIPT);
 const work = makeWork();
 
 // A copy of what the plays need and a local inventory. The example values arrive as extra vars, as they do from
@@ -52,31 +46,11 @@ writeFileSync(
     - monitoring
 `,
 );
-writeFileSync(
-  join(ans, "playbooks/gate.yml"),
-  `---
-- name: Gate, docker is the fake one
-  hosts: vps
-  become: true
-  gather_facts: false
-  tasks:
-    - name: Ask which docker runs
-      ansible.builtin.command: docker --version
-      register: gate
-      changed_when: false
-      failed_when: gate.stdout != "FAKE-DOCKER"
-`,
-);
-
 const fakeDir = setupFakeDocker(work, { ANSIBLE_ROLES_PATH: join(ans, "roles") });
 
 const DEPLOY = join(work, "opt/memocards");
 // The application port, a port where a local server answers for the monitoring services, and one where nothing listens.
-const [PORT, portUp, portDown] = await freePorts(PORT_COUNT);
-if (PORT === undefined || portUp === undefined || portDown === undefined) {
-  err("check-monitoring-diagnostics: no free port");
-  exit(2);
-}
+const [PORT, portUp, portDown] = await freePorts();
 const monitoringPaths = new Set(["/-/healthy", "/ready", "/api/health"]);
 const CPU_SERIES_QUERY =
   'container_cpu_usage_seconds_total{job="cadvisor",container_label_com_docker_compose_service!=""}';
@@ -98,74 +72,24 @@ createServer((request, response) => {
   response.writeHead(monitoringPaths.has(url.pathname) ? HTTP_OK : HTTP_NOT_FOUND).end();
 }).listen(portUp, "127.0.0.1");
 const monitoringPorts = (port: number) =>
-  ["prometheus_port", "loki_port", "grafana_port"].flatMap((name) => [
-    "-e",
-    `${name}=${String(port)}`,
-  ]);
-const lastRun = join(work, "last-run.log");
-const c = createChecks(fakeDir, lastRun);
-const playOptions = () => ({
-  cwd: join(ans, "playbooks"),
-  env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
+  extraVars({ prometheus_port: port, loki_port: port, grafana_port: port });
+const plays = await createCopiedPlays({
+  script: SCRIPT,
+  playbook,
+  work,
+  fakeDir,
+  ans,
+  deploy: DEPLOY,
+  port: PORT,
 });
-
-// Safety: the plays run docker tasks. Before they do, the same play settings (become on, off by the extra variable, the
-// same PATH) must lead to the fake docker.
-mkdirSync(fakeDir, { recursive: true });
-const gateOut = join(work, "gate.out");
-if (
-  (await runToFile(
-    [...playbook, "-i", "../inventory/flow-hosts.ini", "gate.yml", "-e", "ansible_become=false"],
-    gateOut,
-    playOptions(),
-  )) !== 0
-) {
-  err(
-    "check-monitoring-diagnostics: the gate failed, the fake docker is not the one that runs; nothing was run",
-  );
-  tailFileToStderr(gateOut, TAIL_LINES);
-  exit(2);
-}
-
-function playArguments(name: string, options: readonly string[]): string[] {
-  return [
-    ...playbook,
-    "-i",
-    "../inventory/flow-hosts.ini",
-    name,
-    "-e",
-    `@${ans}/secrets.yml`,
-    "-e",
-    "ansible_become=false",
-    "-e",
-    "ansible_host=localhost",
-    "-e",
-    "domain=example.test",
-    "-e",
-    `app_deploy_path=${DEPLOY}`,
-    "-e",
-    `app_port=${String(PORT)}`,
-    "-e",
-    "wait_retries=1",
-    "-e",
-    "wait_delay=0",
-    ...options,
-  ];
-}
-
-// Runs a playbook of the copy against the fake docker; the output is kept on one line.
-async function play(name: string, ...options: string[]): Promise<void> {
-  const result = await runMerged(playArguments(name, options), playOptions());
-  c.rc = result.rc;
-  writeFileSync(lastRun, result.out + "\n");
-  c.output = oneLine(result.out);
-}
-function fresh(): void {
-  for (const dir of [DEPLOY, fakeDir]) rmSync(dir, { recursive: true, force: true });
-  for (const dir of [DEPLOY, fakeDir]) mkdirSync(dir, { recursive: true });
-}
+const c = plays.checks;
+const play = (name: string, ...options: string[]) =>
+  plays.play(name, ...extraVars({ ansible_host: "localhost", domain: "example.test" }), ...options);
+const fresh = () => {
+  emptyFolders(DEPLOY, fakeDir);
+};
 const state = (name: string, text: string) => {
-  writeFileSync(join(fakeDir, name), text);
+  setState(fakeDir, name, text);
 };
 
 // The waits of the role and the summary. The role runs with the tags of its verification part: the route check is skipped
@@ -175,9 +99,9 @@ const monitoring = () =>
 
 out("--- monitoring 1: all three containers are up");
 fresh();
-state("seq.health.memocards-docker-socket-proxy", "healthy\n");
-state("seq.health.memocards-grafana-prod", "healthy\n");
-state("seq.status.memocards-traefik", "running\n");
+state("seq.health.memocards-docker-socket-proxy", "healthy");
+state("seq.health.memocards-grafana-prod", "healthy");
+state("seq.status.memocards-traefik", "running");
 await monitoring();
 c.rcIs(PLAY_SUCCEEDS, 0);
 c.log(
@@ -201,9 +125,9 @@ c.text("the summary shows the Grafana state", "Grafana: localhost:3000 (healthy)
 
 out("--- monitoring 2: the containers are not in the expected state");
 fresh();
-state("seq.health.memocards-docker-socket-proxy", "unhealthy\n");
-state("seq.health.memocards-grafana-prod", "starting\n");
-state("seq.status.memocards-traefik", "restarting\n");
+state("seq.health.memocards-docker-socket-proxy", "unhealthy");
+state("seq.health.memocards-grafana-prod", "starting");
+state("seq.status.memocards-traefik", "restarting");
 await monitoring();
 c.rcIs("the play still succeeds (the waits only inform)", 0);
 c.count({
@@ -263,14 +187,14 @@ c.text("the summary says nothing was checked", "Traefik: not checked");
 // tolerates (failed_when: false), as it does on a host where the container is missing.
 out("--- diagnostics 1: the application runs and listens");
 fresh();
-state("logs.memocards-app-prod", "FAKE-APP-LOG-1\nFAKE-APP-LOG-2\n");
+state("logs.memocards-app-prod", "FAKE-APP-LOG-1\nFAKE-APP-LOG-2");
 state(
   "env.memocards-app-prod",
   "SERVER_PORT=8080\nHOME=/root\nDB_HOST=db.test\nPATH=/usr/bin\nAPP_MODE=prod\n" +
     "DB_PASSWORD=probe-secret-123\nDB_PASSWD=probe-passwd-000\nAPP_CREDENTIALS=probe-cred-345\nAPP_API_KEY=probe-key-456\n" +
-    "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME\n",
+    "MANAGEMENT_TOKEN=probe-token-789\nJAVA_OPTS=-Dname=APP_NAME",
 );
-state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))\n`);
+state("listen", `LISTEN 0 4096 *:${String(PORT)} users:(("java",pid=1,fd=9))`);
 state("port.memocards-postgres-prod", "");
 seriesServices.push("postgres", "app", "app");
 await play(DIAGNOSTICS, ...monitoringPorts(portUp));
@@ -324,7 +248,7 @@ for (const name of ["Prometheus", "Loki", "Grafana"]) {
 
 out("--- diagnostics 3: PostgreSQL is published on the host");
 fresh();
-state("port.memocards-postgres-prod", "5432/tcp -> 0.0.0.0:5432\n");
+state("port.memocards-postgres-prod", "5432/tcp -> 0.0.0.0:5432");
 await play(DIAGNOSTICS, ...monitoringPorts(portUp));
 c.rcIs(PLAY_SUCCEEDS, 0);
 c.text("the published port is shown", "Published on the host: 5432/tcp -> 0.0.0.0:5432");
@@ -341,4 +265,4 @@ c.text(
   "Prometheus has no container_cpu_usage_seconds_total series",
 );
 
-c.finish("check-monitoring-diagnostics");
+c.finish(SCRIPT);

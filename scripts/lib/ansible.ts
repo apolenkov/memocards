@@ -73,6 +73,22 @@ export function copyAnsibleForCheck(work: string): AnsibleCopy {
   return { repo, ans, source };
 }
 
+interface ModuleCall {
+  module: string;
+  argument: string;
+  vars: readonly string[];
+}
+/** ansible localhost -m MODULE -a ARGUMENTS with extra variables: @file, JSON or name=value, the last one wins. */
+export function localModule(ansible: string[], call: ModuleCall): string[] {
+  const values = [...call.vars, "ansible_python_interpreter=auto_silent"].flatMap((v) => ["-e", v]);
+  return [
+    ...ansible,
+    ...["localhost", "-i", "localhost,", "-c", "local"],
+    ...["-m", `ansible.builtin.${call.module}`, "-a", call.argument],
+    ...values,
+  ];
+}
+
 function findAnsibleCommands(spec: string, chosen: string, name: string): Ansible {
   if (chosen === "" && commandExists("ansible")) {
     return { ansible: ["ansible"], playbook: [ANSIBLE_PLAYBOOK] };

@@ -9,56 +9,40 @@
 //
 // Usage: npm run check:container-wait
 // Needs: ansible-core (found on PATH, or run through uvx or pipx). No docker, no host, no network.
-import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { findAnsible, setupFakeDocker } from "../lib/ansible.ts";
+import { lines, makeWork, readOr, ROOT } from "../lib/check.ts";
 import {
-  err,
-  exit,
-  lines,
-  makeWork,
-  out,
-  readOr,
-  ROOT,
-  runMerged,
-  squeeze,
-  tailToStderr,
-} from "../lib/check.ts";
+  CALLS_LOG,
+  createFakePlays,
+  emptyFolders,
+  extraVars,
+  setAnswers,
+  writeFakePlay,
+} from "../lib/fake-play.ts";
 
 type WaitCase = readonly [
   name: string,
   field: string,
   answers: string,
-  want: string,
+  want: 0 | "fail",
   text: string,
   calls: string,
   extra: string,
 ];
 
 const TASKS = join(ROOT, "infrastructure/ansible/tasks/wait-container.yml");
-const NAME_WIDTH = 52;
-const TAIL_LINES = 12;
 const { playbook } = await findAnsible("check-container-wait");
 
 const work = makeWork();
 const fakeDir = setupFakeDocker(work);
+const { checks: c, run } = createFakePlays(work, fakeDir);
 
-writeFileSync(
+writeFakePlay(
   join(work, "test.yml"),
-  `---
-- name: wait-container.yml against a fake docker
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  tasks:
-    # Safety: the real docker must never be reached from here.
-    - name: Gate, docker is the fake one
-      ansible.builtin.command: docker --version
-      register: gate
-      changed_when: false
-      failed_when: gate.stdout != "FAKE-DOCKER"
-
+  "wait-container.yml",
+  `
     - name: The wait under test
       ansible.builtin.import_tasks: ${TASKS}
 
@@ -68,92 +52,31 @@ writeFileSync(
 `,
 );
 
-const state = { failures: 0 };
-
-function isFakeStateEntry(entry: string): boolean {
-  return entry.startsWith("seq.") || entry.startsWith("n.") || entry === "calls.log";
-}
-
-function clearFakeState(): void {
-  for (const entry of readdirSync(fakeDir)) {
-    if (isFakeStateEntry(entry)) rmSync(join(fakeDir, entry), { force: true });
-  }
-}
-
-function writeAnswers(field: string, answers: string): void {
-  writeFileSync(join(fakeDir, `seq.${field}.memocards-test`), answers.replaceAll(" ", "\n") + "\n");
-}
-
-function waitArguments(field: string, extra: string): string[] {
-  return [
-    ...playbook,
-    "test.yml",
-    "-e",
-    extra,
-    "-e",
-    "wait_container=memocards-test",
-    "-e",
-    `wait_field=${field}`,
-    "-e",
-    "wait_delay=0",
-  ];
-}
-
-function runWait(field: string, extra: string): Promise<{ rc: number; out: string }> {
-  return runMerged(waitArguments(field, extra), {
-    cwd: work,
-    env: { ...process.env, PATH: `${work}/bin:${String(process.env.PATH)}` },
-  });
-}
-
-// grep -c "^inspect FIELD memocards-test$" calls.log 2>/dev/null || true: empty when there is no log.
-function countWaitCalls(field: string): string {
-  const log = join(fakeDir, "calls.log");
-  if (!existsSync(log)) return "";
-  const callsLine = `inspect ${field} memocards-test`;
-  return String(lines(readOr(log)).filter((line) => line === callsLine).length);
-}
-
-function reportWaitFailure(name: string, line: string, output: string): void {
-  out(`FAIL  ${name.padEnd(NAME_WIDTH)} ${line}`);
-  tailToStderr(output, TAIL_LINES);
-  state.failures++;
-}
-
-// name, field (health or status), answers of docker separated by spaces, expected result of the play (0 or fail), text
-// that the output must contain, expected number of docker calls, extra variables as JSON
+// name, field (health or status), answers of docker separated by spaces, expected result of the play, text that the
+// output must contain, expected number of docker calls, extra variables as JSON
 async function checkWait(test: WaitCase): Promise<void> {
   const [name, field, answers, want, text, calls, extra] = test;
-  clearFakeState();
-  writeAnswers(field, answers);
-  const { rc, out: output } = await runWait(field, extra);
-  const got = countWaitCalls(field);
-  if ((want === "0") !== (rc === 0)) {
-    reportWaitFailure(name, `play rc ${String(rc)}, wanted ${want}`, output);
-    return;
-  }
-  if (squeeze(output).includes(text) && got === calls) {
-    out(`ok    ${name.padEnd(NAME_WIDTH)} docker calls: ${got}`);
-    return;
-  }
-  reportWaitFailure(name, `want text "${text}" and ${calls} calls, got ${got} calls`, output);
+  emptyFolders(fakeDir);
+  setAnswers(fakeDir, `seq.${field}.memocards-test`, answers);
+  const vars = { wait_container: "memocards-test", wait_field: field, wait_delay: 0 };
+  await run([...playbook, "test.yml", "-e", extra, ...extraVars(vars)]);
+  c.rcIs(`${name}: the play ${want === 0 ? "succeeds" : "fails"}`, want);
+  c.text(`${name}: the state is reported`, text);
+  const got = lines(readOr(join(fakeDir, CALLS_LOG)));
+  c.check(
+    String(got.length) === calls && got.every((line) => line === `inspect ${field} memocards-test`),
+    `${name}: docker is asked ${calls} time(s)`,
+    `${name}: want ${calls} calls, got ${got.join(", ")}`,
+  );
 }
 
-const checks: readonly WaitCase[] = [
-  [
-    "healthy at once",
-    "health",
-    "healthy",
-    "0",
-    "state=healthy ok=True",
-    "1",
-    '{"wait_retries": 5}',
-  ],
+const cases: readonly WaitCase[] = [
+  ["healthy at once", "health", "healthy", 0, "state=healthy ok=True", "1", '{"wait_retries": 5}'],
   [
     "starting, starting, healthy",
     "health",
     "starting starting healthy",
-    "0",
+    0,
     "state=healthy ok=True",
     "3",
     '{"wait_retries": 5}',
@@ -180,7 +103,7 @@ const checks: readonly WaitCase[] = [
     "unhealthy to the end, only recorded",
     "health",
     "unhealthy",
-    "0",
+    0,
     "state=unhealthy ok=False",
     "4",
     '{"wait_retries": 3, "wait_required": false}',
@@ -198,7 +121,7 @@ const checks: readonly WaitCase[] = [
     "container missing, only recorded",
     "health",
     "ERROR",
-    "0",
+    0,
     "state=unavailable ok=False",
     "3",
     '{"wait_retries": 2, "wait_required": false}',
@@ -207,7 +130,7 @@ const checks: readonly WaitCase[] = [
     "status running at once",
     "status",
     "running",
-    "0",
+    0,
     "state=running ok=True",
     "1",
     '{"wait_ok_states": ["running"], "wait_retries": 4}',
@@ -216,7 +139,7 @@ const checks: readonly WaitCase[] = [
     "status restarting to the end, recorded",
     "status",
     "restarting",
-    "0",
+    0,
     "state=restarting ok=False",
     "3",
     '{"wait_ok_states": ["running"], "wait_retries": 2, "wait_required": false}',
@@ -234,17 +157,12 @@ const checks: readonly WaitCase[] = [
     "two states accepted",
     "health",
     "starting running",
-    "0",
+    0,
     "state=running ok=True",
     "2",
     '{"wait_ok_states": ["healthy", "running"], "wait_retries": 4}',
   ],
 ];
-for (const test of checks) await checkWait(test);
+for (const test of cases) await checkWait(test);
 
-if (state.failures !== 0) {
-  err(`check-container-wait: ${String(state.failures)} check(s) failed`);
-  exit(1);
-}
-out("check-container-wait: all checks passed");
-exit(0);
+c.finish("check-container-wait");
