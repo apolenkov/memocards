@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { err, exit, nonEmptyOr, sleep } from "./lib/check.ts";
 
 const DEADLINE_MS = 90_000;
-const PROBE_MS = 3_000;
+// A loaded Docker daemon can take several seconds to answer; the limit only frees the loop from a hung call.
+const PROBE_MS = 10_000;
 const RETRY_MS = 1_000;
 
 const [program, ...compose] = process.argv.slice(2);
@@ -29,16 +30,17 @@ function ready(): boolean {
   return docker(["exec", "-T", "postgres", "pg_isready", "-U", user, "-d", database]).status === 0;
 }
 
-function stillRunning(): boolean {
+// Only a listing that succeeded proves a stop: a timeout or an error of ps says nothing about the container.
+function stopped(): boolean {
   const result = docker(["ps", "--status", "running", "--services", "postgres"]);
-  return result.status === 0 && String(result.stdout).trim() === "postgres";
+  return result.status === 0 && String(result.stdout).trim() !== "postgres";
 }
 
 while (remaining() > 0) {
   if (ready()) exit(0);
   if (remaining() === 0) break;
-  const running = stillRunning();
-  if (remaining() > 0 && !running) {
+  const containerStopped = stopped();
+  if (remaining() > 0 && containerStopped) {
     err("PostgreSQL container is not running. Check docker compose ps and logs for postgres.");
     exit(1);
   }
