@@ -17,3 +17,9 @@ For each finding, give its severity (`blocker`, `major`, `minor`, or `nit`), `fi
 ## Project checks
 
 Run `make test` from the repository root for Gradle unit tests and `make check` for `./gradlew check`. Neither checks the TypeScript scripts or the stylesheets: use `npm run check` for both. The steps that a change needs before merge are listed in [CONTRIBUTING.md](docs/CONTRIBUTING.md#pull-requests).
+
+## Local cloud-agent merge procedure
+
+For this repository only, the owner permits the cloud agent to merge its own changes once every regular check is green on the exact outgoing commit SHA, subject to the ordinary branch rules. A reviewer from another model family independently reviews the change after merge; a real defect results in an issue or a revert.
+
+Changes to sign-in, access rights, secrets, security settings, or the checks themselves still require that independent review before merge. Existing owner restrictions remain in force; this procedure does not authorize any prohibited operation or bypass any check or branch rule.
