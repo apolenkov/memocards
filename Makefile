@@ -223,5 +223,5 @@ docker-images: ## Show available Docker images
 
 docker-clean: ## Remove old Memocards image tags (keep latest 3 distinct images)
 	@echo "Cleaning old Docker images..."
-	@node scripts/trim-local-images.ts
+	@node --run docker:cleanup:local
 	@echo "Cleanup completed!"

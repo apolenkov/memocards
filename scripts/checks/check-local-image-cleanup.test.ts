@@ -68,6 +68,7 @@ interface CleanupResult {
 function fixture(): string {
   const work = makeWork();
   copyFileSync(join(ROOT, "Makefile"), join(work, "Makefile"));
+  copyFileSync(join(ROOT, "package.json"), join(work, "package.json"));
   mkdirSync(join(work, "scripts", "lib"), { recursive: true });
   for (const path of ["scripts/lib/check.ts", "scripts/trim-local-images.ts"]) {
     if (existsSync(join(ROOT, path))) copyFileSync(join(ROOT, path), join(work, path));
@@ -84,12 +85,16 @@ function fixture(): string {
   return work;
 }
 
-async function cleanup(env: NodeJS.ProcessEnv = {}): Promise<CleanupResult> {
-  const work = fixture();
-  const result = await runMerged(["make", "docker-clean"], {
+function runCleanup(work: string, env: NodeJS.ProcessEnv = {}): ReturnType<typeof runMerged> {
+  return runMerged(["make", "docker-clean"], {
     cwd: work,
     env: { PATH: `${work}:${dirname(process.execPath)}:/usr/bin:/bin`, ...env },
   });
+}
+
+async function cleanup(env: NodeJS.ProcessEnv = {}): Promise<CleanupResult> {
+  const work = fixture();
+  const result = await runCleanup(work, env);
   return { ...result, work, calls: readFileSync(join(work, "calls"), "utf8") };
 }
 
@@ -149,4 +154,13 @@ await test("docker-clean preserves an unrelated running container when removal i
   );
   assert.ok(existsSync(join(result.work, "project-old-tag")));
   preserved(result);
+});
+
+await test("docker-clean requires the named package entry before touching Docker", async () => {
+  const work = fixture();
+  writeFileSync(join(work, "package.json"), JSON.stringify({ scripts: {} }));
+  const result = await runCleanup(work);
+  assert.notEqual(result.rc, 0);
+  assert.equal(existsSync(join(work, "calls")), false);
+  assert.doesNotMatch(result.out, /Cleanup completed!/u);
 });
