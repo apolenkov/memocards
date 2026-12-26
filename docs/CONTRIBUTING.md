@@ -29,7 +29,8 @@ make dev              # the application with the dev profile
 ./gradlew integrationTest    # integration tests, needs Docker
 ./gradlew browserTest        # sign-in, a practice session and its summary in headless Chromium, needs Docker
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
-./gradlew check              # tests and static analysis
+./gradlew check              # tests and static analysis, without the Vaadin frontend
+./gradlew verifyJibFrontend  # builds the production frontend, checks that the application JAR holds it
 ./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
 npm run check                # TypeScript scripts, stylesheets and the deploy playbooks; needs Ansible and age
 ```
@@ -98,9 +99,9 @@ Fixes #58
 ## Pull requests
 
 1. Rebase your branch on `origin/master`.
-2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` and `./gradlew browserTest` (both need Docker), and `npm run check` (needs Ansible and
-   age).
+2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew verifyJibFrontend`,
+   `./gradlew mutationTest`, `./gradlew integrationTest` and `./gradlew browserTest` (the last two need Docker), and
+   `npm run check` (needs Ansible and age).
 3. Before merge, if you changed `infrastructure/` or `scripts/`, run `npm run check:image-tag` (needs Docker
    Compose and Ansible; not part of `npm run check`).
 4. Update the README for user-facing changes and add screenshots for UI changes.

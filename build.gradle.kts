@@ -1,5 +1,6 @@
 import groovy.json.JsonSlurper
 import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
+import name.remal.gradle_plugins.sonarlint.SonarLint
 import name.remal.gradle_plugins.sonarlint.SonarLintExtension
 import org.gradle.plugins.ide.idea.model.IdeaLanguageLevel
 import org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
@@ -76,6 +77,27 @@ val nodeRuntimeVersion = providers.fileContents(layout.projectDirectory.file(".n
 vaadin {
     frontendHotdeploy.set(true)
     nodeVersion.set(nodeRuntimeVersion.map { "v$it" })
+}
+
+// Vaadin adds its production frontend to the main output, so every task that reads that output waits for Vite.
+// The Java checks need only the classes and the resources; the archives, bootRun and browserTest keep the frontend.
+val mainSourceSet = sourceSets["main"]
+val javaOutput: FileCollection = files(mainSourceSet.output.classesDirs, tasks.processResources)
+
+tasks.classes { setDependsOn(listOf(javaOutput)) }
+
+sourceSets.test {
+    compileClasspath = javaOutput + configurations.testCompileClasspath.get()
+    runtimeClasspath = output + javaOutput + configurations.testRuntimeClasspath.get()
+}
+
+tasks.checkstyleMain { classpath = javaOutput + mainSourceSet.compileClasspath }
+tasks.pmdMain { classpath = javaOutput + mainSourceSet.compileClasspath }
+tasks.spotbugsMain { classDirs = mainSourceSet.output.classesDirs }
+tasks.jacocoTestReport { classDirectories.setFrom(mainSourceSet.output.classesDirs) }
+tasks.withType<SonarLint>().configureEach {
+    java.mainOutputDirectories.setFrom(javaOutput)
+    setDependsOn(dependsOn.filter { it !== mainSourceSet.output })
 }
 
 node {
@@ -324,9 +346,9 @@ val installBrowser =
 
 tasks.register<Test>("browserTest") {
     description = "Runs the learner flow in a real browser on demo data, with the production frontend; needs Docker"
-    dependsOn(installBrowser, "vaadinBuildFrontend")
+    dependsOn(installBrowser)
     testClassesDirs = sourceSets["test"].output.classesDirs
-    classpath = sourceSets["test"].runtimeClasspath + browserDriver
+    classpath = sourceSets["test"].runtimeClasspath + mainSourceSet.output.dirs + browserDriver
     include("**/*BrowserTest.class")
     // installBrowser has installed the only browser the test needs; without this Playwright downloads all of them.
     environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")
@@ -376,7 +398,7 @@ tasks.jacocoTestReport {
 // The other Vaadin views and Spring wiring have only the lower gate over all main classes below. Raise the floor as coverage grows.
 tasks.jacocoTestCoverageVerification {
     classDirectories.setFrom(
-        sourceSets["main"].output.asFileTree.matching {
+        mainSourceSet.output.classesDirs.asFileTree.matching {
             include(
                 "org/apolenkov/application/domain/**",
                 "org/apolenkov/application/model/**",
@@ -412,7 +434,7 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
     description = "Verifies line, branch and method coverage over all main classes"
     dependsOn(tasks.test)
     sourceDirectories.setFrom(sourceSets["main"].allSource)
-    classDirectories.setFrom(sourceSets["main"].output.asFileTree)
+    classDirectories.setFrom(mainSourceSet.output.classesDirs.asFileTree)
     executionData.setFrom(layout.buildDirectory.file("jacoco/test.exec"))
     violationRules {
         rule {
@@ -443,6 +465,7 @@ tasks.withType<JavaCompile> {
 }
 
 tasks.register("managedVersions") {
+    notCompatibleWithConfigurationCache("it reads the project when it runs")
     description = "Prints all managed dependency versions"
     group = JavaBasePlugin.VERIFICATION_GROUP
 
@@ -576,30 +599,31 @@ jib {
     }
 }
 
-val verifyJibFrontend =
-    tasks.register("verifyJibFrontend") {
-        group = JavaBasePlugin.VERIFICATION_GROUP
-        description = "Verify the Vaadin production frontend in the JAR that Jib puts on the image classpath"
-        val archive = tasks.jar.flatMap { it.archiveFile }
-        val mode = jib.containerizingMode
-        inputs.file(archive)
-        inputs.property("containerizingMode", mode)
-        doLast {
-            check(mode == "packaged") { "Jib must include the application JAR" }
-            ZipFile(archive.get().asFile).use { jar ->
-                val webapp = "META-INF/VAADIN/webapp"
-                check(jar.getEntry("$webapp/index.html") != null) { "Missing Vaadin index.html" }
-                check(jar.entries().asSequence().any { it.name.startsWith("$webapp/VAADIN/build/") && it.name.endsWith(".js") }) {
-                    "Missing compiled Vaadin JavaScript"
-                }
-                val token = checkNotNull(jar.getEntry("META-INF/VAADIN/config/flow-build-info.json")) { "Missing Vaadin build token" }
-                val info = jar.getInputStream(token).use { JsonSlurper().parse(it) as Map<*, *> }
-                check(info["productionMode"] == true) { "Vaadin build token must enable production mode" }
+tasks.withType<com.google.cloud.tools.jib.gradle.JibTask> {
+    notCompatibleWithConfigurationCache("the Jib plugin keeps a reference to the project")
+}
+
+tasks.register("verifyJibFrontend") {
+    group = JavaBasePlugin.VERIFICATION_GROUP
+    description = "Verify the Vaadin production frontend in the JAR that Jib puts on the image classpath"
+    val archive = tasks.jar.flatMap { it.archiveFile }
+    val mode = jib.containerizingMode
+    inputs.file(archive)
+    inputs.property("containerizingMode", mode)
+    doLast {
+        check(mode == "packaged") { "Jib must include the application JAR" }
+        ZipFile(archive.get().asFile).use { jar ->
+            val webapp = "META-INF/VAADIN/webapp"
+            check(jar.getEntry("$webapp/index.html") != null) { "Missing Vaadin index.html" }
+            check(jar.entries().asSequence().any { it.name.startsWith("$webapp/VAADIN/build/") && it.name.endsWith(".js") }) {
+                "Missing compiled Vaadin JavaScript"
             }
+            val token = checkNotNull(jar.getEntry("META-INF/VAADIN/config/flow-build-info.json")) { "Missing Vaadin build token" }
+            val info = jar.getInputStream(token).use { JsonSlurper().parse(it) as Map<*, *> }
+            check(info["productionMode"] == true) { "Vaadin build token must enable production mode" }
         }
     }
-
-tasks.check { dependsOn(verifyJibFrontend) }
+}
 
 tasks.register("printJibMetadata") {
     group = JavaBasePlugin.VERIFICATION_GROUP

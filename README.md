@@ -133,7 +133,8 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 ./gradlew test              # unit tests and the coverage gate
 ./gradlew integrationTest   # integration tests, needs Docker (Testcontainers)
 ./gradlew browserTest       # the learner flow in headless Chromium, needs Docker
-./gradlew check             # unit tests and static analysis
+./gradlew check             # unit tests and static analysis, without the Vaadin frontend
+./gradlew verifyJibFrontend # the production frontend is built and packed into the application JAR
 make verify                 # checks before merge; also needs Docker, Ansible and age
 ```
 

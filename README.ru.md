@@ -135,7 +135,8 @@ make docker-stop
 ./gradlew test              # модульные тесты и порог покрытия
 ./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
 ./gradlew browserTest       # путь ученика в Chromium без окна, нужен Docker
-./gradlew check             # тесты и статический анализ
+./gradlew check             # тесты и статический анализ, без сборки фронтенда Vaadin
+./gradlew verifyJibFrontend # рабочий фронтенд собран и лежит в JAR приложения
 make verify                 # проверки перед слиянием; нужны ещё Docker, Ansible и age
 ```
 

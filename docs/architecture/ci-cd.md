@@ -21,6 +21,10 @@ The jobs of the Test Suite:
 3. **Integration tests**: `./gradlew integrationTest` on PostgreSQL started by Testcontainers
 4. **Browser test**: `./gradlew browserTest`, the learner flow in headless Chromium on the production frontend
 
+Only the code quality and the browser jobs build the Vaadin frontend: compilation, tests and static analysis read the
+classes and the resources without it. Gradle keeps the results of the tasks (build cache) and of the build scripts
+(configuration cache), so a repeated run does only what the change needs.
+
 The actions in the workflows are pinned to commit SHAs.
 
 ### Delivery checks

@@ -26,7 +26,8 @@ standards/         copy of the shared code standard, verified by checksum
 
 ```bash
 make verify                # everything below; infrastructure/ and scripts/ also need npm run check:image-tag
-./gradlew check            # unit tests and static analysis
+./gradlew check            # unit tests and static analysis; does not build the Vaadin frontend
+./gradlew verifyJibFrontend  # builds the production frontend and checks that the application JAR holds it
 ./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker
 ./gradlew browserTest      # the learner flow in headless Chromium; needs Docker
