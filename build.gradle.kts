@@ -470,14 +470,14 @@ tasks.register<com.github.gradle.node.npm.task.NpmTask>("lintCssFix") {
 }
 
 tasks.register<com.github.gradle.node.npm.task.NpmTask>("lintYaml") {
-    description = "Run yamllint for Ansible YAML files"
+    description = "Run yamllint for local Compose and workflow YAML files"
     group = JavaBasePlugin.VERIFICATION_GROUP
     dependsOn("npmInstall")
     args.set(listOf("run", "lint:yaml"))
 }
 
 tasks.register<com.github.gradle.node.npm.task.NpmTask>("lintYamlFix") {
-    description = "Run prettier --write and yamllint for Ansible YAML files"
+    description = "Run prettier --write and yamllint for local Compose and workflow YAML files"
     group = JavaBasePlugin.VERIFICATION_GROUP
     dependsOn("npmInstall")
     args.set(listOf("run", "lint:yaml:fix"))
@@ -519,10 +519,6 @@ jib {
                 project.version.toString(),
                 System.getenv("GITHUB_SHA")?.take(7) ?: "latest",
             )
-        auth {
-            username = project.findProperty("GITHUB_ACTOR")?.toString() ?: "anonymous"
-            password = project.findProperty("GITHUB_TOKEN")?.toString() ?: ""
-        }
     }
     container {
         jvmFlags =
@@ -543,6 +539,13 @@ jib {
             ),
         )
         creationTime.set("USE_CURRENT_TIMESTAMP")
+    }
+}
+
+// This repository supports local image builds only.
+tasks.named("jib") {
+    doFirst {
+        error("Remote image publication is not supported; use make jib for a local build.")
     }
 }
 

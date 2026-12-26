@@ -15,7 +15,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Spring Security with the Vaadin login view and a server-side HTTP session.
 - Passwords are hashed with BCrypt (`SecurityConfig.passwordEncoder`).
 - Session cookie: `HttpOnly`, `SameSite=Lax`. `Secure` is set by `SESSION_COOKIE_SECURE=true`,
-  which the production env template sets because production runs behind HTTPS.
+  which should be enabled only when the app is served over HTTPS. The supported local launch uses loopback HTTP.
 - Logout invalidates the session and deletes the session cookie.
 - Signing in changes the HTTP session id (`changeSessionId`), so an id known before sign-in is useless after it
   (session fixation). The Vaadin UI state stays in the session; the demo run shows that `/decks` still works after
@@ -24,9 +24,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - Demo users (`user@example.com`, `admin@example.com`) are created only when `SEED_DEMO_DATA=true`. It is off by
   default; `.env.example` and `make demo` turn it on. The passwords come from `DEMO_USER_PASSWORD` and
   `DEMO_ADMIN_PASSWORD`, startup fails when they are missing, and they are set again on every start. Turning the
-  flag off later does not delete users that already exist. The production env template still turns seeding on, as
-  set for the public demo stand, which is off now, and takes the passwords from the deployment secrets: a deploy
-  with this template creates the demo users again.
+  flag off later does not delete users that already exist.
 
 ## Authorization
 
@@ -52,7 +50,7 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
 - The new password is hashed as typed, the same as at registration and sign-in.
 - The reset page never puts the token into an error: the error handler logs a fixed label instead, and the
   route that the error handler and the error page log is masked (`RouteConstants.maskForLog`). The reset
-  link itself is a path, so the access logs of nginx and Traefik record it; keep those logs private.
+  link itself is sensitive; keep local logs and any request records private.
 - The page shows the same message for any email.
 - Delivery: in the `dev` profile and in `make demo` the link is written to the log. Other profiles have no
   email channel yet (see gaps).
@@ -65,17 +63,13 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
   `form-action` limited to the app. Vaadin Flow needs `'unsafe-inline'` and `'unsafe-eval'` for scripts,
   so the policy does not stop inline script injection on its own; Vaadin escapes text in components.
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and HSTS for one year when the request is HTTPS.
-- In production a request goes through nginx (TLS), then Traefik, then the app. Traefik keeps the `X-Forwarded-*` headers that
-  nginx sets (`forwardedHeaders.trustedIPs`), so the app sees the client address and https. nginx sends HSTS
-  (two years, preload), `X-Frame-Options`, `nosniff` and `Referrer-Policy`, and hides the copies set by the app
-  and by Traefik's `secure-headers` middleware, so each header goes out once. The CSP and
-  `X-XSS-Protection: 0` come from the app.
+- The supported local runtime uses direct loopback HTTP; no reverse proxy configuration is bundled.
 
 ## Actuator
 
 - `/actuator/health` and `/actuator/info` need no login. Health details are shown to admins only.
-- `/actuator/prometheus` is open for the Prometheus scraper inside the Docker network.
-- From outside, nginx returns 404 for every `/actuator` path except health.
+- `/actuator/prometheus` is exposed by the application for local metrics inspection.
+- Keep the local application bound to loopback; there is no bundled edge proxy.
 - Every other actuator endpoint needs `ROLE_ADMIN` (`ActuatorSecurityIntegrationTest`).
 
 ## Data access
@@ -89,8 +83,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - The audit log records sign-ins, failed sign-ins, logouts and session ends, password reset requests, and deck and
   news changes (news lines carry the author and ids, not the title).
   It goes to `audit.log` only, which lives in `/app/logs` in the container, mounted from `APP_LOGS_PATH` on the
-  host (default `./logs`). Files are rotated daily and kept for 365 days or 5 GB. Promtail reads container
-  output, so audit lines are not in Loki or Grafana, and nothing copies the file off the host.
+  host (default `./logs`). Files are rotated daily and kept for 365 days or 5 GB. No log shipping service is bundled.
 - Sign-in, failed sign-in, logout and session events in the audit log keep the login name, and so does the
   brute-force alert: it is needed to investigate password guessing.
 - Other lines the application writes, at every level, carry numeric ids instead of emails, deck titles, card text
@@ -106,19 +99,16 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - Five failed sign-ins from one client address within 15 minutes (a fixed window that starts at the first
   failure) raise one `SECURITY ALERT` line per window. The login page and a direct `POST /login` both count:
   `FailedLoginMonitor` listens to Spring Security's authentication failure events. The address comes from the servlet container, which reads `X-Forwarded-For`
-  only from trusted internal proxies; Traefik passes on the address that nginx saw.
+  only from trusted internal proxies. The local configuration does not provide a reverse proxy.
 
 ## Secrets
 
-- No plaintext secrets in the repository. The deployment secrets belong in
-  `infrastructure/ansible/secrets.yml.age`, encrypted with age; the private identity stays outside the repository. The file
-  is added with the [one-time migration](../../infrastructure/ansible/README.md#one-time-migration-from-the-lost-ansible-vault). The app reads the values
-  from environment variables; `.env.example` lists the names.
+- Do not commit plaintext secrets. The local application reads environment variables; `.env.example` lists the names. Keep your local `.env` out of Git.
 
 ## Dependencies
 
 - Dependabot opens update pull requests on the 1st and the 15th of each month for Gradle, npm, GitHub Actions and Docker Compose images.
-- The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json`, and Trivy over the `latest` image. It starts once a week and by hand; a known vulnerability in a library or a HIGH or CRITICAL finding in the image fails the run.
+- The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json`. It starts once a week and by hand; a known vulnerability in a library fails the run. Trivy scans an archive of the image built locally in the runner; HIGH or CRITICAL findings fail the run. No remote release image is published.
 - The CodeQL workflow looks for bugs and security flaws in the Java and TypeScript code once a week.
 
 ## Known gaps

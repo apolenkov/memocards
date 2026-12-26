@@ -18,8 +18,7 @@ There are no browser (end-to-end) tests yet. UI flows are checked by hand on `ma
 - Access rules are tested for the other user's case, not only the owner's
   (`DeckOwnershipIntegrationTest`, `CardUseCaseServiceTest`, `DeckUseCaseServiceTest`).
 - Actuator access, health details by role, and the CSP and `nosniff` headers are tested through the Spring
-  Security filter chain with MockMvc (`ActuatorSecurityIntegrationTest`). Headers on Vaadin pages and behind
-  nginx and Traefik were checked by hand with `curl`.
+  Security filter chain with MockMvc (`ActuatorSecurityIntegrationTest`). Headers on locally served Vaadin pages can also be checked by hand with `curl`.
 - Which password reset notifier runs in which profile is tested with `ApplicationContextRunner`
   (`PasswordResetNotifierProfilesTest`).
 - Failed sign-ins are counted once each, from `POST /login` and from the login page

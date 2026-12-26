@@ -52,18 +52,3 @@ await test("the illustrated answer and initial English Basics cards use Spanish 
 await test("the daily new card limit states its deck and server-day scope", () => {
   assert.match(text("README.md"), /10 new cards per deck per server day/u);
 });
-
-await test("the monitoring log commands include the infrastructure Compose file and project", () => {
-  const runbook = text("docs/architecture/operations-runbooks.md");
-  assert.match(runbook, /docker compose -p memocards-prod/u);
-  assert.ok(runbook.includes("-f docker-compose.infrastructure.yml"));
-  assert.doesNotMatch(runbook, /docker compose logs (?:prometheus|promtail|loki)/u);
-});
-
-await test("the restore runbook says how to use and revert the restored volume", () => {
-  const restore = text("docs/architecture/data-lifecycle.md");
-  assert.match(restore, /restored_data:\/var\/lib\/postgresql\/data/u);
-  assert.match(restore, /external: true/u);
-  assert.match(restore, /rollback/i);
-  assert.match(restore, /without the restore override/u);
-});

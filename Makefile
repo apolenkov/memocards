@@ -9,8 +9,7 @@ APP_PORT := 8080
 # PHONY TARGETS
 # =============================================================================
 .PHONY: help start stop restart logs erase clean test lint-docs check verify dev demo demo-stop status \
-        docker docker-stop docker-logs docker-status infra-up infra-down infra-logs \
-        infra-status stack-up stack-down stack-status jib jib-push docker-images docker-clean
+        docker docker-stop docker-logs docker-status jib docker-images docker-clean
 
 # =============================================================================
 # HELP
@@ -133,57 +132,6 @@ docker-status: ## Show Docker Compose services status
 	@curl -s -o /dev/null -w "HTTP Status: %{http_code}\n" http://localhost:$(APP_PORT) || echo "Application: Not responding"
 
 # =============================================================================
-# INFRASTRUCTURE COMMANDS - Monitoring (Prometheus, Loki, Promtail, Grafana)
-# =============================================================================
-# Monitoring on a developer machine: everything in docker-compose.infrastructure.yml except Traefik
-# (the server's front door on 127.0.0.1:8080, where the dev application listens) and the host exporters.
-INFRA_COMPOSE = docker compose -f docker-compose.infrastructure.yml --profile prod
-INFRA_SERVICES = docker-socket-proxy prometheus alertmanager loki promtail grafana
-
-infra-up: ## Start monitoring (Prometheus, Alertmanager, Loki, Promtail, Grafana); needs .env
-	@echo "Starting monitoring services..."
-	GRAFANA_ROOT_URL=http://localhost:3000/grafana/ $(INFRA_COMPOSE) up -d $(INFRA_SERVICES)
-	@echo "Monitoring services started!"
-	@echo "Grafana: http://localhost:3000/grafana/ (user admin, password from GRAFANA_ADMIN_PASSWORD, default admin)"
-	@echo "Prometheus: http://localhost:9090"
-
-infra-down: ## Stop monitoring services
-	@echo "Stopping monitoring services..."
-	$(INFRA_COMPOSE) down
-	@echo "Monitoring services stopped!"
-
-infra-logs: ## Show monitoring services logs
-	$(INFRA_COMPOSE) logs -f
-
-infra-status: ## Show monitoring services status
-	@echo "=== Monitoring Services Status ==="
-	@$(INFRA_COMPOSE) ps
-
-# =============================================================================
-# FULL STACK COMMANDS - Application + Infrastructure
-# =============================================================================
-stack-up: ## Start the application and the monitoring services
-	@echo "Starting full stack..."
-	@echo "Step 1: Starting application (creates network)..."
-	@make docker
-	@echo "Step 2: Starting monitoring (uses the network)..."
-	@make infra-up
-	@echo "✅ Full stack started!"
-
-stack-down: ## Stop full stack (infrastructure first, then app)
-	@echo "Stopping full stack..."
-	@echo "Step 1: Stopping infrastructure..."
-	@make infra-down
-	@echo "Step 2: Stopping application..."
-	@make docker-stop
-	@echo "✅ Full stack stopped!"
-
-stack-status: ## Show full stack status
-	@make docker-status
-	@echo ""
-	@make infra-status
-
-# =============================================================================
 # JIB CONTAINERIZATION COMMANDS
 # =============================================================================
 jib: ## Build Docker image with Jib (local)
@@ -193,29 +141,6 @@ jib: ## Build Docker image with Jib (local)
 	@echo "Docker image built successfully!"
 	@echo "Available tags:"
 	@docker images ghcr.io/apolenkov/memocards --format "  - {{.Repository}}:{{.Tag}} ({{.ID}}, {{.CreatedSince}})"
-
-# The image version comes from git describe --dirty: a changed tracked file would publish "<version>-dirty".
-jib-push: ## Build and push Docker image to registry
-	@changed="$$(git status --porcelain --untracked-files=no)" || exit 1; \
-	if [ -n "$$changed" ]; then \
-		echo "jib-push: tracked files have uncommitted changes, commit or restore them first:"; \
-		echo "$$changed"; \
-		exit 1; \
-	fi
-	@echo "Building and pushing Docker image..."
-	@if [ -f .env ]; then \
-		set -a && \
-		. ./.env && \
-		set +a && \
-		$(GRADLE) jib \
-			-PGITHUB_TOKEN="$$GITHUB_TOKEN" \
-			-PGITHUB_ACTOR="$$GITHUB_ACTOR" \
-			-PGITHUB_REPOSITORY="$$GITHUB_REPOSITORY" \
-			-PGITHUB_SHA="$$GITHUB_SHA"; \
-	else \
-		$(GRADLE) jib; \
-	fi
-	@echo "Docker image pushed successfully!"
 
 docker-images: ## Show available Docker images
 	@echo "=== Available Memocards Images ==="

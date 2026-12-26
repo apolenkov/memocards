@@ -36,12 +36,8 @@ const FRONTEND_DEPENDENCIES = [
 ];
 
 const config: KnipConfig = {
-  // package.json names the other scripts and the tests. The deploy commands are run by hand with node, and the fake docker
-  // is started by the path in make-fake-docker.ts.
+  // package.json names the scripts and most tests; the database wait is called from Make and the demo.
   entry: [
-    "scripts/deploy/ansible-playbook.ts",
-    "scripts/deploy/ansible-secrets.ts",
-    "scripts/lib/fake-docker.ts",
     "scripts/wait-postgres.ts",
     // The programmatic Node runner discovers these files by glob.
     "scripts/**/*.test.ts",

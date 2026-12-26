@@ -30,10 +30,7 @@
 - PostgreSQL 16, миграции Flyway
 - Caffeine для кэша пользователей; небольшие кэши в сессии для колод, выученных карточек и счетчиков, инвалидация через Spring Events
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
-- Docker-образ собирается через Jib; Prometheus, Loki и Grafana для мониторинга;
-  деплой через Ansible
-- На сервере nginx принимает TLS и передает запросы в Traefik v3.8. Traefik v3.0 не работает с Docker Engine 29:
-  его клиент Docker слишком старый, поэтому в compose закреплен v3.8.2
+- Локальный Docker-образ собирается через Jib; приложение и PostgreSQL запускаются через Docker Compose.
 
 ## Архитектура
 
@@ -71,7 +68,7 @@ PostgreSQL (схема в db/migration, Flyway)
 Документы:
 
 - [architecture.md](docs/architecture/architecture.md): диаграммы C4 (контекст, контейнеры,
-  компоненты), схема БД, потоки аутентификации и инвалидации кэша, деплой
+  компоненты), схема БД, потоки аутентификации и инвалидации кэша, локальный запуск
 - [ADR](docs/adr/README.md): архитектурные решения
 - [how-it-was-built.ru.md](docs/how-it-was-built.ru.md): pull request, правила ревью, участие агентов, решения
 - [author-decisions.md](docs/architecture/author-decisions.md): решения, которые записаны в репозитории, и источник
@@ -126,8 +123,7 @@ make docker             # поднять app + postgres, приложение н
 make docker-stop
 ```
 
-Мониторинг (Prometheus, Loki, Promtail, Grafana из `docker-compose.infrastructure.yml`):
-`make stack-up`, остановка: `make stack-down`.
+Сначала соберите образ приложения через `make jib`: Compose не скачивает отсутствующий образ приложения из реестра.
 
 ## Тесты и проверки
 
@@ -135,11 +131,10 @@ make docker-stop
 ./gradlew test              # модульные тесты и порог покрытия
 ./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
 ./gradlew check             # тесты и статический анализ
-make verify                 # проверки перед слиянием; нужны ещё Docker, Ansible и age
+make verify                 # проверки перед слиянием; нужны также Docker и зависимости npm
 ```
 
-Изменениям в `infrastructure/` и `scripts/` нужен ещё `npm run check:image-tag`; полный список — в
-[Pull requests](docs/CONTRIBUTING.md#pull-requests).
+Полный список локальных проверок — в [Pull requests](docs/CONTRIBUTING.md#pull-requests).
 
 ## Известные ограничения
 
@@ -154,7 +149,7 @@ make verify                 # проверки перед слиянием; ну
   У экранов Vaadin мало тестов, браузерных сквозных тестов нет.
 - Content-Security-Policy разрешает встроенные скрипты и `eval`: без них Vaadin Flow не работает.
 - Демо-пользователи создаются, только если `SEED_DEMO_DATA=true` (по умолчанию выключено, в `.env.example`
-  включено). Локально пароли `admin` и `user`, шаблон для production берет их из секретов деплоя.
+  включено). Локально пароли `admin` и `user`. Не открывайте локальное demo для внешней сети.
 - Сброс пароля не завершает другие сессии пользователя.
 - Настройки тренировки (число карточек, порядок, направление) хранятся в сессии браузера и после выхода
   возвращаются к значениям по умолчанию.

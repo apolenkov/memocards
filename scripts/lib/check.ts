@@ -5,13 +5,12 @@
 // Output goes through fs.writeSync, so nothing is lost or reordered when a script exits. On a signal (HUP, INT, TERM)
 // the script waits for the child that runs at that moment;
 // when that child has ended, the cleanup runs and the script ends by the same signal, as a bash script with an EXIT
-// trap does, or with the code set by setSignalExit.
+// trap does.
 import { spawn, type StdioOptions } from "node:child_process";
 import {
   accessSync,
   closeSync,
   constants,
-  existsSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -19,7 +18,6 @@ import {
   statSync,
   writeSync,
 } from "node:fs";
-import { createServer, type Server } from "node:net";
 import { constants as osConstants, tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -49,7 +47,7 @@ export function outRaw(text: string): void {
   writeAll(1, text);
 }
 /** Writes text to stderr as it is. */
-export function errRaw(text: string): void {
+function errRaw(text: string): void {
   writeAll(2, text);
 }
 /** Writes one line to stdout. */
@@ -87,21 +85,15 @@ export function exit(code: number): never {
 }
 
 interface SignalState {
-  exit: number | undefined;
   handler: ((signal: NodeJS.Signals) => void) | undefined;
   pending: NodeJS.Signals | undefined;
   current: ReturnType<typeof spawn> | undefined;
 }
 const signalState: SignalState = {
-  exit: undefined,
   handler: undefined,
   pending: undefined,
   current: undefined,
 };
-/** After this call a signal ends the script with the code (bash: trap 'exit CODE' HUP INT QUIT TERM). */
-export function setSignalExit(code: number): void {
-  signalState.exit = code;
-}
 /** Replaces the default reaction to a signal. */
 export function setSignalHandler(handler: (signal: NodeJS.Signals) => void): void {
   signalState.handler = handler;
@@ -113,7 +105,6 @@ function signalNumber(signal: NodeJS.Signals): number {
 }
 
 function endBySignal(signal: NodeJS.Signals): never {
-  if (signalState.exit !== undefined) exit(signalState.exit);
   runCleanups();
   process.removeAllListeners(signal);
   process.kill(process.pid, signal);
@@ -237,7 +228,7 @@ export async function capture(
 }
 
 /** Runs a command with stdout and stderr in one file, in the order they were written (cmd >file 2>&1). */
-export async function runToFile(
+async function runToFile(
   command: string[],
   file: string,
   options: RunOptions = {},
@@ -306,16 +297,6 @@ export function isExecutable(path: string): boolean {
     return false;
   }
 }
-/** [ -r PATH ] */
-export function isReadable(path: string): boolean {
-  if (path === "") return false;
-  try {
-    accessSync(path, constants.R_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
 /** [ -f PATH ] */
 export function isFile(path: string): boolean {
   try {
@@ -325,17 +306,12 @@ export function isFile(path: string): boolean {
   }
 }
 /** The text of a file, or "" when it cannot be read (cat FILE 2>/dev/null). */
-export function readOr(path: string): string {
+function readOr(path: string): string {
   try {
     return readFileSync(path, "utf8");
   } catch {
     return "";
   }
-}
-/** $(cat FILE): the text without its trailing newlines; cat's message on stderr when the file is missing. */
-export function catText(path: string): string {
-  if (!existsSync(path)) err(`cat: ${path}: No such file or directory`);
-  return readOr(path).replace(/\n+$/, "");
 }
 /** The lines of a text as grep and tail see them. */
 export function lines(text: string): string[] {
@@ -344,71 +320,10 @@ export function lines(text: string): string[] {
   if (all.at(-1) === "") all.pop();
   return all;
 }
-/** printf '%s\n' "$TEXT" | tail -N >&2 */
-export function tailToStderr(text: string, count: number): void {
-  for (const line of lines(text + "\n").slice(-count)) err(line);
-}
 /** tail -N FILE >&2 */
 export function tailFileToStderr(file: string, count: number): void {
   for (const line of lines(readOr(file)).slice(-count)) err(line);
 }
-/** The output on one line: literal \n and newlines become spaces, runs of spaces become one (sed 's/\\n/ /g' | tr -s ' \n' ' '). */
-export function oneLine(text: string): string {
-  return text.replace(/\\n/g, " ").replace(/[ \n]+/g, " ");
-}
-/** The output on one line without the sed step (tr -s ' \n' ' '). */
-export function squeeze(text: string): string {
-  return text.replace(/[ \n]+/g, " ");
-}
-function jqNext(value: unknown, key: string): unknown {
-  if (value === null || typeof value !== "object") return undefined;
-  return (value as Record<string, unknown>)[key];
-}
-/** jq -r PATH FILE 2>/dev/null for a path of object keys: "" when the file is not JSON, "null" when the key is missing. */
-export function jqRaw(file: string, keys: string[]): string {
-  let value: unknown;
-  try {
-    value = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return "";
-  }
-  for (const key of keys) value = jqNext(value, key);
-  if (value === undefined || value === null) return "null";
-  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
-}
 export function sleep(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
-}
-
-/** Free TCP ports on 127.0.0.1, all held open together so they differ. */
-export async function freePorts(count: number): Promise<number[]> {
-  const servers: Server[] = [];
-  for (let i = 0; i < count; i++) {
-    const server = createServer();
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    servers.push(server);
-  }
-  const ports = servers.map((server) => (server.address() as { port: number }).port);
-  await Promise.all(servers.map((server) => new Promise((done) => server.close(done))));
-  return ports;
-}
-
-/** python3 -m http.server PORT on 127.0.0.1 for DIR, output to LOG; stopped when the script ends. */
-export function startHttpServer(port: number, dir: string, log: string): void {
-  const fd = openSync(log, "w");
-  const server = spawn(
-    "python3",
-    ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", dir],
-    {
-      stdio: ["ignore", fd, fd],
-    },
-  );
-  closeSync(fd);
-  server.on("error", (error) => {
-    err(`python3: ${error.message}`);
-  });
-  server.unref();
-  onCleanup(() => {
-    server.kill();
-  });
 }

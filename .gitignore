@@ -50,8 +50,10 @@ changelogs/
 # CI/CD
 .github/secrets/
 
-# Ansible credentials. Only the age-encrypted secrets.yml.age and inventory/hosts.yml.age may be committed.
+# Legacy deployment artifacts remain ignored; do not add or decrypt them.
 infrastructure/ansible/.vault_pass
 infrastructure/ansible/secrets.yml
+infrastructure/ansible/secrets.yml.age
 infrastructure/ansible/secrets.yml.decrypted
 infrastructure/ansible/inventory/hosts.yml
+infrastructure/ansible/inventory/hosts.yml.age

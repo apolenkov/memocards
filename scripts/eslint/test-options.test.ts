@@ -90,7 +90,7 @@ const ACCEPTED: Record<string, string> = {
 
 async function reported(code: string): Promise<boolean> {
   const results = await eslint.lintText(code, {
-    filePath: "scripts/checks/check-jib-push.test.ts",
+    filePath: "scripts/checks/check-local-image-cleanup.test.ts",
   });
   for (const result of results) {
     assert.equal(result.fatalErrorCount, 0, "Unable to parse fixture");

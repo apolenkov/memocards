@@ -7,7 +7,7 @@ on:
     - cron: "7 4 * * 1"
   workflow_dispatch:
 
-# Read-only by default; the Trivy job raises only what it needs.
+# Read-only by default; image scanning raises only the report permissions it needs.
 permissions:
   contents: read
 
@@ -68,11 +68,10 @@ jobs:
   trivy-scan:
     name: Trivy Container Scan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # No workflow publishes the image, so this job scans the latest one pushed by hand
+    timeout-minutes: 20
+    # Build and scan this commit in the runner; nothing is published to a registry.
     permissions:
       contents: read
-      packages: read
       security-events: write # For uploading to Security tab
 
     steps:
@@ -81,22 +80,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup Gradle environment
+        uses: ./.github/actions/setup-gradle
 
-      - name: Pull latest image
+      - name: Build local image and save scan archive
         run: |
-          rm -f trivy-results.sarif
-          docker pull ghcr.io/${{ github.repository }}:latest
+          rm -f trivy-results.sarif "$RUNNER_TEMP/memocards-local.tar"
+          ./gradlew -Djib.to.image=memocards:security-scan jibDockerBuild
+          docker image inspect memocards:security-scan > /dev/null
+          docker save --output "$RUNNER_TEMP/memocards-local.tar" memocards:security-scan
+          test -s "$RUNNER_TEMP/memocards-local.tar"
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: "ghcr.io/${{ github.repository }}:latest"
+          scan-type: image
+          input: ${{ runner.temp }}/memocards-local.tar
           format: "sarif"
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"
