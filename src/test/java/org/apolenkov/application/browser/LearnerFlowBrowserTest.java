@@ -2,8 +2,7 @@ package org.apolenkov.application.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -83,14 +82,20 @@ class LearnerFlowBrowserTest extends BaseIntegrationTest {
         page.navigate("/decks");
         page.getByRole(
                         AriaRole.HEADING,
-                        new Page.GetByRoleOptions().setName(DECK_TITLE + " (" + DECK_SIZE + ")").setExact(true))
+                        new Page.GetByRoleOptions()
+                                .setName(DECK_TITLE + " (" + DECK_SIZE + ")")
+                                .setExact(true))
                 .click();
         assertThat(page).hasURL(Pattern.compile("/deck/" + deckId + "$"));
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(DECK_TITLE).setExact(true)))
+        assertThat(page.getByRole(
+                        AriaRole.HEADING,
+                        new Page.GetByRoleOptions().setName(DECK_TITLE).setExact(true)))
                 .isVisible();
         button(page, "Practice due cards").click();
         assertThat(page).hasURL(Pattern.compile("/practice/" + deckId + "\\?mode=due$"));
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Practice").setExact(true)))
+        assertThat(page.getByRole(
+                        AriaRole.HEADING,
+                        new Page.GetByRoleOptions().setName("Practice").setExact(true)))
                 .isVisible();
     }
 
@@ -115,8 +120,7 @@ class LearnerFlowBrowserTest extends BaseIntegrationTest {
     // A fresh JDBC connection to the test container reads committed rows, not the browser session or a service cache.
     // The aggregate covers every date, so the daily upsert and a run across midnight are both accounted for.
     private static DeckStats readStats() throws SQLException {
-        final String sql =
-                """
+        final String sql = """
                 SELECT d.id AS deck_id, COALESCE(SUM(s.viewed), 0) AS viewed,
                        COALESCE(SUM(s.correct), 0) AS correct, COALESCE(SUM(s.hard), 0) AS hard
                 FROM decks d
@@ -126,17 +130,21 @@ class LearnerFlowBrowserTest extends BaseIntegrationTest {
                 GROUP BY d.id
                 """;
         final CustomPostgreSQLContainer container = CustomPostgreSQLContainer.getInstance();
-        try (final var connection = DriverManager.getConnection(
+        try (var connection = DriverManager.getConnection(
                         container.getJdbcUrl(), container.getUsername(), container.getPassword());
-                final var statement = connection.prepareStatement(sql)) {
+                var statement = connection.prepareStatement(sql)) {
             statement.setString(1, DEMO_USER);
             statement.setString(2, DECK_TITLE);
-            try (final var rows = statement.executeQuery()) {
-                assertTrue(rows.next(), "the demo learner owns the deck");
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    fail("the demo learner owns the deck");
+                }
                 final DeckStats result = new DeckStats(
                         rows.getLong("deck_id"),
                         new Counts(rows.getLong("viewed"), rows.getLong("correct"), rows.getLong("hard")));
-                assertFalse(rows.next(), "the demo learner owns exactly one matching deck");
+                if (rows.next()) {
+                    fail("the demo learner owns exactly one matching deck");
+                }
                 return result;
             }
         }
