@@ -382,7 +382,10 @@ services:
       # 1. Multiple containers with same name from different compose projects
       # 2. Old stopped containers not cleaned up
       # 3. Containers restarted/recreated (cAdvisor shows both old and new)
-      # Solution: Clean up old containers with: docker container prune -f
+      # Review production project containers before cleanup:
+      # docker container ls -a --filter label=com.docker.compose.project=memocards-prod
+      # Only if every stopped container in that project can be removed, prune with confirmation:
+      # docker container prune --filter label=com.docker.compose.project=memocards-prod
       - "traefik.enable=true"
       - "traefik.http.routers.cadvisor.rule=Host(`${DOMAIN:-example.com}`) && PathPrefix(`/cadvisor`)"
       - "traefik.http.routers.cadvisor.entrypoints=web"
