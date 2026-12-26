@@ -75,8 +75,8 @@ lint-docs: ## Optional: check Markdown prose with slop-lint if installed (DOC=pa
 check: ## Run full verification (Spotless, static analysis, tests, coverage)
 	$(GRADLE) check
 
-verify: ## Run the checks before merge (Gradle check, mutation test, integration tests, npm check)
-	$(GRADLE) check mutationTest integrationTest
+verify: ## Run the checks before merge (Gradle check, mutation, integration and browser tests, npm check)
+	$(GRADLE) check mutationTest integrationTest browserTest
 	npm run check
 
 # =============================================================================

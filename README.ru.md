@@ -134,6 +134,7 @@ make docker-stop
 ```bash
 ./gradlew test              # модульные тесты и порог покрытия
 ./gradlew integrationTest   # интеграционные, нужен Docker (Testcontainers)
+./gradlew browserTest       # путь ученика в Chromium без окна, нужен Docker
 ./gradlew check             # тесты и статический анализ
 make verify                 # проверки перед слиянием; нужны ещё Docker, Ansible и age
 ```

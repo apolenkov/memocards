@@ -7,13 +7,17 @@
 | Unit            | Services, domain rules, caches, practice sessions, some view helpers                                | JUnit Jupiter, Mockito, AssertJ                     | `./gradlew test`, no Docker               |
 | Integration     | SQL adapters, dynamic card filters, batch operations, cache wiring, deck ownership, actuator access | Spring Boot test context, Testcontainers PostgreSQL | `./gradlew integrationTest`, needs Docker |
 | Mutation        | Whether the unit tests notice a broken review schedule, access rule or password reset               | PITest, floor 85%                                   | `./gradlew mutationTest`, no Docker       |
+| Browser         | Sign-in, one practice session and its summary with the production frontend, on the demo data        | Playwright, headless Chromium, Testcontainers       | `./gradlew browserTest`, needs Docker     |
 | Static analysis | Formatting, style, bug patterns                                                                     | Spotless, Checkstyle, PMD, SpotBugs, SonarLint      | `./gradlew spotlessCheck codeQuality`     |
 
-There are no browser (end-to-end) tests yet. UI flows are checked by hand on `make demo`.
+The browser test (`LearnerFlowBrowserTest`) covers one flow; the other pages are checked by hand on `make demo`.
+`browserTest` first runs `installBrowser`, which downloads the headless Chromium of the pinned Playwright version to the
+Playwright cache once. The application, its database and the browser run on this computer; no external service is used.
 
 ## Rules
 
-- `test` excludes `*IntegrationTest`; those run only in `integrationTest`, which CI runs in its own job.
+- `test` excludes `*IntegrationTest` and `*BrowserTest`; they run only in `integrationTest` and `browserTest`, each in
+  its own CI job.
 - Integration tests extend `BaseIntegrationTest`: one PostgreSQL container per run, Flyway migrations applied.
 - Access rules are tested for the other user's case, not only the owner's
   (`DeckOwnershipIntegrationTest`, `CardUseCaseServiceTest`, `DeckUseCaseServiceTest`).

@@ -28,6 +28,7 @@ make verify                # everything below; infrastructure/ and scripts/ also
 ./gradlew check            # unit tests and static analysis
 ./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker
+./gradlew browserTest      # the learner flow in headless Chromium; needs Docker
 npm run check              # TypeScript scripts, stylesheets, deploy playbooks; needs Ansible and age
 ```
 

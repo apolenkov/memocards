@@ -27,6 +27,7 @@ make dev              # the application with the dev profile
 ./gradlew spotlessApply      # format the Java code
 ./gradlew test               # unit tests and the coverage gate
 ./gradlew integrationTest    # integration tests, needs Docker
+./gradlew browserTest        # sign-in, a practice session and its summary in headless Chromium, needs Docker
 ./gradlew codeQuality        # Checkstyle, PMD, SpotBugs, SonarLint
 ./gradlew check              # tests and static analysis
 ./gradlew mutationTest       # breaks the review schedule and access rules, checks that tests notice
@@ -74,7 +75,8 @@ static final String FIND_BY_ID = """
   `IntegrationTest` and runs on PostgreSQL in Testcontainers.
 - New service code comes with unit tests, a change to SQL with an integration test, a change to access rules or
   authentication with a test for the other user's case.
-- There are no automated browser tests: run `make demo` and click through the page you changed.
+- One browser test walks the learner flow (`LearnerFlowBrowserTest`); for any other page run `make demo` and click
+  through what you changed.
 - The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
   methods, or of all main classes below 34% of lines, 35% of branches or 38% of methods.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
@@ -96,7 +98,8 @@ Fixes #58
 
 1. Rebase your branch on `origin/master`.
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` (needs Docker) and `npm run check` (needs Ansible and age).
+   `./gradlew integrationTest` and `./gradlew browserTest` (both need Docker), and `npm run check` (needs Ansible and
+   age).
 3. Before merge, if you changed `infrastructure/` or `scripts/`, run `npm run check:image-tag` (needs Docker
    Compose and Ansible; not part of `npm run check`).
 4. Update the README for user-facing changes and add screenshots for UI changes.

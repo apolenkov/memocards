@@ -61,7 +61,7 @@ await test("dispatch from master checks a different pull request head in every j
     ...checkoutRefs(workflow, binding, pullHead),
     ...checkoutRefs(suite, expression("inputs.checkout-ref"), revision),
   ];
-  assert.deepEqual(refs, Array<string>(5).fill(pullHead));
+  assert.deepEqual(refs, Array<string>(6).fill(pullHead));
   assert.equal(workflow.split("github.rest.pulls.get(").length, 2);
   assert.ok(workflow.includes(`base: ${expression("steps.pr.outputs.base")}`));
   assert.ok(workflow.includes(`head: ${expression("steps.pr.outputs.head")}`));
