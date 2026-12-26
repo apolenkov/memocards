@@ -15,7 +15,6 @@ src/main/java/org/apolenkov/application/
 src/main/resources/db/migration/  Flyway migrations
 src/test/                         unit and integration tests
 scripts/           TypeScript checks and local launch tools
-infrastructure/    legacy ignore protections only
 docs/architecture/ architecture
 docs/adr/          ADRs
 standards/         copy of the shared code standard, verified by checksum

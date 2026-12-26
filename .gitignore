@@ -50,10 +50,24 @@ changelogs/
 # CI/CD
 .github/secrets/
 
-# Legacy deployment artifacts remain ignored; do not add or decrypt them.
-infrastructure/ansible/.vault_pass
-infrastructure/ansible/secrets.yml
-infrastructure/ansible/secrets.yml.age
-infrastructure/ansible/secrets.yml.decrypted
-infrastructure/ansible/inventory/hosts.yml
-infrastructure/ansible/inventory/hosts.yml.age
+# Preserve the scope of the former infrastructure ignore files; do not add or decrypt artifacts.
+/infrastructure/**/*.log
+/infrastructure/**/*.tmp
+/infrastructure/ansible/**/*.retry
+/infrastructure/ansible/**/.vault_pass
+/infrastructure/ansible/**/.vault_password
+/infrastructure/ansible/**/secrets.yml
+/infrastructure/ansible/**/secrets.yml.age
+/infrastructure/ansible/**/secrets.yml.decrypted
+/infrastructure/ansible/**/secrets.yml.bak
+/infrastructure/ansible/inventory/hosts.yml
+/infrastructure/ansible/inventory/hosts.yml.age
+/infrastructure/ansible/inventory/hosts.yml.bak
+/infrastructure/ansible/**/.ansible/
+/infrastructure/ansible/tmp/
+/infrastructure/ansible/**/__pycache__/
+/infrastructure/ansible/**/*.pyc
+/infrastructure/ansible/**/*.pyo
+/infrastructure/ansible/**/*.swp
+/infrastructure/ansible/**/*.swo
+/infrastructure/ansible/**/*~
