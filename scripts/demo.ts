@@ -37,6 +37,7 @@ import {
   sleep,
   tailFileToStderr,
 } from "./lib/check.ts";
+import { demoHealthy } from "./lib/demo-health.ts";
 
 const EXIT_COMMAND_NOT_FOUND = 127;
 const HEALTH_ATTEMPTS = 120;
@@ -245,8 +246,7 @@ setSignalHandler((signal) => {
   void stop(signalStatus(signal));
 });
 
-const healthy = (): Promise<boolean> =>
-  run(["curl", "-fsS", `${URL}/actuator/health`], quiet).then((rc) => rc === 0);
+const healthy = (): Promise<boolean> => demoHealthy(URL);
 async function ensureApplicationRunning(): Promise<void> {
   if (appState.status !== undefined) {
     err("Application exited. Last log lines:");

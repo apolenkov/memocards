@@ -168,7 +168,12 @@ await test("make start still succeeds when the database answers", async () => {
 function demoWork(): string {
   const work = readinessWork();
   mkdirSync(join(work, "bin"));
-  for (const path of ["package.json", ".env.example", "scripts/demo.ts"]) {
+  for (const path of [
+    "package.json",
+    ".env.example",
+    "scripts/demo.ts",
+    "scripts/lib/demo-health.ts",
+  ]) {
     copyFileSync(join(ROOT, path), join(work, path));
   }
   writeFileSync(join(work, "bin", "java"), `#!/bin/sh\necho 'openjdk version "21"'\n`, {
