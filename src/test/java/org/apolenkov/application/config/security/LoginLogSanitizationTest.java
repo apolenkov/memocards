@@ -6,9 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.domain.port.UserRepository;
@@ -21,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -48,8 +45,8 @@ class LoginLogSanitizationTest {
     private static final int UNKNOWN_APP_LINES = 1;
 
     private final AuditLogCapture audit = new AuditLogCapture();
-    private final ListAppender<ILoggingEvent> userDetailsServiceLines = new ListAppender<>();
-    private final ListAppender<ILoggingEvent> authServiceLines = new ListAppender<>();
+    private final LogCapture userDetailsServiceLines = new LogCapture(JdbcUserDetailsService.class);
+    private final LogCapture authServiceLines = new LogCapture(AuthService.class);
 
     private UserRepository userRepository;
     private AuthenticationConfiguration authenticationConfiguration;
@@ -60,16 +57,14 @@ class LoginLogSanitizationTest {
         userRepository = mock(UserRepository.class);
         authenticationConfiguration = mock(AuthenticationConfiguration.class);
         authenticationManager = mock(AuthenticationManager.class);
-        attachTo(LoggerFactory.getLogger(JdbcUserDetailsService.class), userDetailsServiceLines);
-        attachTo(LoggerFactory.getLogger(AuthService.class), authServiceLines);
     }
 
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
         audit.close();
-        detachFrom(LoggerFactory.getLogger(JdbcUserDetailsService.class), userDetailsServiceLines);
-        detachFrom(LoggerFactory.getLogger(AuthService.class), authServiceLines);
+        userDetailsServiceLines.close();
+        authServiceLines.close();
     }
 
     @Test
@@ -77,7 +72,8 @@ class LoginLogSanitizationTest {
     void unknownUserIsLoggedWithoutLineBreaks() {
         when(userRepository.findByEmail(HOSTILE_USERNAME)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> new JdbcUserDetailsService(userRepository).loadUserByUsername(HOSTILE_USERNAME))
+        final JdbcUserDetailsService service = new JdbcUserDetailsService(userRepository);
+        assertThatThrownBy(() -> service.loadUserByUsername(HOSTILE_USERNAME))
                 .isInstanceOf(UsernameNotFoundException.class)
                 .hasMessage("Bad credentials");
 
@@ -90,15 +86,20 @@ class LoginLogSanitizationTest {
     void repositoryFailureIsLoggedWithoutLineBreaks() {
         when(userRepository.findByEmail(HOSTILE_USERNAME)).thenThrow(new IllegalStateException(HOSTILE_CAUSE));
 
-        assertThatThrownBy(() -> new JdbcUserDetailsService(userRepository).loadUserByUsername(HOSTILE_USERNAME))
+        final JdbcUserDetailsService service = new JdbcUserDetailsService(userRepository);
+        assertThatThrownBy(() -> service.loadUserByUsername(HOSTILE_USERNAME))
                 .isInstanceOf(UsernameNotFoundException.class)
                 .hasMessage("Bad credentials");
 
         assertLogIsClean();
         assertThat(lines())
                 .anySatisfy(line -> assertThat(line).contains(CLEANED_USERNAME).contains(CLEANED_CAUSE));
-        assertThat(userDetailsServiceLines.list).hasSize(1);
-        assertThat(userDetailsServiceLines.list.getFirst().getThrowableProxy().getMessage())
+        assertThat(userDetailsServiceLines.events()).hasSize(1);
+        assertThat(userDetailsServiceLines
+                        .events()
+                        .getFirst()
+                        .getThrowableProxy()
+                        .getMessage())
                 .contains(CLEANED_CAUSE);
     }
 
@@ -111,19 +112,19 @@ class LoginLogSanitizationTest {
         when(authenticationConfiguration.getAuthenticationManager()).thenReturn(authenticationManager);
         when(authenticationManager.authenticate(any())).thenThrow(failure);
 
-        assertThatThrownBy(() ->
-                        new AuthService(authenticationConfiguration).authenticateAndPersist(HOSTILE_USERNAME, "wrong"))
+        final AuthService service = new AuthService(authenticationConfiguration);
+        assertThatThrownBy(() -> service.authenticateAndPersist(HOSTILE_USERNAME, "wrong"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(userMessage);
 
         assertLogIsClean();
         assertThat(audit.messages()).hasSize(1);
-        assertThat(userDetailsServiceLines.list).isEmpty();
-        assertThat(authServiceLines.list).hasSize(appLines);
+        assertThat(userDetailsServiceLines.events()).isEmpty();
+        assertThat(authServiceLines.events()).hasSize(appLines);
         assertThat(audit.messages().getFirst()).contains("reason=" + reason).contains(CLEANED_USERNAME);
         if (appLines == UNKNOWN_APP_LINES) {
             assertThat(audit.messages().getFirst()).contains(CLEANED_CAUSE);
-            assertCleanStack(authServiceLines.list.getFirst(), failure);
+            assertCleanStack(authServiceLines.events().getFirst(), failure);
         }
     }
 
@@ -155,7 +156,7 @@ class LoginLogSanitizationTest {
 
         assertLogIsClean();
         assertThat(audit.messages()).hasSize(1);
-        assertThat(authServiceLines.list).isEmpty();
+        assertThat(authServiceLines.events()).isEmpty();
         assertThat(lines()).anySatisfy(line -> assertThat(line).contains(CLEANED_USERNAME));
     }
 
@@ -166,8 +167,8 @@ class LoginLogSanitizationTest {
     private void assertLogIsClean() {
         assertThat(audit.events()).isNotEmpty();
         assertCleanWithAttached(audit.events());
-        assertCleanWithAttached(authServiceLines.list);
-        assertCleanWithAttached(userDetailsServiceLines.list);
+        assertCleanWithAttached(authServiceLines.events());
+        assertCleanWithAttached(userDetailsServiceLines.events());
     }
 
     private static void assertCleanStack(final ILoggingEvent event, final Throwable failure) {
@@ -179,7 +180,7 @@ class LoginLogSanitizationTest {
     }
 
     private static void assertCleanWithAttached(final List<ILoggingEvent> events) {
-        assertThat(events).allSatisfy(event -> {
+        events.forEach(event -> {
             assertSingleLine(event.getFormattedMessage());
             if (event.getThrowableProxy() != null && event.getThrowableProxy().getMessage() != null) {
                 assertSingleLine(event.getThrowableProxy().getMessage());
@@ -202,17 +203,7 @@ class LoginLogSanitizationTest {
                 .toList();
     }
 
-    private static List<String> messages(final ListAppender<ILoggingEvent> appender) {
-        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-    }
-
-    private static void attachTo(final org.slf4j.Logger logger, final ListAppender<ILoggingEvent> appender) {
-        appender.start();
-        ((Logger) logger).addAppender(appender);
-    }
-
-    private static void detachFrom(final org.slf4j.Logger logger, final ListAppender<ILoggingEvent> appender) {
-        ((Logger) logger).detachAppender(appender);
-        appender.stop();
+    private static List<String> messages(final LogCapture capture) {
+        return capture.events().stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 }

@@ -1,6 +1,7 @@
 package org.apolenkov.application.infrastructure.repository.jdbc.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -12,7 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -32,7 +32,7 @@ class PasswordResetTokenJdbcAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new PasswordResetTokenJdbcAdapter(Mockito.mock(JdbcTemplate.class));
+        adapter = new PasswordResetTokenJdbcAdapter(mock(JdbcTemplate.class));
 
         adapterLogger = (Logger) LoggerFactory.getLogger(PasswordResetTokenJdbcAdapter.class);
         previousLevel = adapterLogger.getLevel();
@@ -60,8 +60,8 @@ class PasswordResetTokenJdbcAdapterTest {
         adapter.save(fresh);
         adapter.save(stored);
 
-        assertThat(logged.list).isNotEmpty();
         assertThat(logged.list)
+                .isNotEmpty()
                 .allSatisfy(event -> assertThat(event.getFormattedMessage()).doesNotContain(SECRET_TOKEN))
                 .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("user ID: " + fresh.getUserId()));
     }

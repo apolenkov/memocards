@@ -28,9 +28,10 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
      */
     @Override
     public void sendResetLink(final String email, final String token) {
+        final String loggedEmail = LogText.clean(email);
         LOGGER.warn(
                 "LOCAL ONLY: password reset link for {}: /{}/{}",
-                LogText.clean(email),
+                loggedEmail,
                 RouteConstants.RESET_PASSWORD_ROUTE,
                 token);
     }

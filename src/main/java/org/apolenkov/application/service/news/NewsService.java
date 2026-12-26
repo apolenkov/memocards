@@ -60,14 +60,15 @@ public class NewsService implements NewsUseCase {
     @Override
     public void createNews(final String title, final String content, final String author) {
         adminAccessGuard.requireAdmin();
-        LOGGER.debug("Creating news: author={}", LogText.clean(author));
+        final String loggedAuthor = LogText.clean(author);
+        LOGGER.debug("Creating news: author={}", loggedAuthor);
 
         validate(title, content);
 
         final News news = new News(null, title, content, author, LocalDateTime.now(ZoneId.systemDefault()));
         newsRepository.save(news);
 
-        AUDIT_LOGGER.info("News created: author={}, contentLength={}", LogText.clean(author), content.length());
+        AUDIT_LOGGER.info("News created: author={}, contentLength={}", loggedAuthor, content.length());
     }
 
     /**
@@ -103,7 +104,8 @@ public class NewsService implements NewsUseCase {
 
         newsRepository.save(existing);
 
-        AUDIT_LOGGER.info("News updated: id={}, titleChanged={}, author={}", id, titleChanged, LogText.clean(author));
+        final String loggedAuthor = LogText.clean(author);
+        AUDIT_LOGGER.info("News updated: id={}, titleChanged={}, author={}", id, titleChanged, loggedAuthor);
     }
 
     /**
@@ -126,7 +128,8 @@ public class NewsService implements NewsUseCase {
         final News news = newsOpt.get();
         newsRepository.deleteById(id);
 
-        AUDIT_LOGGER.warn("News deleted: id={}, author={}", id, LogText.clean(news.getAuthor()));
+        final String loggedAuthor = LogText.clean(news.getAuthor());
+        AUDIT_LOGGER.warn("News deleted: id={}, author={}", id, loggedAuthor);
     }
 
     /**

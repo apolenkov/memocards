@@ -130,7 +130,8 @@ public class TopMenuAuthService {
             new SecurityContextLogoutHandler()
                     .logout(request.getHttpServletRequest(), response.getHttpServletResponse(), auth);
 
-            AUDIT_LOGGER.info("User logged out successfully: {}", LogText.clean(username));
+            final String loggedUsername = LogText.clean(username);
+            AUDIT_LOGGER.info("User logged out successfully: {}", loggedUsername);
         } catch (AuthenticationException e) {
             AUDIT_LOGGER.warn(
                     "Logout failed: username={}, reason={}", LogText.clean(username), LogText.clean(e.getMessage()));
