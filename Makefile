@@ -221,7 +221,7 @@ docker-images: ## Show available Docker images
 	@echo "=== Available Memocards Images ==="
 	@docker images ghcr.io/apolenkov/memocards --format "table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.CreatedAt}}"
 
-docker-clean: ## Remove old Docker images (keep latest 3)
+docker-clean: ## Remove old Memocards image tags (keep latest 3 distinct images)
 	@echo "Cleaning old Docker images..."
-	@docker images ghcr.io/apolenkov/memocards --format "{{.ID}}" | tail -n +4 | xargs -r docker rmi -f || true
+	@node scripts/trim-local-images.ts
 	@echo "Cleanup completed!"
