@@ -65,7 +65,8 @@ public class AuthService {
         final Authentication auth = performAuthentication(username, rawPassword);
         persistAuthenticationContext(auth);
 
-        AUDIT_LOGGER.info("User logged in successfully: {}", LogText.clean(username));
+        final String loggedUsername = LogText.clean(username);
+        AUDIT_LOGGER.info("User logged in successfully: {}", loggedUsername);
     }
 
     /**
