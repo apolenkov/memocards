@@ -30,8 +30,8 @@ function parseImage(row: string): ImageTag | undefined {
   return { created, imageId, reference: `${REPOSITORY}:${tag}` };
 }
 
-async function removeTag(image: ImageTag): Promise<void> {
-  // Do not run cleanup alongside a build or deployment. Recheck the exact tag
+async function removeTag(image: ImageTag): Promise<number> {
+  // Do not run cleanup alongside a local image build. Recheck the exact tag
   // immediately before removal to catch a tag changed since listing the images.
   const inspected = await capture([
     "docker",
@@ -46,8 +46,7 @@ async function removeTag(image: ImageTag): Promise<void> {
     err(`Image tag changed during cleanup: ${image.reference}; retry after builds finish`);
     exit(1);
   }
-  const result = await run(["docker", "image", "rm", "--no-prune", image.reference]);
-  if (result !== 0) exit(result);
+  return run(["docker", "image", "rm", "--no-prune", image.reference]);
 }
 
 const listed = await capture(
@@ -64,6 +63,11 @@ const images = lines(listed.stdout)
     (left, right) => right.created - left.created || left.imageId.localeCompare(right.imageId),
   );
 const keep = new Set([...new Set(images.map((image) => image.imageId))].slice(0, KEEP_IMAGES));
-for (const image of images) {
-  if (!keep.has(image.imageId)) await removeTag(image);
-}
+const removalStatus = await images
+  .filter((image) => !keep.has(image.imageId))
+  .reduce(async (previous, image) => {
+    const earlier = await previous;
+    const status = await removeTag(image);
+    return status === 0 ? earlier : status;
+  }, Promise.resolve(0));
+if (removalStatus !== 0) exit(removalStatus);

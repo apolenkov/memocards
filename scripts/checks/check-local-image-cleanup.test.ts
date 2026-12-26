@@ -10,6 +10,8 @@ const REPO = "ghcr.io/apolenkov/memocards";
 const id = (letter: string): string => `sha256:${letter.repeat(64)}`;
 const OLD = id("d");
 const THIRD = id("c");
+const OLDER = id("e");
+const OLDEST = id("f");
 const EXECUTABLE = 0o755;
 // The listing is deliberately shuffled for the new timestamp format. The old
 // ID-only listing also contains two rows for the newest image.
@@ -23,17 +25,33 @@ const LISTING = (
   ] as const
 ).map(([date, image, tag]) => `${date} 00:00:00 +0000 UTC|${image}|${REPO}|${tag}`);
 
+const EXTRA_LISTING = [
+  `2026-01-01 00:00:00 +0000 UTC|${OLDER}|${REPO}|v0`,
+  `2025-12-31 00:00:00 +0000 UTC|${OLDEST}|${REPO}|archive`,
+];
+
 const FAKE_DOCKER = `#!/bin/sh
 printf '%s\\n' "$*" >> calls
 case "$1 $2" in
   'image inspect')
-    [ "$4" = '{{.Id}}' ] && [ "$5" = '${REPO}:v1' ] || exit 64
-    if [ "\${FAKE_CHANGED:-0}" = 1 ]; then echo '${id("e")}'; else echo '${OLD}'; fi ;;
+    [ "$4" = '{{.Id}}' ] || exit 64
+    case "$5" in
+      '${REPO}:v1') if [ "\${FAKE_CHANGED:-0}" = 1 ]; then echo '${OLDER}'; else echo '${OLD}'; fi ;;
+      '${REPO}:v0') echo '${OLDER}' ;;
+      '${REPO}:archive') echo '${OLDEST}' ;;
+      *) exit 64 ;;
+    esac ;;
   'image rm')
-    [ "$3" = '--no-prune' ] && [ "$4" = '${REPO}:v1' ] || exit 64
-    if [ "\${FAKE_IN_USE:-0}" = 1 ]; then echo "image is in use by foreign container" >&2; exit 8; fi ;
-    [ "\${FAKE_REMOVE_FAIL:-0}" = 0 ] || exit 7
-    /bin/rm -f project-old-tag ;;
+    [ "$3" = '--no-prune' ] || exit 64
+    case "$4" in
+      '${REPO}:v1')
+        if [ "\${FAKE_IN_USE:-0}" = 1 ]; then echo "image is in use by foreign container" >&2; exit 8; fi
+        [ "\${FAKE_REMOVE_FAIL:-0}" = 0 ] || exit 7
+        /bin/rm -f project-old-tag ;;
+      '${REPO}:v0') /bin/rm -f project-older-tag ;;
+      '${REPO}:archive') /bin/rm -f project-oldest-tag ;;
+      *) exit 64 ;;
+    esac ;;
   *)
     case "$1" in
       images)
@@ -41,7 +59,8 @@ case "$1 $2" in
         [ "\${FAKE_EMPTY:-0}" = 0 ] || exit 0
         case "$*" in
           *'{{.CreatedAt}}|{{.ID}}|{{.Repository}}|{{.Tag}}'*)
-            printf '%s\\n' '${LISTING.join("' '")}' ;;
+            printf '%s\\n' '${LISTING.join("' '")}'
+            if [ "\${FAKE_EXTRA:-0}" = 1 ]; then printf '%s\\n' '${EXTRA_LISTING.join("' '")}'; fi ;;
           *) printf '%s\\n' '${id("a")}' '${id("a")}' '${id("b")}' '${THIRD}' '${OLD}' ;;
         esac ;;
       rmi)
@@ -78,6 +97,8 @@ function fixture(): string {
     "foreign-tag",
     "third-project-tag",
     "foreign-running-container",
+    "project-older-tag",
+    "project-oldest-tag",
   ]) {
     writeFileSync(join(work, name), "");
   }
@@ -153,6 +174,36 @@ await test("docker-clean preserves an unrelated running container when removal i
     /^(?:rmi|container|system prune|image prune)\b|^image rm .*?(?:--force|-f)(?:\s|$)/mu,
   );
   assert.ok(existsSync(join(result.work, "project-old-tag")));
+  preserved(result);
+});
+
+await test("docker-clean continues after an in-use image but reports failure", async () => {
+  const result = await cleanup({ FAKE_EXTRA: "1", FAKE_IN_USE: "1" });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /image is in use by foreign container/u);
+  assert.doesNotMatch(result.out, /Cleanup completed!/u);
+  assert.deepEqual(
+    result.calls.split("\n").filter((call) => call.startsWith("image rm")),
+    [
+      `image rm --no-prune ${REPO}:v1`,
+      `image rm --no-prune ${REPO}:v0`,
+      `image rm --no-prune ${REPO}:archive`,
+    ],
+  );
+  assert.ok(existsSync(join(result.work, "project-old-tag")));
+  assert.equal(existsSync(join(result.work, "project-older-tag")), false);
+  assert.equal(existsSync(join(result.work, "project-oldest-tag")), false);
+  preserved(result);
+});
+
+await test("docker-clean still stops on a moved tag before any other removal", async () => {
+  const result = await cleanup({ FAKE_EXTRA: "1", FAKE_CHANGED: "1" });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /Image tag changed during cleanup/u);
+  assert.doesNotMatch(result.calls, /(?:image rm|rmi)/u);
+  for (const name of ["project-old-tag", "project-older-tag", "project-oldest-tag"]) {
+    assert.ok(existsSync(join(result.work, name)));
+  }
   preserved(result);
 });
 
