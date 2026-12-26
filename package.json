@@ -77,7 +77,8 @@
     "check:jib-push": "node scripts/checks/check-jib-push.ts",
     "check:monitoring-diagnostics": "node scripts/checks/check-monitoring-diagnostics.ts",
     "check:rollback": "node scripts/checks/check-rollback.ts",
-    "demo": "node scripts/demo.ts"
+    "demo": "node scripts/demo.ts",
+    "docker:cleanup:local": "node scripts/trim-local-images.ts"
   },
   "type": "module",
   "browserslist": [
