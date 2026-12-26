@@ -4,13 +4,13 @@
 .vault_pass
 .vault_password
 
-# Plaintext secrets and inventory. Only the age-encrypted files may be committed:
-#   secrets.yml.age
-#   inventory/hosts.yml.age
+# Legacy deployment artifacts must remain ignored.
 secrets.yml
+secrets.yml.age
 secrets.yml.decrypted
 secrets.yml.bak
 inventory/hosts.yml
+inventory/hosts.yml.age
 inventory/hosts.yml.bak
 
 # Temporary files

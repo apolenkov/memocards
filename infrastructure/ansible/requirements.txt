@@ -1,5 +1,0 @@
-# Local Ansible tooling
-# Install: pip install -r infrastructure/ansible/requirements.txt
-
-ansible-core>=2.15.0
-

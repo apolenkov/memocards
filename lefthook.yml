@@ -24,7 +24,7 @@ pre-commit:
       glob: "src/main/resources/META-INF/resources/styles/**/*.css"
       run: npx --no-install stylelint {staged_files}
     yamllint:
-      glob: "infrastructure/ansible/**/*.yml"
+      glob: "{docker-compose.yml,docker-compose.dev.yml,.github/workflows/**/*.yml}"
       run: npx --no-install yamllint {staged_files}
     secrets:
       run: gitleaks git --pre-commit --staged --no-banner --redact

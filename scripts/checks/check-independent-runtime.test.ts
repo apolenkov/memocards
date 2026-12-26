@@ -1,68 +1,15 @@
-// Regression checks for the local demo and deployment operations. Only fake Docker is used.
+// Regression checks for the local demo and database readiness. Only fake Docker is used.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { makeWork, ROOT, runMerged } from "../lib/check.ts";
 
 const EXECUTABLE = 0o755;
-const BACKUP_TEMPLATE = "infrastructure/ansible/roles/backup/templates/backup-db.sh.j2";
-const PRUNE_FILES = [
-  "infrastructure/ansible/playbooks/deploy.yml",
-  "infrastructure/ansible/playbooks/setup.yml",
-  "infrastructure/ansible/roles/monitoring/tasks/main.yml",
-];
-
-const HOST_DOCKER = `#!/bin/sh
-case "$1" in
-  ps) echo memocards-postgres-prod ;;
-  exec) printf 'PGDMP' ;;
-  *) exit 64 ;;
-esac
-`;
-
 function source(path: string): string {
   return readFileSync(join(ROOT, path), "utf8");
 }
-
-function backupWork(): string {
-  const work = makeWork();
-  for (const folder of ["daily", "logs"]) mkdirSync(join(work, folder));
-  const script = source(BACKUP_TEMPLATE)
-    .replaceAll("{{ backup_path }}", work)
-    .replaceAll("{{ db_name }}", "memocards")
-    .replaceAll("{{ db_user }}", "memocards_user");
-  writeFileSync(join(work, "backup-db.sh"), script, { mode: EXECUTABLE });
-  writeFileSync(join(work, "docker"), HOST_DOCKER, { mode: EXECUTABLE });
-  return work;
-}
-
-function backup(work: string, status: number): Promise<{ rc: number; out: string }> {
-  writeFileSync(join(work, "verify-backup.sh"), `#!/bin/sh\nexit ${String(status)}\n`, {
-    mode: EXECUTABLE,
-  });
-  return runMerged(["bash", join(work, "backup-db.sh")], {
-    cwd: work,
-    env: { ...process.env, PATH: `${work}:${String(process.env.PATH)}` },
-  });
-}
-
-await test("a failed backup verification returns failure but preserves the dump", async () => {
-  const work = backupWork();
-  const result = await backup(work, 1);
-  assert.equal(result.rc, 1, result.out);
-  assert.match(result.out, /Backup verification failed/);
-  assert.equal(readdirSync(join(work, "daily")).length, 1);
-});
-
-await test("a verified backup still returns success", async () => {
-  const work = backupWork();
-  const result = await backup(work, 0);
-  assert.equal(result.rc, 0, result.out);
-  assert.match(result.out, /Backup verification passed/);
-  assert.equal(readdirSync(join(work, "daily")).length, 1);
-});
 
 await test("both local launch paths use the shared bounded database readiness check", () => {
   assert.match(source("Makefile"), /node scripts\/wait-postgres\.ts/);
@@ -82,35 +29,6 @@ await test("the local Java demo and development server bind only to loopback", (
   assert.match(compose, /127\.0\.0\.1:8080:8080/u);
   assert.match(compose, /SERVER_ADDRESS: 0\.0\.0\.0/u);
 });
-
-const FAKE_PRUNE = `#!/bin/sh
-[ "$1" = container ] && [ "$2" = prune ] && [ "$3" = -f ] || exit 64
-if [ "$*" = 'container prune -f --filter label=com.docker.compose.project=memocards-prod' ]; then
-  rm own-container
-else
-  rm own-container foreign-container
-fi
-`;
-
-function pruneCommand(path: string): string {
-  const found = /^\s*cmd: docker container prune .+$/mu.exec(source(path));
-  assert.ok(found);
-  return found[0].trim().slice("cmd: ".length);
-}
-
-for (const path of PRUNE_FILES) {
-  await test(`container cleanup preserves a foreign stopped container in ${path}`, async () => {
-    const work = makeWork();
-    writeFileSync(join(work, "docker"), FAKE_PRUNE, { mode: EXECUTABLE });
-    for (const name of ["own-container", "foreign-container"]) writeFileSync(join(work, name), "");
-    const result = await runMerged(pruneCommand(path).split(" "), {
-      cwd: work,
-      env: { ...process.env, PATH: `${work}:${String(process.env.PATH)}` },
-    });
-    assert.equal(result.rc, 0, result.out);
-    assert.deepEqual(readdirSync(work).toSorted(), ["docker", "foreign-container"]);
-  });
-}
 
 const READINESS_DOCKER = `#!/bin/sh
 case "$*" in

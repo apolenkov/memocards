@@ -36,7 +36,7 @@ graph TB
 - **Web Browser**: any current browser; the interface is rendered by the server, so there is no offline mode
 
 **External Systems:**
-- **PostgreSQL 16**: Database (VPS or cloud)
+- **PostgreSQL 16**: Database (local container)
 
 ---
 
@@ -46,11 +46,6 @@ graph TB
 graph TB
     subgraph "Browser"
         UI[Vaadin 25.3<br/>Server-Side UI<br/>@Push<br/>@SessionScope Cache]
-    end
-    
-    subgraph "Infrastructure Layer (Host)"
-        Nginx[Nginx<br/>Edge Proxy<br/>SSL Termination]
-        Traefik[Traefik<br/>Internal Router<br/>Docker Labels]
     end
     
     subgraph "Application Container"
@@ -78,15 +73,7 @@ graph TB
         PG[(PostgreSQL 16<br/>HikariCP Pool)]
     end
     
-    subgraph "Monitoring Containers"
-        Prometheus[Prometheus<br/>Metrics Scraping]
-        Grafana[Grafana<br/>Dashboards]
-        Loki[Loki<br/>Log Aggregation]
-    end
-    
-    UI -->|HTTPS| Nginx
-    Nginx -->|HTTP :8080| Traefik
-    Traefik -->|Route Matching| DeckView
+    UI -->|HTTP loopback| DeckView
     
     DeckView --> DeckService
     DeckService --> JDBC
@@ -96,28 +83,17 @@ graph TB
     Events --> Cache
     Cache --> StatsService
     
-    CardService -->|/actuator/prometheus| Prometheus
-    Prometheus --> Grafana
-    Loki --> Grafana
-    Traefik -->|/grafana| Grafana
-    Traefik -->|/prometheus| Prometheus
-    
-    style Nginx fill:#009639,stroke:#007028,stroke-width:2px
-    style Traefik fill:#24a1c1,stroke:#1a7c94,stroke-width:2px
     style CardService fill:#4caf50,stroke:#388e3c,stroke-width:2px
     style Cache fill:#ff9800,stroke:#f57c00,stroke-width:2px
     style PG fill:#336791,stroke:#245a7c,stroke-width:2px
 ```
 
 **Technologies:**
-- **Edge Proxy**: Nginx (SSL termination, security headers)
-- **Internal Router**: Traefik v3.8 (dynamic service discovery)
 - **UI**: Vaadin 25.3 with server push
 - **Business Logic**: Spring Boot services with @Transactional
 - **Data Access**: JdbcTemplate with explicit SQL ([ADR-0003](../adr/adr-0003-vaadin-25-and-jdbctemplate.md))
 - **Cache**: Caffeine for users; custom session-scoped caches (`@VaadinSessionScope`, `@SessionScope`) for decks, known cards and counts
 - **Events**: Spring Events for decoupled cache invalidation
-- **Monitoring**: Prometheus, Grafana, Loki, Promtail
 
 ---
 
@@ -125,10 +101,7 @@ graph TB
 
 ```mermaid
 graph TB
-    subgraph "Infrastructure Layer (External)"
-        Nginx[Nginx<br/>Edge Proxy]
-        Traefik[Traefik Router<br/>Docker Labels]
-    end
+    Browser[Local browser]
     
     subgraph "Views Layer"
         DeckPages[Deck Pages<br/>DecksView<br/>DeckView<br/>DeckCreateView]
@@ -158,17 +131,14 @@ graph TB
         CacheLayer[Cache Layer<br/>KnownCardsCache<br/>UserDecksCache<br/>PaginationCountCache]
     end
     
-    subgraph "Database & Monitoring"
+    subgraph "Database"
         PG[(PostgreSQL 16)]
-        Prometheus[Prometheus]
-        Grafana[Grafana]
     end
     
-    Nginx --> Traefik
-    Traefik --> DeckPages
-    Traefik --> PracticePages
-    Traefik --> StatsPages
-    Traefik --> AdminPages
+    Browser --> DeckPages
+    Browser --> PracticePages
+    Browser --> StatsPages
+    Browser --> AdminPages
     
     DeckPages --> CardUseCase
     PracticePages --> PracticeService
@@ -191,10 +161,6 @@ graph TB
     Events --> CacheLayer
     CacheLayer --> StatsUseCase
     
-    CardUseCase -->|Metrics| Prometheus
-    Prometheus --> Grafana
-    
-    style Traefik fill:#24a1c1,stroke:#1a7c94,stroke-width:2px
     style CardUseCase fill:#4caf50,stroke:#388e3c,stroke-width:2px
     style Events fill:#ff9800,stroke:#f57c00,stroke-width:2px
     style CacheLayer fill:#ff9800,stroke:#f57c00,stroke-width:2px
@@ -205,7 +171,7 @@ graph TB
 - **UseCase Services**: Business logic, validation, transaction boundaries
 - **JDBC Adapters**: Data access with explicit SQL control
 - **Cache Layer**: Event-driven invalidation, multi-scope (UI/Session)
-- **Infrastructure**: Nginx (edge) + Traefik (internal routing)
+- **Local runtime**: Spring Boot on loopback with a PostgreSQL container
 
 ---
 
@@ -401,80 +367,20 @@ sequenceDiagram
 
 ---
 
-## Deployment Architecture
-
-### Hybrid Architecture (Production)
+## Local runtime
 
 ```mermaid
-graph TB
-    subgraph "User Browser"
-        Browser[Chrome/Firefox]
-    end
-    
-    subgraph "VPS Server (Host)"
-        Nginx[Nginx<br/>SSL Termination<br/>Port 80/443<br/>Security Headers]
-    end
-    
-    subgraph "Docker Network: memocards-internal"
-        Traefik[Traefik v3.8<br/>Internal Router<br/>Port 8080<br/>Docker Labels Auto-Discovery]
-        
-        subgraph "Application Services"
-            App[Memocards App<br/>:8080<br/>Traefik Labels]
-            Postgres[PostgreSQL 16<br/>:5432]
-        end
-        
-        subgraph "Monitoring Services"
-            Grafana[Grafana<br/>:3000<br/>/grafana<br/>Traefik Labels]
-            Prometheus[Prometheus<br/>:9090<br/>/prometheus<br/>Traefik Labels]
-            Loki[Loki<br/>:3100<br/>Log Aggregation]
-            Promtail[Promtail<br/>Log Shipping]
-        end
-    end
-    
-    Browser -->|HTTPS 443| Nginx
-    Nginx -->|HTTP :8080<br/>Single Proxy Pass| Traefik
-    
-    Traefik -->|PathPrefix /<br/>Host example.com| App
-    Traefik -->|PathPrefix /grafana| Grafana
-    Traefik -->|PathPrefix /prometheus<br/>StripPrefix, basic auth| Prometheus
-    Traefik -->|PathPrefix /traefik<br/>dashboard, basic auth| Traefik
-    
-    App -->|JDBC| Postgres
-    App -->|/actuator/prometheus| Prometheus
-    Promtail -->|Logs| Loki
-    Prometheus --> Grafana
-    Loki --> Grafana
-    
-    style Nginx fill:#009639,stroke:#007028,stroke-width:2px
-    style Traefik fill:#24a1c1,stroke:#1a7c94,stroke-width:2px
-    style App fill:#4285f4,stroke:#357ae8,stroke-width:2px
-    style Postgres fill:#336791,stroke:#245a7c,stroke-width:2px
-    style Grafana fill:#f46800,stroke:#e55600,stroke-width:2px
+graph LR
+    Browser[Local browser] -->|HTTP loopback| App[Memocards]
+    App -->|JDBC| PostgreSQL[(PostgreSQL 16)]
 ```
 
-**Deployment Stack (Hybrid Architecture):**
-- **Edge Proxy**: Nginx (SSL termination, security headers, closes /actuator except health)
-- **Internal Router**: Traefik v3.8 (dynamic routing via Docker labels)
-- **Application**: Docker container (Jib multi-arch image)
-- **Database**: PostgreSQL 16 with SCRAM-SHA-256
-- **Monitoring**: Prometheus + Grafana + Loki + Promtail
+`make demo` builds the application with its production frontend bundle and starts PostgreSQL locally.
+`make dev` runs the development profile against the local database. For a containerized local app,
+`make jib` builds the local image and `make docker` starts the app and database with the development
+Compose override. See [local setup](../../README.md#getting-started-run-locally).
 
-nginx keeps TLS and the security headers in one stable place. Traefik finds the containers by their Docker labels, so a
-new service needs labels and no nginx change ([ADR-0002](../adr/adr-0002-nginx-plus-traefik-hybrid.md)).
-
-### Traefik routing rules
-
-Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-compose.yml` and
-`docker-compose.infrastructure.yml`.
-
-| Service | Path | Priority | Middleware |
-|---------|------|----------|------------|
-| **App** | everything except `/grafana`, `/prometheus`, `/traefik` and `/api` | 1 | security headers |
-| **Grafana** | `/grafana` | 10 | `X-Forwarded-Proto: https`; Grafana serves the prefix itself |
-| **Prometheus** | `/prometheus` | 10 | strip prefix, basic auth |
-| **Alertmanager** | `/alertmanager` | 10 | strip prefix, basic auth |
-| **cAdvisor** | `/cadvisor` | 10 | strip prefix, basic auth |
-| **Traefik dashboard** | `/traefik`, `/api` | 10 (20 for the redirect from `/traefik`) | basic auth; strip prefix under `/traefik` |
+No server rollout or remote image publication is supported.
 
 ---
 
@@ -489,9 +395,8 @@ Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-com
 | **Cache** | Caffeine + custom session caches | User cache; per-session deck, known-card and count caches |
 | **Events** | Spring Events | Decoupled invalidation |
 | **Security** | Spring Security | Authentication, authorization |
-| **Monitoring** | Actuator + Prometheus + Grafana + Loki | Metrics, logs, dashboards |
-| **Reverse Proxy** | Nginx + Traefik (Hybrid) | SSL termination + internal routing |
-| **Deployment** | Docker + Ansible | Playbooks started by hand |
+| **Observability** | Actuator and local application logs | Health, metrics, logs |
+| **Local runtime** | Java and Docker Compose | Local app and PostgreSQL |
 | **CI** | GitHub Actions | Tests by hand, security checks once a week |
 
 ---
@@ -534,6 +439,5 @@ Every rule also requires `Host` to match `DOMAIN`. The labels are in `docker-com
 - Settings and their defaults: [application.yml](../../src/main/resources/application.yml) and [.env.example](../../.env.example)
 
 Other:
-- Grafana dashboard JSON: [dashboard-memocards.json](../../infrastructure/grafana/dashboards/dashboard-memocards.json)
 - Project overview: [README.md](../../README.md)
 - Contributor guide: [CONTRIBUTING.md](../CONTRIBUTING.md)

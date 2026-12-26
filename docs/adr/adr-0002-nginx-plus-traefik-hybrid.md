@@ -1,5 +1,7 @@
 # ADR-0002: Nginx + Traefik Hybrid Proxy Strategy
 
+**Superseded:** historical production architecture; the supported repository runtime is local only.
+
 ## Status
 Accepted
 

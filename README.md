@@ -29,9 +29,7 @@ no offline mode, decks cannot be imported or exported, and the review intervals 
 - PostgreSQL 16, Flyway migrations
 - Caffeine for the user cache; small session-scoped caches for decks, known cards and counts, invalidated through Spring application events
 - JUnit 6, Mockito, Testcontainers; Checkstyle, SpotBugs, PMD, SonarLint, Spotless
-- Container image built with Jib; Prometheus, Loki and Grafana for monitoring; deployment with Ansible
-- On the server nginx terminates TLS in front of Traefik v3.8. Traefik v3.0 does not work with Docker Engine 29
-  (its Docker client is too old), so the compose file pins v3.8.2
+- Local container image built with Jib; PostgreSQL and the app can run with Docker Compose.
 
 ## Architecture
 
@@ -69,7 +67,7 @@ Where to start reading:
 Documents:
 
 - [architecture.md](docs/architecture/architecture.md): C4 diagrams (context, containers, components),
-  database schema, authentication and cache invalidation flows, deployment
+  database schema, authentication and cache invalidation flows, local runtime
 - [ADR](docs/adr/README.md): architecture decisions
 - [how-it-was-built.md](docs/how-it-was-built.md): pull requests, review rules, agent participation, decisions
 - [author-decisions.md](docs/architecture/author-decisions.md): decisions that the repository records, each with its source
@@ -82,9 +80,9 @@ Documents:
 
 ## Getting started: run locally
 
-The public demo server is off. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
+The repository supports local use only; server deployment is no longer maintained. You need JDK 21 (Temurin or `brew install openjdk@21`) and Docker with Docker Compose.
 Install Git, make, curl, lsof and Node.js (the version in `.nvmrc`, with npm). The checks are npm commands from
-`package.json`; the deploy scripts run with `node`.
+`package.json`; the local demo and check scripts run with `node`.
 
 ### Demo in one command
 
@@ -124,8 +122,7 @@ make docker             # start app + postgres, app on 127.0.0.1:8080
 make docker-stop
 ```
 
-Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastructure.yml`):
-`make stack-up`, stop with `make stack-down`.
+Build the app image with `make jib` first: Compose never pulls a missing app image from a registry.
 
 ## Tests and checks
 
@@ -133,11 +130,10 @@ Monitoring (Prometheus, Loki, Promtail, Grafana from `docker-compose.infrastruct
 ./gradlew test              # unit tests and the coverage gate
 ./gradlew integrationTest   # integration tests, needs Docker (Testcontainers)
 ./gradlew check             # unit tests and static analysis
-make verify                 # checks before merge; also needs Docker, Ansible and age
+make verify                 # checks before merge; also needs Docker and the npm dependencies
 ```
 
-Changes to `infrastructure/` or `scripts/` also need `npm run check:image-tag`; the full list is in
-[Pull requests](docs/CONTRIBUTING.md#pull-requests).
+The full local check list is in [Pull requests](docs/CONTRIBUTING.md#pull-requests).
 
 ## Known limitations
 
@@ -152,7 +148,7 @@ Changes to `infrastructure/` or `scripts/` also need `npm run check:image-tag`; 
   Vaadin views have few tests, and there are no browser end-to-end tests.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords
-  are `admin` and `user`; the production template takes them from the deployment secrets.
+  are `admin` and `user`. Do not expose the local demo to other networks.
 - Resetting a password does not end the user's other sessions.
 - The practice defaults (cards per session, order, direction) are kept in the browser session and return to
   the defaults after sign-out.
@@ -170,7 +166,7 @@ part: [how it was built](docs/how-it-was-built.md).
 The graduation release has several security flaws. A review found them in December 2026; they are fixed in
 [#15](https://github.com/apolenkov/memocards/pull/15). The two most serious: the password reset page showed the reset token to
 whoever entered an email address, so any account could be taken over. A deck could be opened by its id
-without a check that it belongs to the user. Do not deploy `v0.9.1`.
+without a check that it belongs to the user. Do not use `v0.9.1`.
 
 ## License
 

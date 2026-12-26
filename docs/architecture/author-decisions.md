@@ -15,9 +15,9 @@ The page adds no decision of its own and does not say who typed a given line. Se
 | `JdbcTemplate` with explicit SQL behind the ports in `domain/port`; no JPA | [ADR-0001](../adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md), [ADR-0003](../adr/adr-0003-vaadin-25-and-jdbctemplate.md) | Reason (ADR-0001): "Prefer explicit SQL control over JPA for performance predictability." Cost (ADR-0003): "Mapping and paging are written by hand, so new entities cost more code than with an ORM." |
 | Flyway owns the schema | [ADR-0003](../adr/adr-0003-vaadin-25-and-jdbctemplate.md) | Not recorded |
 | `Pageable` from `spring-data-commons` stays in the card port and use case | [ADR-0003](../adr/adr-0003-vaadin-25-and-jdbctemplate.md) | Reason: "our own paging type would add code without changing behaviour." Cost: the domain is "not fully free of Spring". |
-| nginx as the edge proxy (TLS, headers), Traefik as the internal router | [ADR-0002](../adr/adr-0002-nginx-plus-traefik-hybrid.md) | "Need stable SSL termination and security headers." and "Need dynamic discovery/routing for containers without Nginx reloads." |
+| Historical (retired): nginx as the edge proxy (TLS, headers), Traefik as the internal router | [ADR-0002](../adr/adr-0002-nginx-plus-traefik-hybrid.md) | "Need stable SSL termination and security headers." and "Need dynamic discovery/routing for containers without Nginx reloads." |
 | One application instance and one PostgreSQL instance; scale vertically first; no sticky sessions | [non-functional-requirements.md](non-functional-requirements.md) (Availability, Scalability); README, Known limitations | Vaadin keeps UI state in the server session, so a second instance needs sticky sessions. |
-| Daily database backup at 02:00; daily copies kept for 7 days, backups older than 30 days removed | [non-functional-requirements.md](non-functional-requirements.md) (Availability) | Cost: the recovery point is up to 24 hours of data. |
+| Historical (retired): daily production backups | Earlier production operations | The local repository has no automatic backup service. |
 
 ## Security
 
@@ -41,7 +41,6 @@ The page adds no decision of its own and does not say who typed a given line. Se
 
 ## Not recorded
 
-[non-functional-requirements.md](non-functional-requirements.md) says the targets are for "a small deployment on one
-VM". A search of `docs/architecture` finds no reason for running the whole monitoring stack (Prometheus, Loki, Promtail,
+Earlier architecture notes described a small deployment on one VM. Production operations are no longer supported. A search of `docs/architecture` finds no reason for running the whole monitoring stack (Prometheus, Loki, Promtail,
 Grafana, Alertmanager, node-exporter, cAdvisor) on that VM, and none for the rows marked "Not recorded" above. Only the owner can give
 them; an answer can be added to this page as a row with its source.

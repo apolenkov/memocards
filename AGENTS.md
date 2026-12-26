@@ -14,8 +14,8 @@ src/main/java/org/apolenkov/application/
   infrastructure/  JDBC adapters, SQL
 src/main/resources/db/migration/  Flyway migrations
 src/test/                         unit and integration tests
-scripts/           TypeScript checks and deploy tools
-infrastructure/    Ansible, server settings
+scripts/           TypeScript checks and local launch tools
+infrastructure/    legacy ignore protections only
 docs/architecture/ architecture
 docs/adr/          ADRs
 standards/         copy of the shared code standard, verified by checksum
@@ -24,14 +24,14 @@ standards/         copy of the shared code standard, verified by checksum
 ## Checks
 
 ```bash
-make verify                # everything below; infrastructure/ and scripts/ also need npm run check:image-tag
+make verify                # all local Java, frontend, YAML and script checks
 ./gradlew check            # unit tests and static analysis
 ./gradlew mutationTest     # do the tests notice broken schedule and access rules
 ./gradlew integrationTest  # needs Docker
-npm run check              # TypeScript scripts, stylesheets, deploy playbooks; needs Ansible and age
+npm run check              # local TypeScript scripts, stylesheets and YAML checks
 ```
 
-Which of them and which delivery checks a change needs before merge:
+Which local checks a change needs before merge:
 [Pull requests](docs/CONTRIBUTING.md#pull-requests).
 
 ## Never
@@ -39,4 +39,4 @@ Which of them and which delivery checks a change needs before merge:
 - Put secrets, server addresses or personal data into files, logs or output; do not decrypt `*.age` files.
 - Bypass the Git hooks (`--no-verify`).
 - Edit `standards/`, or modify an applied migration.
-- Run `deploy.yml` or another playbook against a server without being asked.
+- Publish images to a registry or operate external servers; this repository supports local use only.
