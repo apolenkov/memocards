@@ -48,12 +48,12 @@ Repeat the changed pages on a narrow screen and in the other two languages, and 
 ## Coverage gate
 
 Two tasks fail the build on unit tests: `jacocoTestCoverageVerification` keeps line, branch and method coverage
-of the `domain`, `model` and `service` packages at 63%, 67% and 78% or higher, and
-`jacocoAllClassesCoverageVerification` keeps line, branch and method coverage of all main classes at 34%, 35%
-and 38% or higher, counting untested classes as zero. The floors are raised as coverage grows; when they
-were set, the business-core coverage was about 70% lines, 67.5% branches and 79% methods (floors 63%, 67%
-and 78%), and the all-class coverage was about 34.3% lines, 35.7% branches and 38% methods (floors 34%, 35%
-and 38%).
+of the `domain`, `model` and `service` packages at 77%, 73% and 83% or higher, and
+`jacocoAllClassesCoverageVerification` keeps line, branch and method coverage of all main classes at 73%, 56%
+and 74% or higher, counting untested classes as zero. The floors are raised as coverage grows; when they
+were set, the business-core coverage was about 77.9% lines, 73.8% branches and 84% methods (floors 77%, 73%
+and 83%), and the all-class coverage was about 73% lines, 56.3% branches and 74.3% methods (floors 73%, 56%
+and 74%).
 
 ## Test data
 

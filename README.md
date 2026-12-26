@@ -147,10 +147,11 @@ Changes to `infrastructure/` or `scripts/` also need `npm run check:image-tag`; 
 - After five failed logins within 15 minutes from one address (an IPv4 address or an IPv6 /64) the application logs an
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
-- Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 63% of lines,
-  67% of branches and 78% of methods; a second gate keeps all main classes at 34% of lines,
-  35% of branches and 38% of methods, counting untested classes as zero.
-  Vaadin views have few tests, and there are no browser end-to-end tests.
+- Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 77% of lines,
+  73% of branches and 83% of methods; a second gate keeps all main classes at 73% of lines,
+  56% of branches and 74% of methods, counting untested classes as zero.
+  The JDBC adapters count as untested there: only the integration tests run them. One learner flow is checked in
+  a real browser.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords
   are `admin` and `user`; the production template takes them from the deployment secrets.

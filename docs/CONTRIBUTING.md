@@ -77,8 +77,8 @@ static final String FIND_BY_ID = """
   authentication with a test for the other user's case.
 - One browser test walks the learner flow (`LearnerFlowBrowserTest`); for any other page run `make demo` and click
   through what you changed.
-- The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
-  methods, or of all main classes below 34% of lines, 35% of branches or 38% of methods.
+- The build fails when coverage of `domain`, `model` and `service` drops below 77% of lines, 73% of branches or 83% of
+  methods, or of all main classes below 73% of lines, 56% of branches or 74% of methods.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
 
 ## Commits
