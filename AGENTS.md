@@ -9,6 +9,7 @@ Overview and local run: [README.md](README.md). Rules for code, tests, commits a
 ```text
 src/main/java/org/apolenkov/application/
   views/           Vaadin screens
+  practice/        the practice feature: session rules, services, screens
   service/         use cases, transactions, access checks
   domain/, model/  ports, use cases, events, entities
   infrastructure/  JDBC adapters, SQL

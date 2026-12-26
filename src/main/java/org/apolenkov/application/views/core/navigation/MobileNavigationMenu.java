@@ -16,9 +16,9 @@ import com.vaadin.flow.i18n.LocaleChangeEvent;
 import com.vaadin.flow.i18n.LocaleChangeObserver;
 import com.vaadin.flow.spring.annotation.UIScope;
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.practice.PracticeSettingsComponents;
+import org.apolenkov.application.practice.PracticeSettingsDialog;
 import org.apolenkov.application.views.core.constants.CoreConstants;
-import org.apolenkov.application.views.practice.components.PracticeSettingsComponents;
-import org.apolenkov.application.views.practice.components.PracticeSettingsDialog;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +52,7 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
 
     private final transient TopMenuAuthService authService;
     private final transient TopMenuLogoutDialog logoutDialog;
-    private final transient org.apolenkov.application.service.settings.PracticeSettingsService practiceSettingsService;
+    private final transient org.apolenkov.application.practice.PracticeSettingsService practiceSettingsService;
     private final transient PracticeSettingsComponents settingsComponents;
 
     // Tracks if component has been initialized at least once
@@ -72,7 +72,7 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
     public MobileNavigationMenu(
             final TopMenuAuthService authenticationService,
             final TopMenuLogoutDialog logoutDialogService,
-            @Lazy final org.apolenkov.application.service.settings.PracticeSettingsService settingsService,
+            @Lazy final org.apolenkov.application.practice.PracticeSettingsService settingsService,
             @Lazy final PracticeSettingsComponents settingsComponentsService) {
         this.authService = authenticationService;
         this.logoutDialog = logoutDialogService;

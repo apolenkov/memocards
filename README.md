@@ -43,7 +43,7 @@ them. The domain is not fully framework-free: the card port uses Spring `Pageabl
 views/ (Vaadin UI)
    │
    ▼
-service/ (use cases, @Transactional, access checks)
+service/ (use cases, @Transactional, access checks)      practice/ (session rules and their screens)
    │
    ▼
 domain/port/ (repository interfaces)  ◄── domain/, model/ (entities, events)
@@ -63,7 +63,7 @@ Where to start reading:
   search and filters built from fixed SQL fragments with bound parameters.
 - [PasswordResetService](src/main/java/org/apolenkov/application/service/security/PasswordResetService.java):
   hashed one-time tokens, a notifier port, a cooldown between requests.
-- [PracticeSessionService](src/main/java/org/apolenkov/application/service/practice/PracticeSessionService.java):
+- [PracticeSessionService](src/main/java/org/apolenkov/application/practice/PracticeSessionService.java):
   the practice flow, kept out of the Vaadin views.
 
 Documents:
@@ -147,8 +147,8 @@ Changes to `infrastructure/` or `scripts/` also need `npm run check:image-tag`; 
 - After five failed logins within 15 minutes from one address (an IPv4 address or an IPv6 /64) the application logs an
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
-- Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 77% of lines,
-  73% of branches and 83% of methods; a second gate keeps all main classes at 73% of lines,
+- Test coverage is uneven: one gate keeps `domain`, `model`, `practice` and `service` at 83% of lines,
+  74% of branches and 87% of methods; a second gate keeps all main classes at 73% of lines,
   56% of branches and 74% of methods, counting untested classes as zero.
   The JDBC adapters count as untested there: only the integration tests run them. One learner flow is checked in
   a real browser.

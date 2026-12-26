@@ -45,7 +45,7 @@
 views/ (Vaadin UI)
    │
    ▼
-service/ (сценарии, @Transactional, проверка доступа)
+service/ (сценарии, @Transactional, проверка доступа)      practice/ (тренировка: правила сессии и её экраны)
    │
    ▼
 domain/port/ (интерфейсы репозиториев)  ◄── domain/, model/ (сущности, события)
@@ -65,7 +65,7 @@ PostgreSQL (схема в db/migration, Flyway)
   поиск и фильтры из готовых кусков SQL с параметрами.
 - [PasswordResetService](src/main/java/org/apolenkov/application/service/security/PasswordResetService.java):
   одноразовые токены в виде хеша, порт отправки, пауза между запросами.
-- [PracticeSessionService](src/main/java/org/apolenkov/application/service/practice/PracticeSessionService.java):
+- [PracticeSessionService](src/main/java/org/apolenkov/application/practice/PracticeSessionService.java):
   логика тренировки отдельно от экранов Vaadin.
 
 Документы:
@@ -149,8 +149,8 @@ make verify                 # проверки перед слиянием; ну
 - После пяти неудачных входов за 15 минут с одного адреса (IPv4 или сеть IPv6 /64) приложение пишет тревогу
   в лог и до конца этих 15 минут отклоняет входы с него, даже с верным паролем. Счётчик хранится в памяти,
   перезапуск его обнуляет.
-- Покрытие тестами неровное: один порог держит `domain`, `model` и `service` на 77% строк,
-  73% ветвей и 83% методов; второй — все основные классы на 73% строк, 56% ветвей и 74% методов,
+- Покрытие тестами неровное: один порог держит `domain`, `model`, `practice` и `service` на 83% строк,
+  74% ветвей и 87% методов; второй — все основные классы на 73% строк, 56% ветвей и 74% методов,
   непокрытые классы считаются нулём.
   JDBC-адаптеры там считаются непокрытыми: их проверяют только интеграционные тесты. В настоящем браузере
   проверяется один учебный сценарий.

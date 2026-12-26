@@ -51,6 +51,7 @@ Spotless (Palantir Java Format), Checkstyle, PMD, SpotBugs and SonarLint check t
 1. **Layers.** `domain/` holds ports, use case interfaces and domain events and uses Spring only for `Pageable` and
    `ApplicationEvent` ([ADR-0003](adr/adr-0003-vaadin-25-and-jdbctemplate.md)). `service/` implements the
    use cases, `infrastructure/` the JDBC adapters, `views/` the Vaadin screens.
+   `practice/` holds the whole practice feature: the session rules, its services and its screens.
 2. **Dependencies** come through the constructor, not through `@Autowired` fields.
 3. **DTOs** are records.
 4. **SQL** lives in text blocks of the `*SqlQueries` classes, with bound parameters.
@@ -77,8 +78,8 @@ static final String FIND_BY_ID = """
   authentication with a test for the other user's case.
 - One browser test walks the learner flow (`LearnerFlowBrowserTest`); for any other page run `make demo` and click
   through what you changed.
-- The build fails when coverage of `domain`, `model` and `service` drops below 77% of lines, 73% of branches or 83% of
-  methods, or of all main classes below 73% of lines, 56% of branches or 74% of methods.
+- The build fails when coverage of `domain`, `model`, `practice` and `service` drops below 83% of lines, 74% of
+  branches or 87% of methods, or of all main classes below 73% of lines, 56% of branches or 74% of methods.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
 
 ## Commits

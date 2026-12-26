@@ -5,8 +5,8 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.QueryParameters;
 import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
+import org.apolenkov.application.practice.PracticeMode;
 import org.apolenkov.application.views.landing.pages.LandingView;
-import org.apolenkov.application.views.practice.pages.PracticeMode;
 
 /**
  * Utility class for centralized navigation operations.

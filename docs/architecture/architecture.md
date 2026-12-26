@@ -140,7 +140,7 @@ graph TB
     subgraph "Domain Layer"
         Ports[Ports<br/>CardRepository<br/>DeckRepository<br/>StatsRepository<br/>NewsRepository<br/>PasswordResetNotifier]
         Events[Domain Events<br/>ProgressChangedEvent<br/>DeckModifiedEvent]
-        Models[Domain Models<br/>Card, Deck, User<br/>News, PracticeDirection]
+        Models[Domain Models<br/>Card, Deck, User<br/>News]
     end
     
     subgraph "Service Layer"

@@ -372,14 +372,15 @@ tasks.jacocoTestReport {
     finalizedBy("jacocoAllClassesCoverageVerification")
 }
 
-// Coverage gate on the business core (domain, model, service), measured on unit tests.
-// Vaadin views and Spring wiring have only the lower gate over all main classes below. Raise the floor as coverage grows.
+// Coverage gate on the business core (domain, model, practice, service), measured on unit tests.
+// The other Vaadin views and Spring wiring have only the lower gate over all main classes below. Raise the floor as coverage grows.
 tasks.jacocoTestCoverageVerification {
     classDirectories.setFrom(
         sourceSets["main"].output.asFileTree.matching {
             include(
                 "org/apolenkov/application/domain/**",
                 "org/apolenkov/application/model/**",
+                "org/apolenkov/application/practice/**",
                 "org/apolenkov/application/service/**",
             )
         },
@@ -388,15 +389,15 @@ tasks.jacocoTestCoverageVerification {
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.77".toBigDecimal()
+                minimum = "0.83".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.73".toBigDecimal()
+                minimum = "0.74".toBigDecimal()
             }
             limit {
                 counter = "METHOD"
-                minimum = "0.83".toBigDecimal()
+                minimum = "0.87".toBigDecimal()
             }
         }
     }

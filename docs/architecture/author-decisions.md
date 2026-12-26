@@ -36,7 +36,7 @@ The page adds no decision of its own and does not say who typed a given line. Se
 | Every third-party GitHub Action is pinned to a commit SHA; values from a pull request go through `env`, not into the script text | commit `e4dfc81` (#2) | Commit message: a fork controls the branch name. |
 | Dependabot runs on the 1st and the 15th of each month; all version updates, Docker Compose images included, land in one grouped pull request per run, and security updates are grouped per ecosystem | commits `0820c42` (#5), `b41ad4a` (#15, adds the Docker Compose entry) and `e03195e` (schedule on the 1st and the 15th) | Not recorded |
 | MIT license | commits `faf7a6f` (#1) and `e4dfc81` (#2) | Not recorded |
-| The coverage gate keeps `domain`, `model` and `service` at 77% of lines, 73% of branches and 83% of methods (`jacocoTestCoverageVerification`) and all main classes at 73%, 56% and 74% (`jacocoAllClassesCoverageVerification`) on unit tests; classes without tests count as zero | `build.gradle.kts`; [testing-strategy.md](testing-strategy.md) (Coverage gate) | "The floor is raised as coverage grows." |
+| The coverage gate keeps `domain`, `model`, `practice` and `service` at 83% of lines, 74% of branches and 87% of methods (`jacocoTestCoverageVerification`) and all main classes at 73%, 56% and 74% (`jacocoAllClassesCoverageVerification`) on unit tests; classes without tests count as zero | `build.gradle.kts`; [testing-strategy.md](testing-strategy.md) (Coverage gate) | "The floor is raised as coverage grows." |
 | No browser end-to-end tests; UI flows are checked by hand on `make demo` | [testing-strategy.md](testing-strategy.md) (Layers) | Not recorded |
 
 ## Not recorded

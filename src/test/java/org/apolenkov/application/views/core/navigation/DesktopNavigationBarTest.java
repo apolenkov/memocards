@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import org.apolenkov.application.service.settings.PracticeSettingsService;
-import org.apolenkov.application.views.practice.components.PracticeSettingsComponents;
+import org.apolenkov.application.practice.PracticeSettingsComponents;
+import org.apolenkov.application.practice.PracticeSettingsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
