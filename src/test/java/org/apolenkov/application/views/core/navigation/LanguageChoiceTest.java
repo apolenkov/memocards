@@ -57,9 +57,9 @@ class LanguageChoiceTest {
     @DisplayName("A signed-in reader's choice is kept in the session, in a protected cookie and in the profile")
     void keepsChoice(final boolean mobile) {
         MenuRoles.signIn(MenuRoles.USER);
-        final ComboBox<String> languages = open(mobile);
+        final ComboBox<?> languages = open(mobile);
 
-        languages.setValue(screen.text(CoreConstants.LANGUAGE_RU_KEY));
+        ComponentTree.setValue(languages, screen.text(CoreConstants.LANGUAGE_RU_KEY));
 
         final Locale russian = Locale.forLanguageTag("ru");
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "ru");
@@ -76,7 +76,7 @@ class LanguageChoiceTest {
     @Test
     @DisplayName("A visitor's choice is not written to any profile")
     void visitorHasNoProfile() {
-        open(false).setValue(screen.text(CoreConstants.LANGUAGE_ES_KEY));
+        ComponentTree.setValue(open(false), screen.text(CoreConstants.LANGUAGE_ES_KEY));
 
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "es");
         verifyNoInteractions(settings);
@@ -90,7 +90,7 @@ class LanguageChoiceTest {
                 .thenReturn(
                         new Cookie[] {new Cookie("other", "ru"), new Cookie(LocaleConstants.COOKIE_LOCALE_KEY, "es")});
 
-        assertThat(open(mobile).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_ES_KEY));
+        assertThat((Object) open(mobile).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_ES_KEY));
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "es");
     }
 
@@ -100,17 +100,14 @@ class LanguageChoiceTest {
         when(screen.currentSession().getAttribute(LocaleConstants.SESSION_LOCALE_KEY))
                 .thenReturn("ru");
 
-        assertThat(open(false).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_RU_KEY));
+        assertThat((Object) open(false).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_RU_KEY));
         verify(httpRequest, never()).getCookies();
     }
 
-    private ComboBox<String> open(final boolean mobile) {
+    private ComboBox<?> open(final boolean mobile) {
         final BaseLanguageSwitcher switcher =
                 mobile ? new MobileLanguageSwitcher(users, settings) : new LanguageSwitcher(users, settings);
         screen.show(switcher);
-        @SuppressWarnings("unchecked")
-        final ComboBox<String> languages =
-                ComponentTree.findAll(switcher, ComboBox.class).getFirst();
-        return languages;
+        return ComponentTree.findAll(switcher, ComboBox.class).getFirst();
     }
 }

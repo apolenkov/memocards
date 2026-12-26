@@ -2,6 +2,7 @@ package org.apolenkov.application.practice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.vaadin.flow.component.HasValue;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.component.select.Select;
 import java.util.List;
@@ -40,7 +41,7 @@ class PracticeSettingsViewTest {
 
         assertThat(count(view).getValue()).isEqualTo(15);
         assertThat(choices(view))
-                .extracting(RadioButtonGroup::getValue)
+                .extracting(field -> (Object) field.getValue())
                 .containsExactly(
                         screen.text(PracticeConstants.SETTINGS_MODE_SEQUENTIAL_KEY),
                         screen.text(PracticeConstants.SETTINGS_DIRECTION_B2F_KEY));
@@ -51,9 +52,9 @@ class PracticeSettingsViewTest {
     @DisplayName("Save applies the choice, confirms it, and the next visit shows it")
     void savesChoice() {
         final PracticeSettingsView view = open();
-        count(view).setValue(30);
-        choices(view).get(0).setValue(screen.text(PracticeConstants.SETTINGS_MODE_RANDOM_KEY));
-        choices(view).get(1).setValue(screen.text(PracticeConstants.SETTINGS_DIRECTION_F2B_KEY));
+        ComponentTree.setValue(count(view), 30);
+        ComponentTree.setValue(choices(view).get(0), screen.text(PracticeConstants.SETTINGS_MODE_RANDOM_KEY));
+        ComponentTree.setValue(choices(view).get(1), screen.text(PracticeConstants.SETTINGS_DIRECTION_F2B_KEY));
 
         screen.click(view, PracticeConstants.SETTINGS_SAVE_KEY);
 
@@ -62,7 +63,7 @@ class PracticeSettingsViewTest {
         assertThat(settings.getDefaultDirection()).isEqualTo(PracticeDirection.FRONT_TO_BACK);
         assertThat(screen.notifications()).containsExactly(screen.text(PracticeConstants.SETTINGS_SAVED_KEY));
         assertThat(choices(open()))
-                .extracting(RadioButtonGroup::getValue)
+                .extracting(field -> (Object) field.getValue())
                 .containsExactly(
                         screen.text(PracticeConstants.SETTINGS_MODE_RANDOM_KEY),
                         screen.text(PracticeConstants.SETTINGS_DIRECTION_F2B_KEY));
@@ -72,7 +73,7 @@ class PracticeSettingsViewTest {
     @DisplayName("Cancel opens the decks and changes nothing")
     void cancelsChoice() {
         final PracticeSettingsView view = open();
-        count(view).setValue(30);
+        ComponentTree.setValue(count(view), 30);
 
         screen.click(view, PracticeConstants.COMMON_CANCEL_KEY);
 
@@ -86,13 +87,13 @@ class PracticeSettingsViewTest {
         return screen.show(view);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Select<Integer> count(final PracticeSettingsView view) {
+    private static HasValue<?, ?> count(final PracticeSettingsView view) {
         return ComponentTree.findAll(view, Select.class).getFirst();
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static List<RadioButtonGroup<String>> choices(final PracticeSettingsView view) {
-        return (List) ComponentTree.findAll(view, RadioButtonGroup.class);
+    private static List<HasValue<?, ?>> choices(final PracticeSettingsView view) {
+        return ComponentTree.findAll(view, RadioButtonGroup.class).stream()
+                .<HasValue<?, ?>>map(group -> group)
+                .toList();
     }
 }
