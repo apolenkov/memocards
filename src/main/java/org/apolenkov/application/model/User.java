@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.apolenkov.application.domain.constants.BusinessConstants;
+import org.hibernate.validator.constraints.CodePointLength;
 
 /**
  * Represents a user in the cards' application.
@@ -29,7 +30,7 @@ public final class User {
     private String passwordHash;
 
     @NotBlank
-    @Size(max = BusinessConstants.NAME_MAX_LENGTH)
+    @CodePointLength(max = BusinessConstants.NAME_MAX_LENGTH)
     private String name;
 
     private LocalDateTime createdAt;

@@ -30,6 +30,7 @@ public final class AuthConstants {
     public static final String VALIDATION_NAME_REQUIRED_KEY = "auth.validation.nameRequired";
     public static final String VALIDATION_NAME_MIN2_KEY = "auth.validation.nameMin2";
     public static final String VALIDATION_NAME_MAX120_KEY = "auth.validation.nameMax120";
+    public static final String VALIDATION_NAME_ONE_LINE_KEY = "auth.validation.nameOneLine";
     public static final String VALIDATION_EMAIL_REQUIRED_KEY = "auth.validation.emailRequired";
     public static final String VALIDATION_EMAIL_INVALID_KEY = "auth.validation.invalidEmail";
     public static final String VALIDATION_PASSWORD_POLICY_KEY = "auth.validation.passwordPolicy";

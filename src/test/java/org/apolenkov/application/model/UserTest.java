@@ -9,6 +9,7 @@ import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import org.apolenkov.application.testsupport.NameSamples;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -265,6 +266,20 @@ class UserTest {
                 .extracting(ConstraintViolation::getPropertyPath)
                 .extracting(Object::toString)
                 .containsExactlyInAnyOrder("name", "passwordHash");
+    }
+
+    @Test
+    @DisplayName("Should count the name in characters, not in Java chars, as the database column does")
+    void shouldCountNameInCodePoints() {
+        final User atLimit = validUser();
+        atLimit.setName(NameSamples.RARE_LETTER.repeat(120));
+        assertThat(violationsOf(atLimit)).isEmpty();
+
+        final User overLimit = validUser();
+        overLimit.setName(NameSamples.RARE_LETTER.repeat(121));
+        assertThat(violationsOf(overLimit))
+                .singleElement()
+                .satisfies(v -> assertThat(v.getPropertyPath()).hasToString("name"));
     }
 
     // The factory is closed after the call; only the violations, which are plain objects, are used afterwards

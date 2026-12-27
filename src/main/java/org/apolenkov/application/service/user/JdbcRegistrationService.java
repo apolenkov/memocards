@@ -1,9 +1,9 @@
 package org.apolenkov.application.service.user;
 
 import org.apolenkov.application.config.security.SecurityConstants;
-import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.port.UserRepository;
 import org.apolenkov.application.domain.usecase.RegistrationUseCase;
+import org.apolenkov.application.model.PersonName;
 import org.apolenkov.application.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +44,7 @@ public class JdbcRegistrationService implements RegistrationUseCase {
      * @param email the email address for the new user account
      * @param name the display name for the new user
      * @param rawPassword the plain text password to be hashed and stored
-     * @throws IllegalArgumentException if the name is too short or too long, or a user with the specified email
+     * @throws IllegalArgumentException if {@link PersonName} refuses the name, or a user with the specified email
      *     already exists
      */
     @Override
@@ -70,12 +70,10 @@ public class JdbcRegistrationService implements RegistrationUseCase {
     }
 
     private static String requireName(final String name) {
-        final String trimmed = name == null ? "" : name.trim();
-        if (trimmed.length() < BusinessConstants.NAME_MIN_LENGTH
-                || trimmed.length() > BusinessConstants.NAME_MAX_LENGTH) {
-            throw new IllegalArgumentException("Name must be %d to %d characters long"
-                    .formatted(BusinessConstants.NAME_MIN_LENGTH, BusinessConstants.NAME_MAX_LENGTH));
-        }
-        return trimmed;
+        final String displayName = PersonName.clean(name);
+        PersonName.problemOf(displayName).ifPresent(problem -> {
+            throw new IllegalArgumentException("Name is refused: " + problem);
+        });
+        return displayName;
     }
 }

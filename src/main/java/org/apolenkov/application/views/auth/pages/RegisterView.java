@@ -11,9 +11,10 @@ import com.vaadin.flow.data.validator.EmailValidator;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
+import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
-import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.usecase.RegistrationUseCase;
+import org.apolenkov.application.model.PersonName;
 import org.apolenkov.application.views.auth.constants.AuthConstants;
 import org.apolenkov.application.views.auth.utils.PasswordValidator;
 import org.apolenkov.application.views.core.layout.PublicLayout;
@@ -208,31 +209,24 @@ public class RegisterView extends BaseView {
 
     /**
      * Validates the name field according to business rules.
-     * Ensures the name field is not empty and meets the length
-     * requirements. Sets appropriate error messages and invalid state
-     * if validation fails.
+     * Applies the same rule as the registration service and names the reason
+     * of a refusal in the field.
      *
      * @return true if name is valid, false otherwise
      */
     private boolean validateName() {
-        final String vName = ValidationHelper.getTrimmedValue(name);
+        final Optional<PersonName.Problem> problem = PersonName.problemOf(PersonName.clean(name.getValue()));
+        problem.ifPresent(found -> ValidationHelper.setFieldError(name, nameErrorKey(found), this::getTranslation));
+        return problem.isEmpty();
+    }
 
-        if (vName.isEmpty()) {
-            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_REQUIRED_KEY, this::getTranslation);
-            return false;
-        }
-
-        if (vName.length() < BusinessConstants.NAME_MIN_LENGTH) {
-            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_MIN2_KEY, this::getTranslation);
-            return false;
-        }
-
-        if (vName.length() > BusinessConstants.NAME_MAX_LENGTH) {
-            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_MAX120_KEY, this::getTranslation);
-            return false;
-        }
-
-        return true;
+    private static String nameErrorKey(final PersonName.Problem problem) {
+        return switch (problem) {
+            case MISSING -> AuthConstants.VALIDATION_NAME_REQUIRED_KEY;
+            case CONTROL_CHARACTER -> AuthConstants.VALIDATION_NAME_ONE_LINE_KEY;
+            case TOO_SHORT -> AuthConstants.VALIDATION_NAME_MIN2_KEY;
+            case TOO_LONG -> AuthConstants.VALIDATION_NAME_MAX120_KEY;
+        };
     }
 
     /**
@@ -306,7 +300,7 @@ public class RegisterView extends BaseView {
      * it does not tell whether the email is already registered.
      */
     private void performRegistration() {
-        final String vName = ValidationHelper.getTrimmedValue(name);
+        final String vName = PersonName.clean(name.getValue());
         final String vEmail = email.getValue().trim();
         final String vPwd = password.getValue();
 

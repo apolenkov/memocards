@@ -23,6 +23,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -78,28 +80,29 @@ class RegisterViewTest {
         notifications.verify(() -> NotificationHelper.showError(anyString()));
     }
 
-    @Test
-    @DisplayName("A one-letter name is rejected")
-    void shortNameIsRejected() {
-        fill("A", PASSWORD, PASSWORD);
+    @ParameterizedTest(name = "sample {index}")
+    @MethodSource("org.apolenkov.application.testsupport.NameSamples#refused")
+    @DisplayName("A name that the account cannot keep is rejected with the reason")
+    void badNameIsRejected(final String typed, final String message) {
+        fill(typed, PASSWORD, PASSWORD);
 
         ComponentTree.click(submit);
 
         assertThat(name.isInvalid()).isTrue();
+        assertThat(name.getErrorMessage()).isEqualTo(message);
         assertThat(email.isInvalid()).isFalse();
         verifyNoInteractions(registration);
     }
 
-    @Test
-    @DisplayName("A name longer than the account can keep is rejected with the reason")
-    void longNameIsRejected() {
-        fill("A".repeat(121), PASSWORD, PASSWORD);
+    @ParameterizedTest(name = "sample {index}")
+    @MethodSource("org.apolenkov.application.testsupport.NameSamples#accepted")
+    @DisplayName("Names of any script are sent without the invisible characters around them")
+    void goodNameIsSent(final String typed, final String kept) {
+        fill(typed, PASSWORD, PASSWORD);
 
         ComponentTree.click(submit);
 
-        assertThat(name.isInvalid()).isTrue();
-        assertThat(name.getErrorMessage()).isEqualTo("Name must be at most 120 characters");
-        verifyNoInteractions(registration);
+        verify(registration).register(EMAIL, kept, PASSWORD);
     }
 
     @Test
