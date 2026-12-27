@@ -10,7 +10,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import java.util.function.Consumer;
-import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
@@ -135,7 +134,7 @@ public class DeckEditDialog extends Dialog {
 
         final Button save = ButtonHelper.createButton(
                 getTranslation(DeckConstants.DECK_EDIT_SAVE),
-                e -> handleSaveAction(titleField, descriptionArea),
+                DialogHelper.whileOpen(this, e -> handleSaveAction(titleField, descriptionArea)),
                 ButtonVariant.LUMO_PRIMARY);
 
         final Button cancel = ButtonHelper.createButton(
@@ -160,24 +159,36 @@ public class DeckEditDialog extends Dialog {
             return;
         }
 
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(descriptionArea, descriptionArea.getMaxLength())) {
+            return;
+        }
+
+        final Deck draft;
+        final Deck saved;
+        try {
+            draft = new Deck(deck.getId(), deck.getUserId(), title, description);
+            draft.setCreatedAt(deck.getCreatedAt());
+            saved = deckUseCase.saveDeck(draft);
+        } catch (RuntimeException ex) {
+            LOGGER.error("Deck save failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showError(getTranslation("common.saveFailed"));
+            return;
+        }
+
+        close();
         try {
             deck.setTitle(title);
             deck.setDescription(description);
-
-            final Deck saved = deckUseCase.saveDeck(deck);
-
-            LOGGER.debug("Deck edited: id={}", saved.getId());
-
-            // Cache invalidation handled automatically via DeckModifiedEvent
-            NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_EDIT_SUCCESS));
-            close();
-
+            deck.setUpdatedAt(draft.getUpdatedAt());
             if (onSaved != null) {
                 onSaved.accept(saved);
             }
         } catch (RuntimeException ex) {
-            LOGGER.error("Error editing deck ID {}: {}", deck.getId(), LogText.clean(ex.getMessage()), ex);
-            NotificationHelper.showError(ex.getMessage());
+            LOGGER.warn("Deck refresh failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showInfo(getTranslation("common.savedReload"));
+            return;
         }
+        NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_EDIT_SUCCESS));
     }
 }

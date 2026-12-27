@@ -22,9 +22,12 @@ import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
 import org.apolenkov.application.views.shared.utils.ValidationHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * View for creating new card decks.
@@ -35,11 +38,14 @@ import org.apolenkov.application.views.shared.utils.ValidationHelper;
 @RolesAllowed(SecurityConstants.ROLE_USER)
 public class DeckCreateView extends Composite<VerticalLayout> implements HasDynamicTitle {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(DeckCreateView.class);
+
     private final transient DeckUseCase deckUseCase;
     private final transient UserUseCase userUseCase;
 
     private TextField titleField;
     private TextArea descriptionArea;
+    private boolean saved;
 
     /**
      * Creates a new deck creation view.
@@ -194,6 +200,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
         final TextField field = new TextField(getTranslation(DeckConstants.DECK_CREATE_NAME));
         field.setPlaceholder(getTranslation(DeckConstants.DECK_CREATE_NAME_PLACEHOLDER));
         field.setRequiredIndicatorVisible(true);
+        field.setMaxLength(120);
         field.setWidthFull();
         return field;
     }
@@ -207,6 +214,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
         final TextArea area = new TextArea(getTranslation(DeckConstants.DECK_CREATE_DESCRIPTION));
         area.setPlaceholder(getTranslation(DeckConstants.DECK_CREATE_DESCRIPTION_PLACEHOLDER));
         area.setClearButtonVisible(true);
+        area.setMaxLength(500);
         area.setWidthFull();
         area.addClassName(DeckConstants.TEXT_AREA_MD_CLASS);
         return area;
@@ -244,6 +252,9 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
      * Saves the new deck to the system.
      */
     private void saveDeck() {
+        if (saved) {
+            return;
+        }
         final String title = ValidationHelper.safeTrimToEmpty(titleField.getValue());
         final String description = ValidationHelper.safeTrim(descriptionArea.getValue()); // Nullable field
 
@@ -252,20 +263,34 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
             return;
         }
 
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(descriptionArea, descriptionArea.getMaxLength())) {
+            return;
+        }
+
+        final Deck savedDeck;
         try {
             final Deck deck = new Deck();
             deck.setUserId(userUseCase.getCurrentUser().getId());
             deck.setTitle(title);
             deck.setDescription(description);
 
-            final Deck savedDeck = deckUseCase.saveDeck(deck);
-
-            NotificationHelper.showSuccessBottom(
-                    getTranslation(DeckConstants.DECK_CREATE_CREATED, savedDeck.getTitle()));
-            NavigationHelper.navigateToDeck(savedDeck.getId());
-        } catch (RuntimeException e) {
-            NotificationHelper.showError(getTranslation(DeckConstants.DECK_CREATE_ERROR, e.getMessage()));
+            savedDeck = deckUseCase.saveDeck(deck);
+        } catch (RuntimeException ex) {
+            LOGGER.error("Deck save failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showError(getTranslation("common.saveFailed"));
+            return;
         }
+
+        saved = true;
+        try {
+            NavigationHelper.navigateToDeck(savedDeck.getId());
+        } catch (RuntimeException ex) {
+            LOGGER.warn("Deck navigation failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showInfo(getTranslation("common.savedReload"));
+            return;
+        }
+        NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_CREATE_CREATED, savedDeck.getTitle()));
     }
 
     /**

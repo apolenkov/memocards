@@ -121,7 +121,8 @@ public final class DeckCardDeleteDialog extends Dialog {
      */
     private Button createConfirmButton() {
         return ButtonHelper.createConfirmButton(
-                getTranslation(DeckConstants.DECK_CARD_DELETE_CONFIRM), e -> handleCardDeletion());
+                getTranslation(DeckConstants.DECK_CARD_DELETE_CONFIRM),
+                DialogHelper.whileOpen(this, e -> handleCardDeletion()));
     }
 
     /**
@@ -139,14 +140,16 @@ public final class DeckCardDeleteDialog extends Dialog {
     private void handleCardDeletion() {
         try {
             cardUseCase.deleteCard(card.getId());
-
-            notifyCardDeleted();
-            close();
-            NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_CARD_DELETED));
-            LOGGER.debug("Card {} deleted successfully", card.getId());
         } catch (RuntimeException ex) {
-            handleDeletionError(ex);
+            LOGGER.error("Card deletion failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showErrorLong(getTranslation("common.deleteFailed"));
+            return;
         }
+        DialogHelper.afterDeletion(
+                this,
+                LOGGER,
+                this::notifyCardDeleted,
+                () -> NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_CARD_DELETED)));
     }
 
     /**
@@ -156,15 +159,5 @@ public final class DeckCardDeleteDialog extends Dialog {
         if (onCardDeleted != null) {
             onCardDeleted.accept(card.getId());
         }
-    }
-
-    /**
-     * Handles deletion errors.
-     *
-     * @param ex exception that occurred
-     */
-    private void handleDeletionError(final Exception ex) {
-        LOGGER.error("Error deleting card: {}", card.getId(), ex);
-        NotificationHelper.showErrorLong(ex.getMessage());
     }
 }

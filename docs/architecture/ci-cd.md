@@ -24,7 +24,8 @@ image or deploys an application. The Security Audit builds an image in the runne
 - `./gradlew test` runs Java unit tests and the coverage gates.
 - `./gradlew integrationTest` runs integration tests with PostgreSQL in Testcontainers.
 - `./gradlew check` runs unit tests and static analysis, including the packaged frontend verification.
-- `make verify` runs the Java checks, mutation tests, integration tests and npm checks.
+- `make verify` runs the Java checks, mutation tests, integration tests, the Chromium test
+  `LearnerFlowBrowserTest` (Gradle `browserTest`) and npm checks.
 - The manual PR workflow validates the base and development Compose files with
   `docker compose config` and runs Dependency Review against the selected PR revisions.
 
@@ -34,8 +35,8 @@ See [Contributing](../CONTRIBUTING.md) for the prerequisites and
 ## Quality gates
 
 - Java unit and integration tests must pass.
-- Coverage floors: `domain`, `model` and `service` at least 63% lines, 67% branches and 78% methods;
-  all main classes at least 34% lines, 35% branches and 38% methods, with untested classes counted as zero.
+- Coverage floors for the business core and all main classes are defined in [build.gradle.kts](../../build.gradle.kts);
+  see [testing strategy](testing-strategy.md#coverage-gate). Untested classes count as zero.
 - Lint: zero errors (Spotless, PMD, SpotBugs, SonarLint); Checkstyle warning mode is unchanged.
 - The Security Audit fails on a known vulnerability in shipped libraries or npm dependencies, or a HIGH or CRITICAL finding in the local image scan.
 - The native repository tests must meet their successful-test floor with no failures, skips, cancellations or todo tests.

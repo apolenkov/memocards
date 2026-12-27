@@ -9,11 +9,12 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.apolenkov.application.model.News;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.shared.utils.AuthRedirectHelper;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.ValidationHelper;
 
 /**
@@ -26,18 +27,22 @@ public final class AdminNewsDialog extends Dialog {
     private final transient News news;
 
     // Callbacks
-    private final transient Consumer<NewsFormData> onSave;
+    private final transient Predicate<NewsFormData> onSave;
+    private final transient Runnable afterSave;
 
     /**
      * Creates a new AdminNewsDialog for creating or editing news.
      *
      * @param newsParam the news to edit, or null for creating new
-     * @param onSaveParam callback executed when news is saved with form data
+     * @param onSaveParam callback that returns true when the article was saved
+     * @param afterSaveParam refreshes the list after the dialog closes
      */
-    public AdminNewsDialog(final News newsParam, final Consumer<NewsFormData> onSaveParam) {
+    public AdminNewsDialog(
+            final News newsParam, final Predicate<NewsFormData> onSaveParam, final Runnable afterSaveParam) {
         super();
         this.news = newsParam;
         this.onSave = onSaveParam;
+        this.afterSave = afterSaveParam;
     }
 
     /**
@@ -83,6 +88,7 @@ public final class AdminNewsDialog extends Dialog {
      */
     private TextField createTitleField() {
         final TextField titleField = new TextField(getTranslation(AdminConstants.ADMIN_NEWS_TITLE_KEY));
+        titleField.setMaxLength(255);
         titleField.setWidthFull();
         if (news != null) {
             titleField.setValue(news.getTitle());
@@ -112,6 +118,7 @@ public final class AdminNewsDialog extends Dialog {
      */
     private TextField createAuthorField() {
         final TextField authorField = new TextField(getTranslation(AdminConstants.ADMIN_NEWS_AUTHOR_KEY));
+        authorField.setMaxLength(255);
         authorField.setWidthFull();
         if (news != null) {
             authorField.setValue(news.getAuthor());
@@ -134,11 +141,13 @@ public final class AdminNewsDialog extends Dialog {
      */
     private HorizontalLayout createButtonLayout(
             final TextField titleField, final TextArea contentField, final TextField authorField) {
-        final Button saveBtn = ButtonHelper.createPrimaryButton(getTranslation(AdminConstants.DIALOG_SAVE_KEY), e -> {
-            if (handleSave(titleField, contentField, authorField)) {
-                close();
-            }
-        });
+        final Button saveBtn = ButtonHelper.createPrimaryButton(
+                getTranslation(AdminConstants.DIALOG_SAVE_KEY), DialogHelper.whileOpen(this, e -> {
+                    if (handleSave(titleField, contentField, authorField)) {
+                        close();
+                        afterSave.run();
+                    }
+                }));
 
         final Button cancelBtn =
                 ButtonHelper.createTertiaryButton(getTranslation(AdminConstants.COMMON_CANCEL_KEY), e -> close());
@@ -157,7 +166,7 @@ public final class AdminNewsDialog extends Dialog {
      * @param titleField the title field
      * @param contentField the content field
      * @param authorField the author field
-     * @return true if validation passed and callback executed
+     * @return true if the article was saved
      */
     private boolean handleSave(final TextField titleField, final TextArea contentField, final TextField authorField) {
         final String t = ValidationHelper.safeTrimToEmpty(titleField.getValue());
@@ -172,13 +181,14 @@ public final class AdminNewsDialog extends Dialog {
             return false;
         }
 
-        if (onSave != null) {
-            final Long newsId = news != null ? news.getId() : null;
-            final String author = ValidationHelper.safeTrimToEmpty(authorField.getValue());
-            onSave.accept(new NewsFormData(newsId, t, c, author));
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(authorField, authorField.getMaxLength())) {
+            return false;
         }
 
-        return true;
+        final Long newsId = news != null ? news.getId() : null;
+        final String author = ValidationHelper.safeTrimToEmpty(authorField.getValue());
+        return onSave != null && onSave.test(new NewsFormData(newsId, t, c, author));
     }
 
     /**

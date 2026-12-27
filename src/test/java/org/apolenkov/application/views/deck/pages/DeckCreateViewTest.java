@@ -2,10 +2,10 @@ package org.apolenkov.application.views.deck.pages;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -65,6 +65,18 @@ class DeckCreateViewTest {
     }
 
     @Test
+    @DisplayName("The creation page enforces both deck limits before calling the service")
+    void deckLimits() {
+        assertThat(title.getMaxLength()).isEqualTo(120);
+        assertThat(description.getMaxLength()).isEqualTo(500);
+        title.setValue("A".repeat(121));
+        ComponentTree.click(save);
+        assertThat(title.isInvalid()).isTrue();
+        assertThat(title.getErrorMessage()).isEqualTo(title.getTranslation("common.maxLength", 120));
+        verifyNoInteractions(deckUseCase, userUseCase);
+    }
+
+    @Test
     @DisplayName("A blank title is marked and nothing is saved")
     void blankTitleIsRejected() {
         title.setValue("   ");
@@ -84,6 +96,7 @@ class DeckCreateViewTest {
         description.setValue("  ");
 
         ComponentTree.click(save);
+        ComponentTree.click(save);
 
         final ArgumentCaptor<Deck> saved = ArgumentCaptor.forClass(Deck.class);
         verify(deckUseCase).saveDeck(saved.capture());
@@ -97,12 +110,19 @@ class DeckCreateViewTest {
     @DisplayName("A failed save shows an error and stays on the page")
     void failedSaveStays() {
         when(userUseCase.getCurrentUser()).thenReturn(new User(USER_ID, "user@example.com", "User"));
-        when(deckUseCase.saveDeck(any())).thenThrow(new IllegalStateException("database is down"));
+        when(deckUseCase.saveDeck(any()))
+                .thenThrow(new IllegalStateException("database is down"))
+                .thenReturn(new Deck(DECK_ID, USER_ID, "Verbs", null));
         title.setValue("Verbs");
 
         ComponentTree.click(save);
 
-        notifications.verify(() -> NotificationHelper.showError(anyString()));
+        notifications.verify(() -> NotificationHelper.showError(save.getTranslation("common.saveFailed")));
         navigation.verify(() -> NavigationHelper.navigateToDeck(DECK_ID), never());
+
+        ComponentTree.click(save);
+        ComponentTree.click(save);
+        verify(deckUseCase, times(2)).saveDeck(any());
+        navigation.verify(() -> NavigationHelper.navigateToDeck(DECK_ID));
     }
 }

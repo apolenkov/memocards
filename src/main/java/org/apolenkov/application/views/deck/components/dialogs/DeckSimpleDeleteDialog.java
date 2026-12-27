@@ -12,7 +12,6 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import java.util.function.Consumer;
-import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
@@ -173,7 +172,7 @@ public final class DeckSimpleDeleteDialog extends Dialog {
         return ButtonHelper.createButton(
                 getTranslation(DeckConstants.DECK_DELETE_SIMPLE_CONFIRM),
                 VaadinIcon.TRASH,
-                e -> handleDeletion(),
+                DialogHelper.whileOpen(this, e -> handleDeletion()),
                 ButtonVariant.LUMO_PRIMARY,
                 ButtonVariant.LUMO_ERROR);
     }
@@ -194,17 +193,19 @@ public final class DeckSimpleDeleteDialog extends Dialog {
     private void handleDeletion() {
         try {
             deckUseCase.deleteDeck(currentDeck.getId());
-
-            LOGGER.debug("Deck deleted: id={}", currentDeck.getId());
-
-            close();
-            NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_DELETE_SUCCESS));
-            NavigationHelper.navigateToDecks();
-            notifyDeckDeleted();
         } catch (RuntimeException ex) {
-            LOGGER.error("Error deleting deck ID {}: {}", currentDeck.getId(), LogText.clean(ex.getMessage()), ex);
-            NotificationHelper.showErrorLong(ex.getMessage());
+            LOGGER.error("Deck deletion failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showErrorLong(getTranslation("common.deleteFailed"));
+            return;
         }
+        DialogHelper.afterDeletion(
+                this,
+                LOGGER,
+                () -> {
+                    NavigationHelper.navigateToDecks();
+                    notifyDeckDeleted();
+                },
+                () -> NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_DELETE_SUCCESS)));
     }
 
     /**

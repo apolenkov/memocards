@@ -33,6 +33,9 @@ make dev              # the application with the dev profile
 npm run check                # TypeScript scripts, stylesheets and local YAML checks
 ```
 
+With Chromium already installed, `./gradlew browserTest` took 20 to 40 seconds locally. The first run also downloads
+Chromium if needed.
+
 ## Bugs and ideas
 
 Open an [issue](https://github.com/apolenkov/memocards/issues); questions go there too. Look for a similar issue first.
@@ -76,10 +79,8 @@ static final String FIND_BY_ID = """
   authentication with a test for the other user's case.
 - `LearnerFlowBrowserTest` runs the learner flow against a real test instance and independently checks the saved result.
   For other pages, run `make demo` and click through what you changed.
-- The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
-  methods, or of all main classes below 62% of lines, 48% of branches or 64% of methods.
-  Unit tests cover 63.25% of lines, 49.77% of branches and 65.76% of methods across all main classes.
-  Details: [testing-strategy.md](architecture/testing-strategy.md).
+- The unit-test coverage gates are defined in [build.gradle.kts](../build.gradle.kts).
+  See [testing strategy](architecture/testing-strategy.md#coverage-gate) for the scope and measured coverage.
 
 ## Commits
 
@@ -98,8 +99,9 @@ Fixes #58
 
 1. Rebase your branch on `origin/master`.
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
-   `./gradlew integrationTest` (needs Docker) and `npm run check`. Run `./gradlew browserTest` separately for browser
-   changes, with Docker and the pinned Chromium.
+   `./gradlew integrationTest`, `./gradlew browserTest` and `npm run check`. The integration and browser tests need
+   Docker. The browser task builds the Vaadin frontend and installs the pinned headless Chromium through
+   `installBrowser` when needed. The first run with a Chromium download has not been timed.
 3. Update the README for user-facing changes and add screenshots for UI changes.
 4. Describe what changed and why, and link the issue.
 

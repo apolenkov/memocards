@@ -23,7 +23,10 @@ import org.apolenkov.application.views.admin.components.NewsContainer;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.shared.base.BaseView;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Administrative interface for managing news articles.
@@ -34,6 +37,8 @@ import org.apolenkov.application.views.shared.utils.NotificationHelper;
 @RouteAlias(value = RouteConstants.ADMIN_CONTENT_ROUTE, layout = PublicLayout.class)
 @RolesAllowed(SecurityConstants.ROLE_ADMIN)
 public class AdminNewsView extends BaseView implements AfterNavigationObserver {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AdminNewsView.class);
 
     // Dependencies
     private final transient NewsUseCase newsUseCase;
@@ -111,48 +116,38 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      * @param news the news item to edit, or null for creating new news
      */
     private void showNewsDialog(final News news) {
-        final AdminNewsDialog dialog = new AdminNewsDialog(news, formData -> {
-            if (formData.id() == null) {
-                createNews(formData.title(), formData.content(), formData.author());
-            } else {
-                updateNews(formData.id(), formData.title(), formData.content(), formData.author());
-            }
-            refreshNews("");
-        });
+        final AdminNewsDialog dialog = new AdminNewsDialog(
+                news,
+                formData -> {
+                    final boolean creating = formData.id() == null;
+                    try {
+                        if (creating) {
+                            newsUseCase.createNews(formData.title(), formData.content(), formData.author());
+                        } else {
+                            newsUseCase.updateNews(
+                                    formData.id(), formData.title(), formData.content(), formData.author());
+                        }
+                    } catch (RuntimeException e) {
+                        LOGGER.error("News save failed: {}", DialogHelper.describeFailure(e));
+                        NotificationHelper.showError(getTranslation("common.saveFailed"));
+                        return false;
+                    }
+                    return true;
+                },
+                () -> refreshAfterSave(news == null));
         dialog.open();
     }
 
-    /**
-     * Creates new news article.
-     *
-     * @param title the title of the news article
-     * @param content the content of the news article
-     * @param author the author of the news article
-     */
-    private void createNews(final String title, final String content, final String author) {
+    private void refreshAfterSave(final boolean creating) {
         try {
-            newsUseCase.createNews(title, content, author);
-            NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_CREATED_KEY));
-        } catch (RuntimeException e) {
-            NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY, e.getMessage()));
+            refreshNews("");
+        } catch (RuntimeException ex) {
+            LOGGER.warn("News refresh failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showInfo(getTranslation("admin.news.savedReload"));
+            return;
         }
-    }
-
-    /**
-     * Updates existing news article.
-     *
-     * @param id the identifier of the news article to update
-     * @param title the new title for the news article
-     * @param content the new content for the news article
-     * @param author the new author for the news article
-     */
-    private void updateNews(final long id, final String title, final String content, final String author) {
-        try {
-            newsUseCase.updateNews(id, title, content, author);
-            NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_UPDATED_KEY));
-        } catch (RuntimeException e) {
-            NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY, e.getMessage()));
-        }
+        NotificationHelper.showSuccess(getTranslation(
+                creating ? AdminConstants.ADMIN_NEWS_CREATED_KEY : AdminConstants.ADMIN_NEWS_UPDATED_KEY));
     }
 
     /**
@@ -161,16 +156,20 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      * @param news the news article to delete
      */
     private void deleteNews(final News news) {
-        final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(news, () -> {
-            try {
-                newsUseCase.deleteNews(news.getId());
-                refreshNews("");
-                NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_DELETED_KEY));
-            } catch (RuntimeException ex) {
-                NotificationHelper.showError(
-                        getTranslation(AdminConstants.ADMIN_NEWS_ERROR_DELETE_KEY, ex.getMessage()));
-            }
-        });
+        final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(
+                news,
+                () -> {
+                    try {
+                        newsUseCase.deleteNews(news.getId());
+                        return true;
+                    } catch (RuntimeException ex) {
+                        LOGGER.error("News deletion failed: {}", DialogHelper.describeFailure(ex));
+                        NotificationHelper.showError(getTranslation("common.deleteFailed"));
+                        return false;
+                    }
+                },
+                () -> refreshNews(""),
+                () -> NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_DELETED_KEY)));
         dialog.open();
     }
 

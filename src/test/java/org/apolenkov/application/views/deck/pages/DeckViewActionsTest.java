@@ -153,7 +153,7 @@ class DeckViewActionsTest extends DeckViewFixture {
     }
 
     @Test
-    @DisplayName("Failed deck edits show the reason and keep the editor open")
+    @DisplayName("Failed deck edits show a retry message and keep the editor open")
     void editDeckFailure() {
         open();
         openDialog(button(DeckConstants.COMMON_EDIT));
@@ -164,8 +164,21 @@ class DeckViewActionsTest extends DeckViewFixture {
 
         ComponentTree.click(dialogButton(dialog, DeckConstants.DECK_EDIT_SAVE));
 
-        getNotifications().verify(() -> NotificationHelper.showError("Duplicate title"));
+        getNotifications().verify(() -> NotificationHelper.showError(dialog.getTranslation("common.saveFailed")));
         assertThat(dialog.isOpened()).isTrue();
+        ComponentTree.click(dialogButton(dialog, DeckConstants.COMMON_CANCEL));
+        assertThat(dialog.isOpened()).isFalse();
+        openDialog(button(DeckConstants.DECK_ADD_CARD));
+        final DeckCardDialog editor =
+                ComponentTree.findAll(getBrowserTab(), DeckCardDialog.class).getFirst();
+        final List<TextField> fields = ComponentTree.findAll(editor, TextField.class);
+        fields.getFirst().setValue("Owl");
+        fields.get(1).setValue("Buho");
+        ComponentTree.click(dialogButton(editor, DeckConstants.DIALOG_SAVE));
+        verify(getCardUseCase()).saveCard(any(Card.class));
+        assertThat(ComponentTree.findAll(getView(), H2.class))
+                .extracting(H2::getText)
+                .containsExactly("Birds");
     }
 
     @Test

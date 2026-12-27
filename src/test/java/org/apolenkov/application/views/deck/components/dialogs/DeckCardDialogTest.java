@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H3;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.slf4j.LoggerFactory;
 
 @DisplayName("Card editor")
 class DeckCardDialogTest {
@@ -36,19 +39,79 @@ class DeckCardDialogTest {
     private final CardUseCase cardUseCase = mock(CardUseCase.class);
     private final Deck deck = new Deck(DECK_ID, 7L, "Birds", null);
     private final List<Card> saved = new ArrayList<>();
-    private final DeckCardDialog dialog = new DeckCardDialog(cardUseCase, deck, saved::add);
+    private DeckCardDialog dialog = new DeckCardDialog(cardUseCase, deck, saved::add);
     private MockedStatic<NotificationHelper> notifications;
 
     @BeforeEach
     void setUp() {
         UI.setCurrent(browserTab);
-        notifications = mockStatic(NotificationHelper.class);
+        notifications = Mockito.mockStatic(NotificationHelper.class);
     }
 
     @AfterEach
     void tearDown() {
         notifications.close();
         UI.setCurrent(null);
+    }
+
+    @Test
+    @DisplayName("Card fields enforce the model limits and explain oversized input")
+    void limits() {
+        dialog.openForCreate();
+        assertThat(front().getMaxLength()).isEqualTo(300);
+        assertThat(back().getMaxLength()).isEqualTo(300);
+        assertThat(example().getMaxLength()).isEqualTo(500);
+        assertThat(image().getMaxLength()).isEqualTo(2048);
+        front().setValue("x".repeat(301));
+        back().setValue("Bird");
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(front().isInvalid()).isTrue();
+        assertThat(front().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 300));
+        Mockito.verifyNoInteractions(cardUseCase);
+        front().setValue("x".repeat(300));
+        back().setValue("x".repeat(301));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(back().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 300));
+        back().setValue("x".repeat(300));
+        example().setValue("x".repeat(501));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(example().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 500));
+        example().setValue("x".repeat(500));
+        image().setValue("x".repeat(2049));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(image().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 2048));
+        Mockito.verifyNoInteractions(cardUseCase);
+        image().setValue("x".repeat(2048));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        verify(cardUseCase).saveCard(any());
+        assertThat(dialog.isOpened()).isFalse();
+    }
+
+    @Test
+    @DisplayName("The log identifies nested failures without recording user input")
+    void safeDiagnostics() {
+        final Logger logger = (Logger) LoggerFactory.getLogger(DeckCardDialog.class);
+        final ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        logger.addAppender(lines);
+        try {
+            doThrow(new IllegalStateException("draft", new IllegalArgumentException("private")))
+                    .when(cardUseCase)
+                    .saveCard(any());
+            dialog.openForCreate();
+            front().setValue("Bird");
+            back().setValue("Ave");
+            ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+            assertThat(lines.list).anySatisfy(event -> {
+                assertThat(event.getFormattedMessage())
+                        .contains("IllegalStateException", "IllegalArgumentException", "safeDiagnostics")
+                        .doesNotContain("draft", "private", "Bird");
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        } finally {
+            logger.detachAppender(lines);
+            lines.stop();
+        }
     }
 
     @Test
@@ -70,7 +133,7 @@ class DeckCardDialogTest {
         assertThat(back().isInvalid()).isTrue();
         assertThat(dialog.isOpened()).isTrue();
         assertThat(saved).isEmpty();
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
     }
 
     @Test
@@ -82,6 +145,7 @@ class DeckCardDialogTest {
         example().setValue(" Example ");
         image().setValue(" https://example.invalid/bird.png ");
 
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
 
         final ArgumentCaptor<Card> argument = ArgumentCaptor.forClass(Card.class);
@@ -116,8 +180,14 @@ class DeckCardDialogTest {
         image().setValue(" ");
 
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
 
-        verify(cardUseCase).saveCard(card);
+        final ArgumentCaptor<Card> draft = ArgumentCaptor.forClass(Card.class);
+        verify(cardUseCase).saveCard(draft.capture());
+        assertThat(draft.getValue())
+                .isNotSameAs(card)
+                .usingRecursiveComparison()
+                .isEqualTo(card);
         assertThat(card.getId()).isEqualTo(2L);
         assertThat(card.getDeckId()).isEqualTo(DECK_ID);
         assertThat(card.getFrontText()).isEqualTo("Owl");
@@ -141,7 +211,7 @@ class DeckCardDialogTest {
         assertThat(dialog.isOpened()).isFalse();
         assertThat(card.getFrontText()).isEqualTo("Bird");
         assertThat(saved).isEmpty();
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
     }
 
     @Test
@@ -157,7 +227,47 @@ class DeckCardDialogTest {
         assertThat(front().getValue()).isEqualTo("Bird");
         assertThat(back().getValue()).isEqualTo("Ave");
         assertThat(saved).isEmpty();
-        notifications.verify(() -> NotificationHelper.showErrorLong("Save refused"));
+        notifications.verify(() -> NotificationHelper.showErrorLong(dialog.getTranslation("common.saveFailed")));
+    }
+
+    @Test
+    @DisplayName("A rejected edit does not change the card behind the dialog")
+    void rejectedEdit() {
+        final Card card = exampleCard();
+        final Card original = exampleCard();
+        original.setCreatedAt(card.getCreatedAt());
+        original.setUpdatedAt(card.getUpdatedAt());
+        doThrow(new IllegalStateException()).when(cardUseCase).saveCard(any());
+        dialog.openForEdit(card);
+        front().setValue("Owl");
+        back().setValue("Buho");
+        example().clear();
+        image().clear();
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(dialog.isOpened()).isTrue();
+        ComponentTree.click(button(DeckConstants.COMMON_CANCEL));
+        assertThat(card).usingRecursiveComparison().isEqualTo(original);
+        notifications.verify(() -> NotificationHelper.showErrorLong(dialog.getTranslation("common.saveFailed")));
+    }
+
+    @Test
+    @DisplayName("A failed refresh closes the editor and a repeated click cannot duplicate the card")
+    void savedBeforeRefresh() {
+        dialog = new DeckCardDialog(cardUseCase, deck, card -> {
+            saved.add(card);
+            throw new IllegalStateException();
+        });
+        dialog.openForCreate();
+        front().setValue("Bird");
+        back().setValue("Ave");
+        final Button save = button(DeckConstants.DIALOG_SAVE);
+        ComponentTree.click(save);
+        ComponentTree.click(save);
+        verify(cardUseCase).saveCard(any());
+        assertThat(saved).hasSize(1);
+        assertThat(dialog.isOpened()).isFalse();
+        notifications.verify(() -> NotificationHelper.showInfo(dialog.getTranslation("common.savedReload")));
+        notifications.verifyNoMoreInteractions();
     }
 
     private static Card exampleCard() {

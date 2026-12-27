@@ -9,9 +9,13 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import java.util.function.BooleanSupplier;
 import org.apolenkov.application.model.News;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Dialog component for news deletion confirmation.
@@ -19,22 +23,34 @@ import org.apolenkov.application.views.shared.utils.ButtonHelper;
  */
 public final class AdminNewsDeleteDialog extends Dialog {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AdminNewsDeleteDialog.class);
+
     // Data
     private final transient News news;
 
     // Callbacks
-    private final transient Runnable onConfirm;
+    private final transient BooleanSupplier onConfirm;
+    private final transient Runnable refresh;
+    private final transient Runnable success;
 
     /**
      * Creates a new AdminNewsDeleteDialog.
      *
      * @param newsParam the news to delete
-     * @param onConfirmParam callback executed when deletion is confirmed
+     * @param onConfirmParam returns true after deletion
+     * @param refreshParam list update
+     * @param successParam success notification
      */
-    public AdminNewsDeleteDialog(final News newsParam, final Runnable onConfirmParam) {
+    public AdminNewsDeleteDialog(
+            final News newsParam,
+            final BooleanSupplier onConfirmParam,
+            final Runnable refreshParam,
+            final Runnable successParam) {
         super();
         this.news = newsParam;
         this.onConfirm = onConfirmParam;
+        this.refresh = refreshParam;
+        this.success = successParam;
     }
 
     /**
@@ -96,13 +112,12 @@ public final class AdminNewsDeleteDialog extends Dialog {
         buttons.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         buttons.setWidthFull();
 
-        final Button confirmButton =
-                ButtonHelper.createConfirmButton(getTranslation(AdminConstants.DIALOG_CONFIRM_KEY), e -> {
-                    if (onConfirm != null) {
-                        onConfirm.run();
+        final Button confirmButton = ButtonHelper.createConfirmButton(
+                getTranslation(AdminConstants.DIALOG_CONFIRM_KEY), DialogHelper.whileOpen(this, e -> {
+                    if (onConfirm.getAsBoolean()) {
+                        DialogHelper.afterDeletion(this, LOGGER, refresh, success);
                     }
-                    close();
-                });
+                }));
 
         final Button cancelButton =
                 ButtonHelper.createCancelButton(getTranslation(AdminConstants.DIALOG_CANCEL_KEY), e -> close());
