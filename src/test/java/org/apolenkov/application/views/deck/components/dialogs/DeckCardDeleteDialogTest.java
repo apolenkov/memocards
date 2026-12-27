@@ -28,6 +28,7 @@ import org.mockito.MockedStatic;
 class DeckCardDeleteDialogTest {
 
     private static final long CARD_ID = 2L;
+    private final UI browserTab = new UI();
     private final CardUseCase cardUseCase = mock(CardUseCase.class);
     private final List<Long> deleted = new ArrayList<>();
     private final Card card = new Card(CARD_ID, 5L, "Bird", "Ave");
@@ -36,7 +37,7 @@ class DeckCardDeleteDialogTest {
 
     @BeforeEach
     void setUp() {
-        UI.setCurrent(new UI());
+        UI.setCurrent(browserTab);
         notifications = mockStatic(NotificationHelper.class);
     }
 

@@ -42,4 +42,9 @@ final class PracticeSessionServiceStub {
         });
         return sessionService;
     }
+
+    static void repeat(final PracticeSessionService service, final long deckId, final List<Card> cards) {
+        when(service.startRepeatSession(deckId, cards))
+                .thenReturn(PracticeSession.create(deckId, cards, Instant.now()));
+    }
 }

@@ -12,6 +12,7 @@ import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.textfield.TextField;
@@ -21,6 +22,7 @@ import org.apolenkov.application.model.Card;
 import org.apolenkov.application.testsupport.ComponentTree;
 import org.apolenkov.application.views.deck.components.dialogs.DeckCardDeleteDialog;
 import org.apolenkov.application.views.deck.components.dialogs.DeckCardDialog;
+import org.apolenkov.application.views.deck.components.dialogs.DeckComplexDeleteDialog;
 import org.apolenkov.application.views.deck.components.dialogs.DeckEditDialog;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
@@ -31,6 +33,8 @@ import org.mockito.MockedStatic;
 
 @DisplayName("Deck detail learner actions")
 class DeckViewActionsTest extends DeckViewFixture {
+
+    private final Card firstCard = new Card(1L, DECK_ID, "Duck", "Pato");
 
     @Test
     @DisplayName("Loading is replaced by the selected deck title, description and count")
@@ -46,12 +50,12 @@ class DeckViewActionsTest extends DeckViewFixture {
                 .containsExactly("Birds");
         assertThat(ComponentTree.findAll(getView(), Span.class))
                 .extracting(Span::getText)
-                .contains("(Vocabulary) " + getView().getTranslation(DeckConstants.DECK_COUNT_SHORT, 1L));
+                .contains("(Vocabulary) 1 cards");
         getDeck().setDescription("");
         getView().afterNavigation(mock(AfterNavigationEvent.class));
         assertThat(ComponentTree.findAll(getView(), Span.class))
                 .extracting(Span::getText)
-                .contains(getView().getTranslation(DeckConstants.DECK_COUNT, 1L));
+                .contains("(1 cards)");
     }
 
     @Test
@@ -86,14 +90,14 @@ class DeckViewActionsTest extends DeckViewFixture {
         verify(getCardUseCase()).saveCard(any(Card.class));
         assertThat(ComponentTree.findAll(getView(), Span.class))
                 .extracting(Span::getText)
-                .contains("(Vocabulary) " + getView().getTranslation(DeckConstants.DECK_COUNT_SHORT, 2L));
+                .contains("(Vocabulary) 2 cards");
     }
 
     @Test
     @DisplayName("Card edit opens a populated dialog and saves the selected card")
     void editCard() {
-        open();
-        openDialog(cardButton(DeckConstants.CARD_MENU_EDIT));
+        openTwoCards();
+        openDialog(secondCardButton(DeckConstants.CARD_MENU_EDIT));
         final DeckCardDialog dialog =
                 ComponentTree.findAll(getBrowserTab(), DeckCardDialog.class).getFirst();
         final TextField front = ComponentTree.findAll(dialog, TextField.class).getFirst();
@@ -110,12 +114,12 @@ class DeckViewActionsTest extends DeckViewFixture {
     @Test
     @DisplayName("Deleting the selected card asks for confirmation and refreshes the count after acceptance")
     void deleteCard() {
-        open();
-        ComponentTree.click(cardButton(DeckConstants.CARD_MENU_DELETE));
+        openTwoCards();
+        ComponentTree.click(secondCardButton(DeckConstants.CARD_MENU_DELETE));
         final DeckCardDeleteDialog dialog = ComponentTree.findAll(getBrowserTab(), DeckCardDeleteDialog.class)
                 .getFirst();
         assertThat(dialog.isOpened()).isTrue();
-        when(getCardUseCase().countByDeckId(DECK_ID)).thenReturn(0L);
+        showCards(List.of(firstCard));
 
         ComponentTree.click(dialogButton(dialog, DeckConstants.DECK_CARD_DELETE_CONFIRM));
 
@@ -123,7 +127,8 @@ class DeckViewActionsTest extends DeckViewFixture {
         assertThat(dialog.isOpened()).isFalse();
         assertThat(ComponentTree.findAll(getView(), Span.class))
                 .extracting(Span::getText)
-                .contains("(Vocabulary) " + getView().getTranslation(DeckConstants.DECK_COUNT_SHORT, 0L));
+                .contains("(Vocabulary) 1 cards", "Duck")
+                .doesNotContain("Bird");
     }
 
     @Test
@@ -145,6 +150,34 @@ class DeckViewActionsTest extends DeckViewFixture {
         assertThat(ComponentTree.findAll(getView(), H2.class))
                 .extracting(H2::getText)
                 .containsExactly("Owls");
+    }
+
+    @Test
+    @DisplayName("Failed deck edits show the reason and keep the editor open")
+    void editDeckFailure() {
+        open();
+        openDialog(button(DeckConstants.COMMON_EDIT));
+        final DeckEditDialog dialog =
+                ComponentTree.findAll(getBrowserTab(), DeckEditDialog.class).getFirst();
+        ComponentTree.findAll(dialog, TextField.class).getFirst().setValue("Owls");
+        when(getDeckUseCase().saveDeck(getDeck())).thenThrow(new IllegalStateException("Duplicate title"));
+
+        ComponentTree.click(dialogButton(dialog, DeckConstants.DECK_EDIT_SAVE));
+
+        getNotifications().verify(() -> NotificationHelper.showError("Duplicate title"));
+        assertThat(dialog.isOpened()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Deleting a nonempty deck opens confirmation before deleting anything")
+    void deleteDeck() {
+        open();
+        openDialog(button(DeckConstants.COMMON_DELETE));
+
+        assertThat(ComponentTree.findAll(getBrowserTab(), DeckComplexDeleteDialog.class))
+                .singleElement()
+                .matches(Dialog::isOpened);
+        verify(getDeckUseCase(), never()).deleteDeck(DECK_ID);
     }
 
     @Test
@@ -187,8 +220,20 @@ class DeckViewActionsTest extends DeckViewFixture {
                 .orElseThrow();
     }
 
-    private Button cardButton(final String key) {
-        return ComponentTree.findAll(getView(), Button.class).stream()
+    private void openTwoCards() {
+        showCards(List.of(firstCard, getCard()));
+        open();
+        assertThat(ComponentTree.findAll(getView(), Span.class))
+                .extracting(Span::getText)
+                .contains("Duck", "Bird", "(Vocabulary) 2 cards");
+    }
+
+    private Button secondCardButton(final String key) {
+        final Div second = ComponentTree.findAll(getView(), Div.class).stream()
+                .filter(row -> row.hasClassName("card-card"))
+                .toList()
+                .get(1);
+        return ComponentTree.findAll(second, Button.class).stream()
                 .filter(candidate -> getView()
                         .getTranslation(key)
                         .equals(candidate.getElement().getProperty(DeckConstants.TITLE_PROPERTY)))

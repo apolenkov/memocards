@@ -14,14 +14,13 @@ import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.Location;
-import java.time.Instant;
 import java.util.List;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
-import org.apolenkov.application.service.practice.PracticeSession;
 import org.apolenkov.application.service.practice.PracticeSessionManager;
 import org.apolenkov.application.service.practice.PracticeSessionService;
 import org.apolenkov.application.testsupport.ComponentTree;
+import org.apolenkov.application.testsupport.ViewTranslations;
 import org.apolenkov.application.views.core.navigation.VaadinTestContext;
 import org.apolenkov.application.views.practice.components.PracticeUIStateManager;
 import org.apolenkov.application.views.practice.constants.PracticeConstants;
@@ -43,13 +42,17 @@ class PracticeViewTest {
     private VaadinTestContext vaadin;
     private PracticeSessionService sessionService;
 
+    private ViewTranslations translations;
+
     @BeforeEach
     void setUp() {
+        translations = new ViewTranslations();
         vaadin = new VaadinTestContext();
     }
 
     @AfterEach
     void tearDown() {
+        translations.close();
         vaadin.close();
     }
 
@@ -77,8 +80,7 @@ class PracticeViewTest {
 
         assertThat(texts(view, H2.class)).contains("Front 1");
         assertThat(texts(view, H1.class)).containsExactly("Back 1");
-        assertThat(texts(view, Span.class))
-                .contains(view.getTranslation(PracticeConstants.PRACTICE_EXAMPLE_PREFIX_KEY, "Example 1"));
+        assertThat(texts(view, Span.class)).contains("Example: Example 1");
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY)))
                 .isFalse();
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_KNOW_KEY)))
@@ -102,8 +104,7 @@ class PracticeViewTest {
                 .isFalse();
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_HARD_KEY)))
                 .isFalse();
-        assertThat(progressText(view))
-                .isEqualTo(view.getTranslation(PracticeConstants.PRACTICE_PROGRESS_LINE_KEY, 2L, 2, 1, 1, 0, 50L));
+        assertThat(progressText(view)).isEqualTo("Card 2 of 2 | Viewed: 1 | Correct: 1 | Hard: 0 | Progress: 50%");
     }
 
     @Test
@@ -118,8 +119,7 @@ class PracticeViewTest {
 
         assertThat(texts(view, H1.class))
                 .containsExactly(view.getTranslation(PracticeConstants.PRACTICE_SESSION_COMPLETE_KEY, DECK_TITLE));
-        assertThat(texts(view, H3.class))
-                .containsExactly(view.getTranslation(PracticeConstants.PRACTICE_RESULTS_KEY, 1, 2, 1));
+        assertThat(texts(view, H3.class)).containsExactly("Correct: 1/2    Hard: 1");
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_REPEAT_HARD_KEY)))
                 .isTrue();
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_BACK_TO_DECK_KEY)))
@@ -145,8 +145,7 @@ class PracticeViewTest {
     @DisplayName("Repeat opens only the hard card and requires revealing its answer again")
     void repeatHardOpensOnlyMissedCard() {
         final PracticeView view = open(List.of(FIRST_CARD, SECOND_CARD));
-        when(sessionService.startRepeatSession(DECK_ID, List.of(SECOND_CARD)))
-                .thenReturn(PracticeSession.create(DECK_ID, List.of(SECOND_CARD), Instant.now()));
+        PracticeSessionServiceStub.repeat(sessionService, DECK_ID, List.of(SECOND_CARD));
 
         ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
         ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_KNOW_KEY));

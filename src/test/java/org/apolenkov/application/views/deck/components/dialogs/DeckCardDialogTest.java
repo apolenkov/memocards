@@ -32,6 +32,7 @@ import org.mockito.MockedStatic;
 class DeckCardDialogTest {
 
     private static final long DECK_ID = 5L;
+    private final UI browserTab = new UI();
     private final CardUseCase cardUseCase = mock(CardUseCase.class);
     private final Deck deck = new Deck(DECK_ID, 7L, "Birds", null);
     private final List<Card> saved = new ArrayList<>();
@@ -40,7 +41,7 @@ class DeckCardDialogTest {
 
     @BeforeEach
     void setUp() {
-        UI.setCurrent(new UI());
+        UI.setCurrent(browserTab);
         notifications = mockStatic(NotificationHelper.class);
     }
 
