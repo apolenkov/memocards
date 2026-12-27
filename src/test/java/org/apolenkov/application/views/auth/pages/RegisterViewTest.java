@@ -3,7 +3,6 @@ package org.apolenkov.application.views.auth.pages;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -17,6 +16,7 @@ import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import org.apolenkov.application.domain.usecase.RegistrationUseCase;
 import org.apolenkov.application.testsupport.ComponentTree;
+import org.apolenkov.application.testsupport.ViewTranslations;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +35,7 @@ class RegisterViewTest {
     private RegistrationUseCase registration;
     private MockedStatic<NotificationHelper> notifications;
     private MockedStatic<NavigationHelper> navigation;
+    private ViewTranslations translations;
     private TextField name;
     private EmailField email;
     private PasswordField password;
@@ -43,6 +44,7 @@ class RegisterViewTest {
 
     @BeforeEach
     void setUp() {
+        translations = new ViewTranslations();
         notifications = mockStatic(NotificationHelper.class);
         navigation = mockStatic(NavigationHelper.class);
         registration = mock(RegistrationUseCase.class);
@@ -61,6 +63,7 @@ class RegisterViewTest {
     void tearDown() {
         notifications.close();
         navigation.close();
+        translations.close();
     }
 
     @Test
@@ -88,6 +91,18 @@ class RegisterViewTest {
     }
 
     @Test
+    @DisplayName("A name longer than the account can keep is rejected with the reason")
+    void longNameIsRejected() {
+        fill("A".repeat(121), PASSWORD, PASSWORD);
+
+        ComponentTree.click(submit);
+
+        assertThat(name.isInvalid()).isTrue();
+        assertThat(name.getErrorMessage()).isEqualTo("Name must be at most 120 characters");
+        verifyNoInteractions(registration);
+    }
+
+    @Test
     @DisplayName("A password without digits is rejected")
     void weakPasswordIsRejected() {
         fill("Ann", "onlyletters", "onlyletters");
@@ -111,18 +126,19 @@ class RegisterViewTest {
     }
 
     @Test
-    @DisplayName("A valid form registers the user and opens the login page")
+    @DisplayName("A valid form registers the user under the typed name and asks to log in")
     void validFormRegisters() {
-        fill("Ann", PASSWORD, PASSWORD);
+        fill(" Ann Lee ", PASSWORD, PASSWORD);
 
         ComponentTree.click(submit);
 
-        verify(registration).register(eq(EMAIL), anyString(), eq(PASSWORD));
+        verify(registration).register(EMAIL, "Ann Lee", PASSWORD);
+        notifications.verify(() -> NotificationHelper.showSuccess("Your account has been created. Please log in"));
         navigation.verify(NavigationHelper::navigateToLogin);
     }
 
     @Test
-    @DisplayName("A failed registration stays on the page and shows an error")
+    @DisplayName("A failed registration stays on the page and does not tell the reason")
     void failedRegistrationStays() {
         doThrow(new IllegalArgumentException("User already exists"))
                 .when(registration)
@@ -131,7 +147,9 @@ class RegisterViewTest {
 
         ComponentTree.click(submit);
 
-        notifications.verify(() -> NotificationHelper.showError(anyString()));
+        notifications.verify(
+                () -> NotificationHelper.showError("Registration failed. Check your details and try again"));
+        notifications.verifyNoMoreInteractions();
         navigation.verify(NavigationHelper::navigateToLogin, never());
     }
 

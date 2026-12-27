@@ -3,15 +3,19 @@ package org.apolenkov.application.config.vaadin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import org.apolenkov.application.views.auth.constants.AuthConstants;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("Translation files")
 class MessagesTest {
@@ -34,6 +38,19 @@ class MessagesTest {
         unused.removeIf(key -> code.contains('"' + key + '"'));
 
         assertThat(unused).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should define every key of the sign-in and registration pages")
+    void shouldDefineAuthKeys() throws IOException {
+        final List<String> used = Arrays.stream(AuthConstants.class.getFields())
+                .map(Field::getName)
+                .filter(name -> name.endsWith("_KEY"))
+                .map(name -> (String) ReflectionTestUtils.getField(AuthConstants.class, name))
+                .toList();
+
+        assertThat(used).isNotEmpty();
+        assertThat(keys("en")).containsAll(used);
     }
 
     private static List<String> keys(final String language) throws IOException {

@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import org.apolenkov.application.domain.constants.BusinessConstants;
 
 /**
  * Represents a user in the cards' application.
@@ -28,7 +29,7 @@ public final class User {
     private String passwordHash;
 
     @NotBlank
-    @Size(max = 120)
+    @Size(max = BusinessConstants.NAME_MAX_LENGTH)
     private String name;
 
     private LocalDateTime createdAt;

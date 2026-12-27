@@ -60,6 +60,12 @@ public final class BusinessConstants {
     public static final int NAME_MIN_LENGTH = 2;
 
     /**
+     * Maximum name length (120 characters), the size of the database column.
+     * Used for user name validation.
+     */
+    public static final int NAME_MAX_LENGTH = 120;
+
+    /**
      * Minimum password length (8 characters).
      * Used for password validation following security requirements.
      */

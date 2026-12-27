@@ -208,7 +208,7 @@ public class RegisterView extends BaseView {
 
     /**
      * Validates the name field according to business rules.
-     * Ensures the name field is not empty and meets minimum length
+     * Ensures the name field is not empty and meets the length
      * requirements. Sets appropriate error messages and invalid state
      * if validation fails.
      *
@@ -224,6 +224,11 @@ public class RegisterView extends BaseView {
 
         if (vName.length() < BusinessConstants.NAME_MIN_LENGTH) {
             ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_MIN2_KEY, this::getTranslation);
+            return false;
+        }
+
+        if (vName.length() > BusinessConstants.NAME_MAX_LENGTH) {
+            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_MAX120_KEY, this::getTranslation);
             return false;
         }
 
@@ -296,18 +301,17 @@ public class RegisterView extends BaseView {
     }
 
     /**
-     * Performs the actual user registration and automatic login.
-     * Handles the complete registration workflow including user creation,
-     * automatic authentication, and navigation to the appropriate page.
-     * Shows success or error notifications based on the outcome and
-     * navigates to either the decks page (success) or login page (failure).
+     * Creates the account and opens the login page.
+     * After a failure the form stays open with one general message:
+     * it does not tell whether the email is already registered.
      */
     private void performRegistration() {
+        final String vName = ValidationHelper.getTrimmedValue(name);
         final String vEmail = email.getValue().trim();
         final String vPwd = password.getValue();
 
         try {
-            registerUser(vEmail, vPwd);
+            registerUser(vEmail, vName, vPwd);
             NotificationHelper.showSuccess(getTranslation(AuthConstants.AUTH_REGISTER_SUCCESS_KEY));
             NavigationHelper.navigateToLogin();
         } catch (RuntimeException ex) {
@@ -333,11 +337,12 @@ public class RegisterView extends BaseView {
      * Password must be at least 8 characters and contain letters and digits.
      *
      * @param username email address to use as username
+     * @param displayName name to greet the user with
      * @param rawPassword plain text password to validate and hash
      * @throws IllegalArgumentException if password does not meet security requirements
      */
-    private void registerUser(final String username, final String rawPassword) {
+    private void registerUser(final String username, final String displayName, final String rawPassword) {
         PasswordValidator.validateOrThrow(rawPassword);
-        registrationUseCase.register(username, username, rawPassword);
+        registrationUseCase.register(username, displayName, rawPassword);
     }
 }
