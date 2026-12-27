@@ -22,6 +22,7 @@ import org.apolenkov.application.domain.usecase.UserUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.views.deck.constants.DeckConstants;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
 import org.apolenkov.application.views.shared.utils.ValidationHelper;
@@ -199,6 +200,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
         final TextField field = new TextField(getTranslation(DeckConstants.DECK_CREATE_NAME));
         field.setPlaceholder(getTranslation(DeckConstants.DECK_CREATE_NAME_PLACEHOLDER));
         field.setRequiredIndicatorVisible(true);
+        field.setMaxLength(120);
         field.setWidthFull();
         return field;
     }
@@ -212,6 +214,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
         final TextArea area = new TextArea(getTranslation(DeckConstants.DECK_CREATE_DESCRIPTION));
         area.setPlaceholder(getTranslation(DeckConstants.DECK_CREATE_DESCRIPTION_PLACEHOLDER));
         area.setClearButtonVisible(true);
+        area.setMaxLength(500);
         area.setWidthFull();
         area.addClassName(DeckConstants.TEXT_AREA_MD_CLASS);
         return area;
@@ -260,6 +263,11 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
             return;
         }
 
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(descriptionArea, descriptionArea.getMaxLength())) {
+            return;
+        }
+
         final Deck savedDeck;
         try {
             final Deck deck = new Deck();
@@ -269,7 +277,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
 
             savedDeck = deckUseCase.saveDeck(deck);
         } catch (RuntimeException ex) {
-            LOGGER.error("Deck save failed: {}", ex.getClass().getName());
+            LOGGER.error("Deck save failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showError(getTranslation("common.saveFailed"));
             return;
         }
@@ -278,7 +286,7 @@ public class DeckCreateView extends Composite<VerticalLayout> implements HasDyna
         try {
             NavigationHelper.navigateToDeck(savedDeck.getId());
         } catch (RuntimeException ex) {
-            LOGGER.warn("Deck navigation failed: {}", ex.getClass().getName());
+            LOGGER.warn("Deck navigation failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showInfo(getTranslation("common.savedReload"));
             return;
         }

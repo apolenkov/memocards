@@ -48,6 +48,22 @@ class DeckCardDeleteDialogTest {
     }
 
     @Test
+    @DisplayName("A broken list cannot turn a deleted card into a failed deletion")
+    void deletedBeforeRefresh() {
+        final DeckCardDeleteDialog broken = new DeckCardDeleteDialog(cardUseCase, card, ignored -> {
+            throw new IllegalStateException();
+        });
+        broken.show();
+        final Button confirm = ComponentTree.findAll(broken, Button.class).getFirst();
+        ComponentTree.click(confirm);
+        ComponentTree.click(confirm);
+        verify(cardUseCase).deleteCard(CARD_ID);
+        assertThat(broken.isOpened()).isFalse();
+        notifications.verify(() -> NotificationHelper.showInfo(broken.getTranslation("common.deletedReload")));
+        notifications.verifyNoMoreInteractions();
+    }
+
+    @Test
     @DisplayName("Cancel closes the confirmation without deleting the card")
     void cancel() {
         dialog.show();
@@ -88,7 +104,7 @@ class DeckCardDeleteDialogTest {
 
         assertThat(deleted).isEmpty();
         assertThat(dialog.isOpened()).isTrue();
-        notifications.verify(() -> NotificationHelper.showErrorLong("Delete refused"));
+        notifications.verify(() -> NotificationHelper.showErrorLong(dialog.getTranslation("common.deleteFailed")));
     }
 
     @Test

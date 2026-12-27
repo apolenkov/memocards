@@ -1,12 +1,12 @@
 package org.apolenkov.application.views.deck.components.dialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -137,10 +137,45 @@ class DeckDeleteDialogTest {
     void refusedDeletionShowsError() {
         doThrow(new IllegalStateException("Access denied")).when(deckUseCase).deleteDeck(DECK_ID);
 
-        ComponentTree.click(simpleDialogButtons().getFirst());
+        final Button confirm = simpleDialogButtons().getFirst();
+        ComponentTree.click(confirm);
 
-        notifications.verify(() -> NotificationHelper.showErrorLong(anyString()));
+        notifications.verify(() -> NotificationHelper.showErrorLong(confirm.getTranslation("common.deleteFailed")));
         assertThat(deleted).isFalse();
+    }
+
+    @Test
+    @DisplayName("Both deck confirmations distinguish navigation failure from deletion failure")
+    void deletedBeforeNavigation() {
+        navigation.when(NavigationHelper::navigateToDecks).thenThrow(new IllegalStateException());
+        ComponentTree.click(simpleDialogButtons().getFirst());
+        final DeckComplexDeleteDialog dialog =
+                new DeckComplexDeleteDialog(deckUseCase, cardUseCase, deck, ignored -> deleted.set(true));
+        dialog.show();
+        ComponentTree.findAll(dialog, TextField.class).getFirst().setValue("Verbs");
+        ComponentTree.click(ComponentTree.findAll(dialog, Button.class).getFirst());
+        assertThat(dialog.isOpened()).isFalse();
+        verify(deckUseCase, times(2)).deleteDeck(DECK_ID);
+        notifications.verify(() -> NotificationHelper.showInfo(screen.text("common.deletedReload")), times(2));
+        notifications.verifyNoMoreInteractions();
+    }
+
+    @Test
+    @DisplayName("A failed deletion with name confirmation can be retried safely")
+    void retryComplexDeletion() {
+        doThrow(new IllegalStateException()).doNothing().when(deckUseCase).deleteDeck(DECK_ID);
+        final DeckComplexDeleteDialog dialog =
+                new DeckComplexDeleteDialog(deckUseCase, cardUseCase, deck, ignored -> deleted.set(true));
+        dialog.show();
+        ComponentTree.findAll(dialog, TextField.class).getFirst().setValue("Verbs");
+        final Button confirm = ComponentTree.findAll(dialog, Button.class).getFirst();
+        ComponentTree.click(confirm);
+        assertThat(dialog.isOpened()).isTrue();
+        notifications.verify(() -> NotificationHelper.showErrorLong(screen.text("common.deleteFailed")));
+        ComponentTree.click(confirm);
+        assertThat(dialog.isOpened()).isFalse();
+        verify(deckUseCase, times(2)).deleteDeck(DECK_ID);
+        assertThat(deleted).isTrue();
     }
 
     private List<Button> simpleDialogButtons() {

@@ -65,6 +65,18 @@ class DeckCreateViewTest {
     }
 
     @Test
+    @DisplayName("The creation page enforces both deck limits before calling the service")
+    void deckLimits() {
+        assertThat(title.getMaxLength()).isEqualTo(120);
+        assertThat(description.getMaxLength()).isEqualTo(500);
+        title.setValue("A".repeat(121));
+        ComponentTree.click(save);
+        assertThat(title.isInvalid()).isTrue();
+        assertThat(title.getErrorMessage()).isEqualTo(title.getTranslation("common.maxLength", 120));
+        verifyNoInteractions(deckUseCase, userUseCase);
+    }
+
+    @Test
     @DisplayName("A blank title is marked and nothing is saved")
     void blankTitleIsRejected() {
         title.setValue("   ");

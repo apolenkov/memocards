@@ -273,49 +273,20 @@ public final class DeckComplexDeleteDialog extends Dialog {
      */
     private void handleDeletion() {
         try {
-            performDeletion();
-            handleSuccessfulDeletion();
-        } catch (IllegalArgumentException ex) {
-            handleValidationError();
+            deckUseCase.deleteDeck(currentDeck.getId());
         } catch (RuntimeException ex) {
-            handleDeletionError(ex);
+            LOGGER.error("Deck deletion failed: {}", DialogHelper.describeFailure(ex));
+            NotificationHelper.showErrorLong(getTranslation("common.deleteFailed"));
+            return;
         }
-    }
-
-    /**
-     * Performs the actual deck deletion.
-     */
-    private void performDeletion() {
-        deckUseCase.deleteDeck(currentDeck.getId());
-        LOGGER.debug("Deck deleted: id={}", currentDeck.getId());
-    }
-
-    /**
-     * Handles successful deletion flow.
-     */
-    private void handleSuccessfulDeletion() {
-        close();
-        NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_DELETE_SUCCESS));
-        NavigationHelper.navigateToDecks();
-        notifyDeckDeleted();
-    }
-
-    /**
-     * Handles validation errors from backend.
-     */
-    private void handleValidationError() {
-        NotificationHelper.showErrorLong(getTranslation(DeckConstants.DECK_DELETE_CONFIRMATION_MISMATCH));
-        LOGGER.warn("Deck deletion failed due to confirmation mismatch for deck: {}", currentDeck.getId());
-    }
-
-    /**
-     * Handles general deletion errors.
-     *
-     * @param ex exception that occurred
-     */
-    private void handleDeletionError(final Exception ex) {
-        NotificationHelper.showErrorLong(ex.getMessage());
-        LOGGER.error("Error deleting deck: {}", currentDeck.getId(), ex);
+        DialogHelper.afterDeletion(
+                this,
+                LOGGER,
+                () -> {
+                    NavigationHelper.navigateToDecks();
+                    notifyDeckDeleted();
+                },
+                () -> NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_DELETE_SUCCESS)));
     }
 
     /**

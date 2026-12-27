@@ -36,8 +36,8 @@ class AdminNewsDeleteDialogTest {
     @DisplayName("Only the confirm button runs the deletion callback")
     void onlyConfirmRunsCallback() {
         try (TestUi screen = new TestUi()) {
-            final AdminNewsDeleteDialog dialog =
-                    screen.show(new AdminNewsDeleteDialog(news, confirmed::incrementAndGet));
+            final AdminNewsDeleteDialog dialog = screen.show(
+                    new AdminNewsDeleteDialog(news, () -> confirmed.incrementAndGet() > 0, () -> {}, () -> {}));
             dialog.open();
             final List<Button> buttons = ComponentTree.findAll(dialog, Button.class);
 
@@ -46,8 +46,8 @@ class AdminNewsDeleteDialogTest {
             ComponentTree.click(buttons.getFirst());
             assertThat(confirmed).hasValue(0);
 
-            final AdminNewsDeleteDialog retry =
-                    screen.show(new AdminNewsDeleteDialog(news, confirmed::incrementAndGet));
+            final AdminNewsDeleteDialog retry = screen.show(
+                    new AdminNewsDeleteDialog(news, () -> confirmed.incrementAndGet() > 0, () -> {}, () -> {}));
             retry.open();
             final Button confirm = ComponentTree.findAll(retry, Button.class).getFirst();
             ComponentTree.click(confirm);
@@ -58,7 +58,8 @@ class AdminNewsDeleteDialogTest {
     }
 
     private AdminNewsDeleteDialog buildDialog() {
-        final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(news, confirmed::incrementAndGet);
+        final AdminNewsDeleteDialog dialog =
+                new AdminNewsDeleteDialog(news, () -> confirmed.incrementAndGet() > 0, () -> {}, () -> {});
         ReflectionTestUtils.invokeMethod(dialog, "build");
         return dialog;
     }

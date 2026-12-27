@@ -23,6 +23,7 @@ import org.apolenkov.application.views.admin.components.NewsContainer;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.shared.base.BaseView;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -127,10 +128,8 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
                                     formData.id(), formData.title(), formData.content(), formData.author());
                         }
                     } catch (RuntimeException e) {
-                        final String errorKey = creating
-                                ? AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY
-                                : AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY;
-                        NotificationHelper.showError(getTranslation(errorKey, e.getMessage()));
+                        LOGGER.error("News save failed: {}", DialogHelper.describeFailure(e));
+                        NotificationHelper.showError(getTranslation("common.saveFailed"));
                         return false;
                     }
                     return true;
@@ -143,7 +142,7 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
         try {
             refreshNews("");
         } catch (RuntimeException ex) {
-            LOGGER.warn("News refresh failed: {}", ex.getClass().getName());
+            LOGGER.warn("News refresh failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showInfo(getTranslation("admin.news.savedReload"));
             return;
         }
@@ -157,16 +156,20 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      * @param news the news article to delete
      */
     private void deleteNews(final News news) {
-        final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(news, () -> {
-            try {
-                newsUseCase.deleteNews(news.getId());
-                refreshNews("");
-                NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_DELETED_KEY));
-            } catch (RuntimeException ex) {
-                NotificationHelper.showError(
-                        getTranslation(AdminConstants.ADMIN_NEWS_ERROR_DELETE_KEY, ex.getMessage()));
-            }
-        });
+        final AdminNewsDeleteDialog dialog = new AdminNewsDeleteDialog(
+                news,
+                () -> {
+                    try {
+                        newsUseCase.deleteNews(news.getId());
+                        return true;
+                    } catch (RuntimeException ex) {
+                        LOGGER.error("News deletion failed: {}", DialogHelper.describeFailure(ex));
+                        NotificationHelper.showError(getTranslation("common.deleteFailed"));
+                        return false;
+                    }
+                },
+                () -> refreshNews(""),
+                () -> NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_DELETED_KEY)));
         dialog.open();
     }
 

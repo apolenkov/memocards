@@ -95,18 +95,22 @@ public final class DeckCardDialog extends Dialog {
 
         frontTextField = new TextField(getTranslation(DeckConstants.DECK_COL_FRONT));
         frontTextField.setWidthFull();
+        frontTextField.setMaxLength(300);
         frontTextField.setRequired(true);
 
         backTextField = new TextField(getTranslation(DeckConstants.DECK_COL_BACK));
         backTextField.setWidthFull();
+        backTextField.setMaxLength(300);
         backTextField.setRequired(true);
 
         exampleArea = new TextArea(getTranslation(DeckConstants.DECK_EXAMPLE_OPTIONAL));
         exampleArea.setWidthFull();
+        exampleArea.setMaxLength(500);
         exampleArea.addClassName(DeckConstants.TEXT_AREA_SM_CLASS);
 
         imageUrlField = new TextField(getTranslation(DeckConstants.DECK_IMAGE_URL_OPTIONAL));
         imageUrlField.setWidthFull();
+        imageUrlField.setMaxLength(2048);
 
         formLayout.add(frontTextField, backTextField, exampleArea, imageUrlField);
     }
@@ -182,6 +186,13 @@ public final class DeckCardDialog extends Dialog {
             return;
         }
 
+        if (ValidationHelper.tooLong(frontTextField, frontTextField.getMaxLength())
+                || ValidationHelper.tooLong(backTextField, backTextField.getMaxLength())
+                || ValidationHelper.tooLong(exampleArea, exampleArea.getMaxLength())
+                || ValidationHelper.tooLong(imageUrlField, imageUrlField.getMaxLength())) {
+            return;
+        }
+
         final Card card;
         try {
             card = new Card(
@@ -196,7 +207,7 @@ public final class DeckCardDialog extends Dialog {
             }
             cardUseCase.saveCard(card);
         } catch (RuntimeException ex) {
-            LOGGER.error("Card save failed: {}", ex.getClass().getName());
+            LOGGER.error("Card save failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showErrorLong(getTranslation("common.saveFailed"));
             return;
         }
@@ -214,7 +225,7 @@ public final class DeckCardDialog extends Dialog {
                 onCardSaved.accept(card);
             }
         } catch (RuntimeException ex) {
-            LOGGER.warn("Card refresh failed: {}", ex.getClass().getName());
+            LOGGER.warn("Card refresh failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showInfo(getTranslation("common.savedReload"));
             return;
         }

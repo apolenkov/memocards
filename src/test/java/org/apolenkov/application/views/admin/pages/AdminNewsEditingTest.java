@@ -61,6 +61,33 @@ class AdminNewsEditingTest {
     }
 
     @Test
+    @DisplayName("Deletion can be retried in the same confirmation")
+    void retriesDeletion() {
+        doThrow(new IllegalStateException()).doNothing().when(newsUseCase).deleteNews(3L);
+        final Dialog dialog = open(AdminConstants.COMMON_DELETE_KEY);
+        screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
+        assertThat(dialog.isOpened()).isTrue();
+        screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
+        assertThat(dialog.isOpened()).isFalse();
+        verify(newsUseCase, times(2)).deleteNews(3L);
+        assertThat(screen.notifications())
+                .containsExactly(
+                        screen.text("common.deleteFailed"), screen.text(AdminConstants.ADMIN_NEWS_DELETED_KEY));
+    }
+
+    @Test
+    @DisplayName("Deleted news stays deleted when the list fails")
+    void deletedBeforeRefresh() {
+        final Dialog dialog = open(AdminConstants.COMMON_DELETE_KEY);
+        when(newsUseCase.getAllNews()).thenThrow(new IllegalStateException());
+        screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
+        screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
+        verify(newsUseCase).deleteNews(3L);
+        assertThat(dialog.isOpened()).isFalse();
+        assertThat(screen.notifications()).containsExactly(screen.text("common.deletedReload"));
+    }
+
+    @Test
     @DisplayName("A new article is signed by the editor, saved trimmed and confirmed")
     void createsArticle() {
         final Dialog dialog = open(AdminConstants.ADMIN_NEWS_ADD_KEY);
@@ -133,10 +160,7 @@ class AdminNewsEditingTest {
                 .doNothing()
                 .when(newsUseCase)
                 .createNews(any(), any(), any());
-        retrySave(
-                AdminConstants.ADMIN_NEWS_ADD_KEY,
-                AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY,
-                AdminConstants.ADMIN_NEWS_CREATED_KEY);
+        retrySave(AdminConstants.ADMIN_NEWS_ADD_KEY, "common.saveFailed", AdminConstants.ADMIN_NEWS_CREATED_KEY);
         verify(newsUseCase, times(2)).createNews("Weekly digest", "What is new", "Editor");
     }
 
@@ -147,10 +171,7 @@ class AdminNewsEditingTest {
                 .doNothing()
                 .when(newsUseCase)
                 .updateNews(anyLong(), any(), any(), any());
-        retrySave(
-                AdminConstants.COMMON_EDIT_KEY,
-                AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY,
-                AdminConstants.ADMIN_NEWS_UPDATED_KEY);
+        retrySave(AdminConstants.COMMON_EDIT_KEY, "common.saveFailed", AdminConstants.ADMIN_NEWS_UPDATED_KEY);
         verify(newsUseCase, times(2)).updateNews(3L, "Weekly digest", "What is new", "Editor");
     }
 
@@ -180,7 +201,7 @@ class AdminNewsEditingTest {
 
         screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
 
-        final String reason = screen.text(error, "No connection");
+        final String reason = screen.text(error);
         assertThat(screen.notifications()).containsExactly(reason);
         assertThat(dialog.isOpened()).isTrue();
         assertThat(changes).isEmpty();
@@ -198,14 +219,13 @@ class AdminNewsEditingTest {
     }
 
     @Test
-    @DisplayName("A failed deletion shows the reason")
+    @DisplayName("A failed deletion hides the service message")
     void showsDeletionFailure() {
         doThrow(new IllegalStateException("No connection")).when(newsUseCase).deleteNews(anyLong());
         screen.click(open(AdminConstants.COMMON_DELETE_KEY), AdminConstants.DIALOG_CONFIRM_KEY);
 
         verify(newsUseCase).deleteNews(3L);
-        assertThat(screen.notifications())
-                .containsExactly(screen.text(AdminConstants.ADMIN_NEWS_ERROR_DELETE_KEY, "No connection"));
+        assertThat(screen.notifications()).containsExactly(screen.text("common.deleteFailed"));
     }
 
     @Test
@@ -216,6 +236,25 @@ class AdminNewsEditingTest {
         screen.click(view, AdminConstants.ADMIN_NEWS_ADD_KEY);
 
         assertThat(screen.all(Dialog.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("News title and author respect the database limits")
+    void limitsNewsFields() {
+        final Dialog dialog = open(AdminConstants.ADMIN_NEWS_ADD_KEY);
+        final TextField author = ComponentTree.findAll(dialog, TextField.class).getLast();
+        assertThat(title(dialog).getMaxLength()).isEqualTo(255);
+        assertThat(author.getMaxLength()).isEqualTo(255);
+        title(dialog).setValue("A".repeat(256));
+        content(dialog).setValue("Body");
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        assertThat(title(dialog).getErrorMessage()).isEqualTo(screen.text("common.maxLength", 255));
+        title(dialog).setValue("Update");
+        author.setValue("A".repeat(256));
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        assertThat(author.getErrorMessage()).isEqualTo(screen.text("common.maxLength", 255));
+        assertThat(dialog.isOpened()).isTrue();
+        verify(newsUseCase, times(0)).createNews(any(), any(), any());
     }
 
     private Dialog open(final String button) {

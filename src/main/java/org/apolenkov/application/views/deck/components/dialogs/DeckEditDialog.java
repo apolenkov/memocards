@@ -159,6 +159,11 @@ public class DeckEditDialog extends Dialog {
             return;
         }
 
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(descriptionArea, descriptionArea.getMaxLength())) {
+            return;
+        }
+
         final Deck draft;
         final Deck saved;
         try {
@@ -166,7 +171,7 @@ public class DeckEditDialog extends Dialog {
             draft.setCreatedAt(deck.getCreatedAt());
             saved = deckUseCase.saveDeck(draft);
         } catch (RuntimeException ex) {
-            LOGGER.error("Deck save failed: {}", ex.getClass().getName());
+            LOGGER.error("Deck save failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showError(getTranslation("common.saveFailed"));
             return;
         }
@@ -180,7 +185,7 @@ public class DeckEditDialog extends Dialog {
                 onSaved.accept(saved);
             }
         } catch (RuntimeException ex) {
-            LOGGER.warn("Deck refresh failed: {}", ex.getClass().getName());
+            LOGGER.warn("Deck refresh failed: {}", DialogHelper.describeFailure(ex));
             NotificationHelper.showInfo(getTranslation("common.savedReload"));
             return;
         }

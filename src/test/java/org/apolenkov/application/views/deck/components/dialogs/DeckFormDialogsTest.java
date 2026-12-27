@@ -52,6 +52,26 @@ class DeckFormDialogsTest {
     }
 
     @Test
+    @DisplayName("Create explains the title limit before writing")
+    void oversizedTitle() {
+        final CreateDeckDialog dialog = createDialog();
+        title(dialog).setValue("A".repeat(121));
+        ComponentTree.click(button(dialog, DeckConstants.DIALOG_CREATE));
+        assertThat(title(dialog).getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 120));
+        verifyNoInteractions(deckUseCase, userUseCase);
+    }
+
+    @Test
+    @DisplayName("Edit explains the description limit before writing")
+    void oversizedDescription() {
+        final DeckEditDialog dialog = editDialog(new Deck(DECK_ID, USER_ID, "Animals", "Vocabulary"));
+        description(dialog).setValue("A".repeat(501));
+        ComponentTree.click(button(dialog, DeckConstants.DECK_EDIT_SAVE));
+        assertThat(description(dialog).getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 500));
+        verifyNoInteractions(deckUseCase);
+    }
+
+    @Test
     @DisplayName("The create dialog marks a missing title and does not save")
     void emptyTitleCannotCreate() {
         final CreateDeckDialog dialog = createDialog();

@@ -88,6 +88,7 @@ public final class AdminNewsDialog extends Dialog {
      */
     private TextField createTitleField() {
         final TextField titleField = new TextField(getTranslation(AdminConstants.ADMIN_NEWS_TITLE_KEY));
+        titleField.setMaxLength(255);
         titleField.setWidthFull();
         if (news != null) {
             titleField.setValue(news.getTitle());
@@ -117,6 +118,7 @@ public final class AdminNewsDialog extends Dialog {
      */
     private TextField createAuthorField() {
         final TextField authorField = new TextField(getTranslation(AdminConstants.ADMIN_NEWS_AUTHOR_KEY));
+        authorField.setMaxLength(255);
         authorField.setWidthFull();
         if (news != null) {
             authorField.setValue(news.getAuthor());
@@ -176,6 +178,11 @@ public final class AdminNewsDialog extends Dialog {
         }
         if (ValidationHelper.validateRequiredSimple(
                 contentField, c, getTranslation(AdminConstants.ADMIN_NEWS_VALIDATION_CONTENT_REQUIRED_KEY))) {
+            return false;
+        }
+
+        if (ValidationHelper.tooLong(titleField, titleField.getMaxLength())
+                || ValidationHelper.tooLong(authorField, authorField.getMaxLength())) {
             return false;
         }
 

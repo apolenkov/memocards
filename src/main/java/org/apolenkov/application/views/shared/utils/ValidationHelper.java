@@ -94,4 +94,21 @@ public final class ValidationHelper {
         field.setInvalid(false);
         return false;
     }
+
+    /**
+     * Checks the server value even when input did not pass through the browser limit.
+     *
+     * @param field text input to mark
+     * @param limit maximum length configured on the input
+     * @param <T> validated text field type
+     * @return whether the input is too long
+     */
+    public static <T extends AbstractField<?, String> & HasValidation> boolean tooLong(final T field, final int limit) {
+        final boolean invalid = field.getValue().length() > limit;
+        if (invalid) {
+            field.setErrorMessage(field.getTranslation("common.maxLength", limit));
+        }
+        field.setInvalid(invalid);
+        return invalid;
+    }
 }

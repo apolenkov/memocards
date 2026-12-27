@@ -8,6 +8,9 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H3;
@@ -27,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.slf4j.LoggerFactory;
 
 @DisplayName("Card editor")
 class DeckCardDialogTest {
@@ -49,6 +53,66 @@ class DeckCardDialogTest {
     void tearDown() {
         notifications.close();
         UI.setCurrent(null);
+    }
+
+    @Test
+    @DisplayName("Card fields enforce the model limits and explain oversized input")
+    void limits() {
+        dialog.openForCreate();
+        assertThat(front().getMaxLength()).isEqualTo(300);
+        assertThat(back().getMaxLength()).isEqualTo(300);
+        assertThat(example().getMaxLength()).isEqualTo(500);
+        assertThat(image().getMaxLength()).isEqualTo(2048);
+        front().setValue("x".repeat(301));
+        back().setValue("Bird");
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(front().isInvalid()).isTrue();
+        assertThat(front().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 300));
+        verifyNoInteractions(cardUseCase);
+        front().setValue("x".repeat(300));
+        back().setValue("x".repeat(301));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(back().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 300));
+        back().setValue("x".repeat(300));
+        example().setValue("x".repeat(501));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(example().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 500));
+        example().setValue("x".repeat(500));
+        image().setValue("x".repeat(2049));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(image().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 2048));
+        verifyNoInteractions(cardUseCase);
+        image().setValue("x".repeat(2048));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        verify(cardUseCase).saveCard(any());
+        assertThat(dialog.isOpened()).isFalse();
+    }
+
+    @Test
+    @DisplayName("The log identifies nested failures without recording user input")
+    void safeDiagnostics() {
+        final Logger logger = (Logger) LoggerFactory.getLogger(DeckCardDialog.class);
+        final ListAppender<ILoggingEvent> lines = new ListAppender<>();
+        lines.start();
+        logger.addAppender(lines);
+        try {
+            doThrow(new IllegalStateException("draft", new IllegalArgumentException("private")))
+                    .when(cardUseCase)
+                    .saveCard(any());
+            dialog.openForCreate();
+            front().setValue("Bird");
+            back().setValue("Ave");
+            ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+            assertThat(lines.list).anySatisfy(event -> {
+                assertThat(event.getFormattedMessage())
+                        .contains("IllegalStateException", "IllegalArgumentException", "safeDiagnostics")
+                        .doesNotContain("draft", "private", "Bird");
+                assertThat(event.getThrowableProxy()).isNull();
+            });
+        } finally {
+            logger.detachAppender(lines);
+            lines.stop();
+        }
     }
 
     @Test

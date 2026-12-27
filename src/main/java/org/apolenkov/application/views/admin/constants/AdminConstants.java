@@ -56,9 +56,6 @@ public final class AdminConstants {
     public static final String ADMIN_NEWS_CONTENT_KEY = "admin.news.content";
     public static final String ADMIN_NEWS_AUTHOR_KEY = "admin.news.author";
     public static final String ADMIN_NEWS_DELETED_KEY = "admin.news.deleted";
-    public static final String ADMIN_NEWS_ERROR_CREATE_KEY = "admin.news.error.create";
-    public static final String ADMIN_NEWS_ERROR_UPDATE_KEY = "admin.news.error.update";
-    public static final String ADMIN_NEWS_ERROR_DELETE_KEY = "admin.news.error.delete";
     public static final String ADMIN_NEWS_CREATED_KEY = "admin.news.created";
     public static final String ADMIN_NEWS_UPDATED_KEY = "admin.news.updated";
     public static final String ADMIN_NEWS_CONFIRM_DELETE_TITLE_KEY = "admin.news.confirm.delete.title";
