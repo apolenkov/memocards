@@ -14,6 +14,7 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.views.core.constants.CoreConstants;
+import org.apolenkov.application.views.core.navigation.BuildStamp;
 import org.apolenkov.application.views.core.navigation.DesktopNavigationBar;
 import org.apolenkov.application.views.core.navigation.LanguageSwitcher;
 import org.apolenkov.application.views.core.navigation.MobileLanguageSwitcher;
@@ -150,6 +151,8 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
         right.addClassName(CoreConstants.MAIN_LAYOUT_RIGHT_CLASS);
         right.addClassName(CoreConstants.SURFACE_PANEL_CLASS);
         right.setAlignItems(Alignment.CENTER);
+
+        right.add(BuildStamp.desktop());
 
         // Store reference for onAttach
         this.desktopNavbarRight = right;

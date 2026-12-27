@@ -15,6 +15,7 @@ import org.apolenkov.application.service.settings.UserSettingsService;
 import org.apolenkov.application.testsupport.ComponentTree;
 import org.apolenkov.application.testsupport.TestUi;
 import org.apolenkov.application.views.core.constants.CoreConstants;
+import org.apolenkov.application.views.core.navigation.BuildStamp;
 import org.apolenkov.application.views.core.navigation.DesktopNavigationBar;
 import org.apolenkov.application.views.core.navigation.LanguageSwitcher;
 import org.apolenkov.application.views.core.navigation.MobileLanguageSwitcher;
@@ -65,6 +66,13 @@ class PublicLayoutTest {
 
         assertThat(layout.isDrawerOpened()).isFalse();
         assertThat(ComponentTree.findAll(layout, DrawerToggle.class)).hasSize(1);
+        assertThat(ComponentTree.findAll(layout, BuildStamp.class))
+                .singleElement()
+                .satisfies(stamp -> {
+                    assertThat(stamp.hasClassName("build-label-desktop")).isTrue();
+                    assertThat(stamp.getParent().orElseThrow().getElement().getClassList())
+                            .contains(CoreConstants.MAIN_LAYOUT_RIGHT_CLASS);
+                });
         assertThat(ComponentTree.findAll(layout, Anchor.class))
                 .extracting(Anchor::getHref)
                 .containsExactly("/");

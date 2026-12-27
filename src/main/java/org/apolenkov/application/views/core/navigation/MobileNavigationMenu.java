@@ -124,6 +124,7 @@ public class MobileNavigationMenu extends VerticalLayout implements LocaleChange
         } else {
             createAnonymousMenu();
         }
+        add(new BuildStamp());
     }
 
     /**
