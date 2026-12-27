@@ -46,7 +46,7 @@ class BuildStampTest {
         assertThat(stamp.getElement().getAttribute("title"))
                 .isEqualTo("Build abcdef0 · 28 Dec 2026, 12:34 UTC (modified)");
         assertThat(stamp.getChildren().map(Span.class::cast).map(Span::getText))
-                .containsExactly("Build abcdef0 · 28 Dec 2026, 12:34 UTC (modified)", "Build abcdef0 (modified)");
+                .containsExactly("Build abcdef0 · 28 Dec 2026, 12:34 UTC (modified)", "abcdef0*");
     }
 
     @Test

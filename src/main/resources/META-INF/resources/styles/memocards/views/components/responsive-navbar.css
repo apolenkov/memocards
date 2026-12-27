@@ -7,11 +7,14 @@
 }
 
 .build-label-desktop {
-    flex: 0 1 auto;
-    min-width: 0;
+    display: none; /* A tablet has no room beside the language picker */
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+}
+
+@media (min-width: 1024px) {
+    .build-label-desktop {
+        display: inline;
+    }
 }
 
 .build-label-full {
@@ -78,11 +81,7 @@
     display: flex;
     align-items: center;
     gap: var(--lumo-space-s);
-    min-width: 0;
-}
-
-.main-layout__right > :not(.build-label) {
-    flex-shrink: 0;
+    flex: none; /* The build identity must stay readable */
 }
 
 /* ==================== Mobile Navbar (<768px) ==================== */
