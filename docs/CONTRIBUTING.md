@@ -33,7 +33,7 @@ make dev              # the application with the dev profile
 npm run check                # TypeScript scripts, stylesheets and local YAML checks
 ```
 
-With Chromium already installed, `./gradlew browserTest` took 20–40 seconds locally. The first run also downloads
+With Chromium already installed, `./gradlew browserTest` took 20 to 40 seconds locally. The first run also downloads
 Chromium if needed.
 
 ## Bugs and ideas
@@ -101,8 +101,7 @@ Fixes #58
 2. Before merge, run `make verify`: it runs `./gradlew check`, `./gradlew mutationTest`,
    `./gradlew integrationTest`, `./gradlew browserTest` and `npm run check`. The integration and browser tests need
    Docker. The browser task builds the Vaadin frontend and installs the pinned headless Chromium through
-   `installBrowser` when needed. Allow extra time for the first run; the exact duration depends on these local
-   prerequisites and has not been measured for this revision.
+   `installBrowser` when needed. The first run with a Chromium download has not been timed.
 3. Update the README for user-facing changes and add screenshots for UI changes.
 4. Describe what changed and why, and link the issue.
 

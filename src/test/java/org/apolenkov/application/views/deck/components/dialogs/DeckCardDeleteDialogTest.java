@@ -70,6 +70,7 @@ class DeckCardDeleteDialogTest {
     void confirm() {
         dialog.show();
         ComponentTree.click(button(DeckConstants.DECK_CARD_DELETE_CONFIRM));
+        ComponentTree.click(button(DeckConstants.DECK_CARD_DELETE_CONFIRM));
 
         verify(cardUseCase).deleteCard(CARD_ID);
         assertThat(deleted).containsExactly(CARD_ID);

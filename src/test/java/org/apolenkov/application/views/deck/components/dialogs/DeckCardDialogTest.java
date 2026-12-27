@@ -36,7 +36,7 @@ class DeckCardDialogTest {
     private final CardUseCase cardUseCase = mock(CardUseCase.class);
     private final Deck deck = new Deck(DECK_ID, 7L, "Birds", null);
     private final List<Card> saved = new ArrayList<>();
-    private final DeckCardDialog dialog = new DeckCardDialog(cardUseCase, deck, saved::add);
+    private DeckCardDialog dialog = new DeckCardDialog(cardUseCase, deck, saved::add);
     private MockedStatic<NotificationHelper> notifications;
 
     @BeforeEach
@@ -83,6 +83,7 @@ class DeckCardDialogTest {
         image().setValue(" https://example.invalid/bird.png ");
 
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
 
         final ArgumentCaptor<Card> argument = ArgumentCaptor.forClass(Card.class);
         verify(cardUseCase).saveCard(argument.capture());
@@ -116,8 +117,14 @@ class DeckCardDialogTest {
         image().setValue(" ");
 
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
 
-        verify(cardUseCase).saveCard(card);
+        final ArgumentCaptor<Card> draft = ArgumentCaptor.forClass(Card.class);
+        verify(cardUseCase).saveCard(draft.capture());
+        assertThat(draft.getValue())
+                .isNotSameAs(card)
+                .usingRecursiveComparison()
+                .isEqualTo(card);
         assertThat(card.getId()).isEqualTo(2L);
         assertThat(card.getDeckId()).isEqualTo(DECK_ID);
         assertThat(card.getFrontText()).isEqualTo("Owl");
@@ -157,7 +164,47 @@ class DeckCardDialogTest {
         assertThat(front().getValue()).isEqualTo("Bird");
         assertThat(back().getValue()).isEqualTo("Ave");
         assertThat(saved).isEmpty();
-        notifications.verify(() -> NotificationHelper.showErrorLong("Save refused"));
+        notifications.verify(() -> NotificationHelper.showErrorLong(dialog.getTranslation("common.saveFailed")));
+    }
+
+    @Test
+    @DisplayName("A rejected edit does not change the card behind the dialog")
+    void rejectedEdit() {
+        final Card card = exampleCard();
+        final Card original = exampleCard();
+        original.setCreatedAt(card.getCreatedAt());
+        original.setUpdatedAt(card.getUpdatedAt());
+        doThrow(new IllegalStateException()).when(cardUseCase).saveCard(any());
+        dialog.openForEdit(card);
+        front().setValue("Owl");
+        back().setValue("Buho");
+        example().clear();
+        image().clear();
+        ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
+        assertThat(dialog.isOpened()).isTrue();
+        ComponentTree.click(button(DeckConstants.COMMON_CANCEL));
+        assertThat(card).usingRecursiveComparison().isEqualTo(original);
+        notifications.verify(() -> NotificationHelper.showErrorLong(dialog.getTranslation("common.saveFailed")));
+    }
+
+    @Test
+    @DisplayName("A failed refresh closes the editor and a repeated click cannot duplicate the card")
+    void savedBeforeRefresh() {
+        dialog = new DeckCardDialog(cardUseCase, deck, card -> {
+            saved.add(card);
+            throw new IllegalStateException();
+        });
+        dialog.openForCreate();
+        front().setValue("Bird");
+        back().setValue("Ave");
+        final Button save = button(DeckConstants.DIALOG_SAVE);
+        ComponentTree.click(save);
+        ComponentTree.click(save);
+        verify(cardUseCase).saveCard(any());
+        assertThat(saved).hasSize(1);
+        assertThat(dialog.isOpened()).isFalse();
+        notifications.verify(() -> NotificationHelper.showInfo(dialog.getTranslation("common.savedReload")));
+        notifications.verifyNoMoreInteractions();
     }
 
     private static Card exampleCard() {

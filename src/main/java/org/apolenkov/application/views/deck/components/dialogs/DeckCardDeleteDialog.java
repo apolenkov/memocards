@@ -121,7 +121,8 @@ public final class DeckCardDeleteDialog extends Dialog {
      */
     private Button createConfirmButton() {
         return ButtonHelper.createConfirmButton(
-                getTranslation(DeckConstants.DECK_CARD_DELETE_CONFIRM), e -> handleCardDeletion());
+                getTranslation(DeckConstants.DECK_CARD_DELETE_CONFIRM),
+                DialogHelper.whileOpen(this, e -> handleCardDeletion()));
     }
 
     /**
@@ -140,8 +141,8 @@ public final class DeckCardDeleteDialog extends Dialog {
         try {
             cardUseCase.deleteCard(card.getId());
 
-            notifyCardDeleted();
             close();
+            notifyCardDeleted();
             NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.DECK_CARD_DELETED));
             LOGGER.debug("Card {} deleted successfully", card.getId());
         } catch (RuntimeException ex) {

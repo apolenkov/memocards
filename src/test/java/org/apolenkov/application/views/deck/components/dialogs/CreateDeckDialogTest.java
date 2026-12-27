@@ -83,7 +83,7 @@ class CreateDeckDialogTest {
     }
 
     @Test
-    @DisplayName("A failed save shows the reason and opens nothing")
+    @DisplayName("A failed save shows a retry message and opens nothing")
     void showsSaveError() {
         when(deckUseCase.saveDeck(any())).thenThrow(new IllegalStateException("No connection"));
         title().setValue("Verbs");
@@ -91,7 +91,7 @@ class CreateDeckDialogTest {
         screen.click(dialog, DeckConstants.DIALOG_CREATE);
 
         verify(deckUseCase).saveDeck(any());
-        assertThat(screen.notifications()).containsExactly("No connection");
+        assertThat(screen.notifications()).containsExactly(screen.text("common.saveFailed"));
         assertThat(dialog.isOpened()).isTrue();
         assertThat(screen.routes()).isEmpty();
         assertThat(created).isEmpty();

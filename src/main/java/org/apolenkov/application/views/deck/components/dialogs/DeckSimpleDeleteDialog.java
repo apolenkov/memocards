@@ -173,7 +173,7 @@ public final class DeckSimpleDeleteDialog extends Dialog {
         return ButtonHelper.createButton(
                 getTranslation(DeckConstants.DECK_DELETE_SIMPLE_CONFIRM),
                 VaadinIcon.TRASH,
-                e -> handleDeletion(),
+                DialogHelper.whileOpen(this, e -> handleDeletion()),
                 ButtonVariant.LUMO_PRIMARY,
                 ButtonVariant.LUMO_ERROR);
     }

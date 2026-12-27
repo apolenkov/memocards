@@ -24,7 +24,8 @@ image or deploys an application. The Security Audit builds an image in the runne
 - `./gradlew test` runs Java unit tests and the coverage gates.
 - `./gradlew integrationTest` runs integration tests with PostgreSQL in Testcontainers.
 - `./gradlew check` runs unit tests and static analysis, including the packaged frontend verification.
-- `make verify` runs the Java checks, mutation tests, integration tests and npm checks.
+- `make verify` runs the Java checks, mutation tests, integration tests, the Chromium test
+  `LearnerFlowBrowserTest` (Gradle `browserTest`) and npm checks.
 - The manual PR workflow validates the base and development Compose files with
   `docker compose config` and runs Dependency Review against the selected PR revisions.
 

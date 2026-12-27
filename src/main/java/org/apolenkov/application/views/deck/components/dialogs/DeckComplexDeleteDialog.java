@@ -265,7 +265,7 @@ public final class DeckComplexDeleteDialog extends Dialog {
      * @param confirmButton button to attach handler to
      */
     private void setupDeletionHandler(final Button confirmButton) {
-        confirmButton.addClickListener(e -> handleDeletion());
+        confirmButton.addClickListener(DialogHelper.whileOpen(this, e -> handleDeletion()));
     }
 
     /**

@@ -69,6 +69,7 @@ class AdminNewsEditingTest {
         content(dialog).setValue(" What is new ");
 
         screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
 
         verify(newsUseCase).createNews("Weekly digest", "What is new", "editor@example.com");
         assertThat(dialog.isOpened()).isFalse();
@@ -104,6 +105,7 @@ class AdminNewsEditingTest {
         title(dialog).setValue("Release 2");
 
         screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
 
         verify(newsUseCase).updateNews(3L, "Release 2", "Body", "Ann");
         assertThat(screen.notifications()).containsExactly(screen.text(AdminConstants.ADMIN_NEWS_UPDATED_KEY));
@@ -116,6 +118,7 @@ class AdminNewsEditingTest {
         verify(newsUseCase, times(0)).deleteNews(anyLong());
         when(newsUseCase.getAllNews()).thenReturn(List.of());
 
+        screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
         screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
 
         verify(newsUseCase).deleteNews(3L);
@@ -149,6 +152,21 @@ class AdminNewsEditingTest {
                 AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY,
                 AdminConstants.ADMIN_NEWS_UPDATED_KEY);
         verify(newsUseCase, times(2)).updateNews(3L, "Weekly digest", "What is new", "Editor");
+    }
+
+    @Test
+    @DisplayName("An article saved before a list failure cannot be created twice")
+    void savedBeforeRefresh() {
+        final Dialog dialog = open(AdminConstants.ADMIN_NEWS_ADD_KEY);
+        title(dialog).setValue("Weekly digest");
+        content(dialog).setValue("News");
+        when(newsUseCase.getAllNews()).thenThrow(new IllegalStateException());
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        assertThat(dialog.isOpened()).isFalse();
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+        verify(newsUseCase).createNews(any(), any(), any());
+        verify(newsUseCase, times(2)).getAllNews();
+        assertThat(screen.notifications()).containsExactly(screen.text("admin.news.savedReload"));
     }
 
     private void retrySave(final String button, final String error, final String success) {

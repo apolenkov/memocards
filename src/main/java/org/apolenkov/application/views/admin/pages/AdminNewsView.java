@@ -24,6 +24,8 @@ import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.core.layout.PublicLayout;
 import org.apolenkov.application.views.shared.base.BaseView;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Administrative interface for managing news articles.
@@ -34,6 +36,8 @@ import org.apolenkov.application.views.shared.utils.NotificationHelper;
 @RouteAlias(value = RouteConstants.ADMIN_CONTENT_ROUTE, layout = PublicLayout.class)
 @RolesAllowed(SecurityConstants.ROLE_ADMIN)
 public class AdminNewsView extends BaseView implements AfterNavigationObserver {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AdminNewsView.class);
 
     // Dependencies
     private final transient NewsUseCase newsUseCase;
@@ -111,27 +115,40 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      * @param news the news item to edit, or null for creating new news
      */
     private void showNewsDialog(final News news) {
-        final AdminNewsDialog dialog = new AdminNewsDialog(news, formData -> {
-            final boolean creating = formData.id() == null;
-            try {
-                if (creating) {
-                    newsUseCase.createNews(formData.title(), formData.content(), formData.author());
-                } else {
-                    newsUseCase.updateNews(formData.id(), formData.title(), formData.content(), formData.author());
-                }
-            } catch (RuntimeException e) {
-                final String errorKey = creating
-                        ? AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY
-                        : AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY;
-                NotificationHelper.showError(getTranslation(errorKey, e.getMessage()));
-                return false;
-            }
-            NotificationHelper.showSuccess(getTranslation(
-                    creating ? AdminConstants.ADMIN_NEWS_CREATED_KEY : AdminConstants.ADMIN_NEWS_UPDATED_KEY));
-            refreshNews("");
-            return true;
-        });
+        final AdminNewsDialog dialog = new AdminNewsDialog(
+                news,
+                formData -> {
+                    final boolean creating = formData.id() == null;
+                    try {
+                        if (creating) {
+                            newsUseCase.createNews(formData.title(), formData.content(), formData.author());
+                        } else {
+                            newsUseCase.updateNews(
+                                    formData.id(), formData.title(), formData.content(), formData.author());
+                        }
+                    } catch (RuntimeException e) {
+                        final String errorKey = creating
+                                ? AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY
+                                : AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY;
+                        NotificationHelper.showError(getTranslation(errorKey, e.getMessage()));
+                        return false;
+                    }
+                    return true;
+                },
+                () -> refreshAfterSave(news == null));
         dialog.open();
+    }
+
+    private void refreshAfterSave(final boolean creating) {
+        try {
+            refreshNews("");
+        } catch (RuntimeException ex) {
+            LOGGER.warn("News refresh failed: {}", ex.getClass().getName());
+            NotificationHelper.showInfo(getTranslation("admin.news.savedReload"));
+            return;
+        }
+        NotificationHelper.showSuccess(getTranslation(
+                creating ? AdminConstants.ADMIN_NEWS_CREATED_KEY : AdminConstants.ADMIN_NEWS_UPDATED_KEY));
     }
 
     /**

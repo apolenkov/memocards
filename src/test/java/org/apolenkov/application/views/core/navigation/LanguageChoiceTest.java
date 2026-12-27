@@ -67,6 +67,7 @@ class LanguageChoiceTest {
         verify(httpResponse).addCookie(assertArg(cookie -> {
             assertThat(cookie.getName()).isEqualTo(LocaleConstants.COOKIE_LOCALE_KEY);
             assertThat(cookie.getValue()).isEqualTo("ru");
+            assertThat(cookie.getMaxAge()).isEqualTo(60 * 60 * 24 * 365);
             assertThat(cookie.isHttpOnly()).isTrue();
             assertThat(cookie.getSecure()).isTrue();
         }));

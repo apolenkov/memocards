@@ -12,6 +12,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import org.apolenkov.application.model.News;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 
 /**
  * Dialog component for news deletion confirmation.
@@ -96,13 +97,13 @@ public final class AdminNewsDeleteDialog extends Dialog {
         buttons.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         buttons.setWidthFull();
 
-        final Button confirmButton =
-                ButtonHelper.createConfirmButton(getTranslation(AdminConstants.DIALOG_CONFIRM_KEY), e -> {
+        final Button confirmButton = ButtonHelper.createConfirmButton(
+                getTranslation(AdminConstants.DIALOG_CONFIRM_KEY), DialogHelper.whileOpen(this, e -> {
                     if (onConfirm != null) {
                         onConfirm.run();
                     }
                     close();
-                });
+                }));
 
         final Button cancelButton =
                 ButtonHelper.createCancelButton(getTranslation(AdminConstants.DIALOG_CANCEL_KEY), e -> close());

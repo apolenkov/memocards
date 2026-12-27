@@ -134,7 +134,7 @@ public class CreateDeckDialog extends Dialog {
 
         final Button save = ButtonHelper.createButton(
                 getTranslation(DeckConstants.DIALOG_CREATE),
-                e -> handleSaveAction(titleField, descriptionArea),
+                DialogHelper.whileOpen(this, e -> handleSaveAction(titleField, descriptionArea)),
                 ButtonVariant.LUMO_PRIMARY);
 
         final Button cancel = ButtonHelper.createButton(
@@ -159,26 +159,30 @@ public class CreateDeckDialog extends Dialog {
             return;
         }
 
+        final Deck saved;
         try {
-            final Deck deck = new Deck();
-            deck.setUserId(userUseCase.getCurrentUser().getId());
-            deck.setTitle(title);
-            deck.setDescription(description);
+            final Deck draft = new Deck();
+            draft.setUserId(userUseCase.getCurrentUser().getId());
+            draft.setTitle(title);
+            draft.setDescription(description);
+            saved = deckUseCase.saveDeck(draft);
+        } catch (RuntimeException ex) {
+            LOGGER.error("Deck save failed: {}", ex.getClass().getName());
+            NotificationHelper.showError(getTranslation("common.saveFailed"));
+            return;
+        }
 
-            final Deck saved = deckUseCase.saveDeck(deck);
-
-            LOGGER.debug("Deck created: id={}", saved.getId());
-
-            NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.HOME_DECK_CREATED));
-            close();
-
+        close();
+        try {
             if (onCreated != null) {
                 onCreated.accept(saved);
             }
             NavigationHelper.navigateToDeck(saved.getId());
         } catch (RuntimeException ex) {
-            LOGGER.error("Error creating deck", ex);
-            NotificationHelper.showError(ex.getMessage());
+            LOGGER.warn("Deck refresh failed: {}", ex.getClass().getName());
+            NotificationHelper.showInfo(getTranslation("common.savedReload"));
+            return;
         }
+        NotificationHelper.showSuccessBottom(getTranslation(DeckConstants.HOME_DECK_CREATED));
     }
 }

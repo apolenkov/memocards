@@ -182,51 +182,42 @@ public final class DeckCardDialog extends Dialog {
             return;
         }
 
+        final Card card;
         try {
-            final Card card = prepareCard(frontText, backText);
+            card = new Card(
+                    editingCard == null ? null : editingCard.getId(),
+                    editingCard == null ? currentDeck.getId() : editingCard.getDeckId(),
+                    frontText,
+                    backText);
+            card.setExample(ValidationHelper.safeTrim(exampleArea.getValue()));
+            card.setImageUrl(ValidationHelper.safeTrim(imageUrlField.getValue()));
+            if (editingCard != null) {
+                card.setCreatedAt(editingCard.getCreatedAt());
+            }
             cardUseCase.saveCard(card);
-
-            notifyParentAndClose(card);
-
         } catch (RuntimeException ex) {
-            handleSaveError(ex);
-        }
-    }
-
-    /**
-     * Prepares card entity with form values.
-     * Values are already trimmed by caller.
-     *
-     * @param frontText front text value (already trimmed)
-     * @param backText back text value (already trimmed)
-     * @return prepared card
-     */
-    private Card prepareCard(final String frontText, final String backText) {
-        final Card card = editingCard != null ? editingCard : new Card();
-
-        if (editingCard == null) {
-            card.setDeckId(currentDeck.getId());
-        }
-
-        card.setFrontText(frontText);
-        card.setBackText(backText);
-        card.setExample(ValidationHelper.safeTrim(exampleArea.getValue())); // Nullable field
-        card.setImageUrl(ValidationHelper.safeTrim(imageUrlField.getValue())); // Nullable field
-
-        return card;
-    }
-
-    /**
-     * Notifies parent component and closes dialog.
-     *
-     * @param card the saved card
-     */
-    private void notifyParentAndClose(final Card card) {
-        if (onCardSaved != null) {
-            onCardSaved.accept(card);
+            LOGGER.error("Card save failed: {}", ex.getClass().getName());
+            NotificationHelper.showErrorLong(getTranslation("common.saveFailed"));
+            return;
         }
 
         close();
+        try {
+            if (editingCard != null) {
+                editingCard.setFrontText(card.getFrontText());
+                editingCard.setBackText(card.getBackText());
+                editingCard.setExample(card.getExample());
+                editingCard.setImageUrl(card.getImageUrl());
+                editingCard.setUpdatedAt(card.getUpdatedAt());
+            }
+            if (onCardSaved != null) {
+                onCardSaved.accept(card);
+            }
+        } catch (RuntimeException ex) {
+            LOGGER.warn("Card refresh failed: {}", ex.getClass().getName());
+            NotificationHelper.showInfo(getTranslation("common.savedReload"));
+            return;
+        }
         showSuccessMessage();
     }
 
@@ -241,16 +232,6 @@ public final class DeckCardDialog extends Dialog {
     }
 
     /**
-     * Handles general save errors.
-     *
-     * @param ex exception that occurred
-     */
-    private void handleSaveError(final Exception ex) {
-        LOGGER.error("Error saving card", ex);
-        NotificationHelper.showErrorLong(ex.getMessage());
-    }
-
-    /**
      * Creates the buttons layout for the dialog.
      *
      * @return the horizontal layout containing buttons
@@ -261,7 +242,7 @@ public final class DeckCardDialog extends Dialog {
         final Button saveButton = ButtonHelper.createButton(
                 getTranslation(DeckConstants.DIALOG_SAVE),
                 VaadinIcon.CHECK,
-                e -> handleSave(),
+                DialogHelper.whileOpen(this, e -> handleSave()),
                 ButtonVariant.LUMO_PRIMARY);
 
         final Button cancelButton = ButtonHelper.createButton(

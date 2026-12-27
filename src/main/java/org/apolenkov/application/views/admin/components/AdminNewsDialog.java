@@ -14,6 +14,7 @@ import org.apolenkov.application.model.News;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.shared.utils.AuthRedirectHelper;
 import org.apolenkov.application.views.shared.utils.ButtonHelper;
+import org.apolenkov.application.views.shared.utils.DialogHelper;
 import org.apolenkov.application.views.shared.utils.ValidationHelper;
 
 /**
@@ -27,17 +28,21 @@ public final class AdminNewsDialog extends Dialog {
 
     // Callbacks
     private final transient Predicate<NewsFormData> onSave;
+    private final transient Runnable afterSave;
 
     /**
      * Creates a new AdminNewsDialog for creating or editing news.
      *
      * @param newsParam the news to edit, or null for creating new
      * @param onSaveParam callback that returns true when the article was saved
+     * @param afterSaveParam refreshes the list after the dialog closes
      */
-    public AdminNewsDialog(final News newsParam, final Predicate<NewsFormData> onSaveParam) {
+    public AdminNewsDialog(
+            final News newsParam, final Predicate<NewsFormData> onSaveParam, final Runnable afterSaveParam) {
         super();
         this.news = newsParam;
         this.onSave = onSaveParam;
+        this.afterSave = afterSaveParam;
     }
 
     /**
@@ -134,11 +139,13 @@ public final class AdminNewsDialog extends Dialog {
      */
     private HorizontalLayout createButtonLayout(
             final TextField titleField, final TextArea contentField, final TextField authorField) {
-        final Button saveBtn = ButtonHelper.createPrimaryButton(getTranslation(AdminConstants.DIALOG_SAVE_KEY), e -> {
-            if (handleSave(titleField, contentField, authorField)) {
-                close();
-            }
-        });
+        final Button saveBtn = ButtonHelper.createPrimaryButton(
+                getTranslation(AdminConstants.DIALOG_SAVE_KEY), DialogHelper.whileOpen(this, e -> {
+                    if (handleSave(titleField, contentField, authorField)) {
+                        close();
+                        afterSave.run();
+                    }
+                }));
 
         final Button cancelBtn =
                 ButtonHelper.createTertiaryButton(getTranslation(AdminConstants.COMMON_CANCEL_KEY), e -> close());

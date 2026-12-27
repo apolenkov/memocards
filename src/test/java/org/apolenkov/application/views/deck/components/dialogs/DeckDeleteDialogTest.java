@@ -12,7 +12,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -20,6 +19,7 @@ import org.apolenkov.application.domain.usecase.CardUseCase;
 import org.apolenkov.application.domain.usecase.DeckUseCase;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.testsupport.ComponentTree;
+import org.apolenkov.application.testsupport.TestUi;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.apolenkov.application.views.shared.utils.NotificationHelper;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("Deck deletion dialogs")
 class DeckDeleteDialogTest {
@@ -39,11 +38,13 @@ class DeckDeleteDialogTest {
     private final CardUseCase cardUseCase = mock(CardUseCase.class);
     private final Deck deck = new Deck(DECK_ID, 7L, "Verbs", null);
     private final AtomicBoolean deleted = new AtomicBoolean();
+    private TestUi screen;
     private MockedStatic<NotificationHelper> notifications;
     private MockedStatic<NavigationHelper> navigation;
 
     @BeforeEach
     void setUp() {
+        screen = new TestUi();
         notifications = mockStatic(NotificationHelper.class);
         navigation = mockStatic(NavigationHelper.class);
     }
@@ -52,6 +53,7 @@ class DeckDeleteDialogTest {
     void tearDown() {
         notifications.close();
         navigation.close();
+        screen.close();
     }
 
     @Test
@@ -97,9 +99,9 @@ class DeckDeleteDialogTest {
     void complexDialogRequiresExactName() {
         final DeckComplexDeleteDialog dialog =
                 new DeckComplexDeleteDialog(deckUseCase, cardUseCase, deck, ignored -> deleted.set(true));
-        final VerticalLayout layout = ReflectionTestUtils.invokeMethod(dialog, "createDialogLayout");
-        final TextField input = ComponentTree.findAll(layout, TextField.class).getFirst();
-        final Button confirm = ComponentTree.findAll(layout, Button.class).getFirst();
+        dialog.show();
+        final TextField input = ComponentTree.findAll(dialog, TextField.class).getFirst();
+        final Button confirm = ComponentTree.findAll(dialog, Button.class).getFirst();
 
         assertThat(confirm.isEnabled()).isFalse();
         input.setValue("verbs");
@@ -108,6 +110,7 @@ class DeckDeleteDialogTest {
         assertThat(confirm.isEnabled()).isTrue();
         verify(deckUseCase, never()).deleteDeck(DECK_ID);
 
+        ComponentTree.click(confirm);
         ComponentTree.click(confirm);
 
         verify(deckUseCase).deleteDeck(DECK_ID);
@@ -122,7 +125,9 @@ class DeckDeleteDialogTest {
         ComponentTree.click(buttons.get(1));
         verify(deckUseCase, never()).deleteDeck(DECK_ID);
 
-        ComponentTree.click(buttons.get(0));
+        final Button confirm = simpleDialogButtons().getFirst();
+        ComponentTree.click(confirm);
+        ComponentTree.click(confirm);
         verify(deckUseCase).deleteDeck(DECK_ID);
         assertThat(deleted).isTrue();
     }
@@ -141,7 +146,7 @@ class DeckDeleteDialogTest {
     private List<Button> simpleDialogButtons() {
         final DeckSimpleDeleteDialog dialog =
                 new DeckSimpleDeleteDialog(deckUseCase, deck, ignored -> deleted.set(true));
-        final VerticalLayout layout = ReflectionTestUtils.invokeMethod(dialog, "createDialogLayout");
-        return ComponentTree.findAll(layout, Button.class);
+        dialog.show();
+        return ComponentTree.findAll(dialog, Button.class);
     }
 }
