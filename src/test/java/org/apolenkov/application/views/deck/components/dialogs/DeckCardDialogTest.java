@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -30,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 
 @DisplayName("Card editor")
@@ -46,7 +45,7 @@ class DeckCardDialogTest {
     @BeforeEach
     void setUp() {
         UI.setCurrent(browserTab);
-        notifications = mockStatic(NotificationHelper.class);
+        notifications = Mockito.mockStatic(NotificationHelper.class);
     }
 
     @AfterEach
@@ -68,7 +67,7 @@ class DeckCardDialogTest {
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
         assertThat(front().isInvalid()).isTrue();
         assertThat(front().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 300));
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
         front().setValue("x".repeat(300));
         back().setValue("x".repeat(301));
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
@@ -81,7 +80,7 @@ class DeckCardDialogTest {
         image().setValue("x".repeat(2049));
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
         assertThat(image().getErrorMessage()).isEqualTo(dialog.getTranslation("common.maxLength", 2048));
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
         image().setValue("x".repeat(2048));
         ComponentTree.click(button(DeckConstants.DIALOG_SAVE));
         verify(cardUseCase).saveCard(any());
@@ -134,7 +133,7 @@ class DeckCardDialogTest {
         assertThat(back().isInvalid()).isTrue();
         assertThat(dialog.isOpened()).isTrue();
         assertThat(saved).isEmpty();
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
     }
 
     @Test
@@ -212,7 +211,7 @@ class DeckCardDialogTest {
         assertThat(dialog.isOpened()).isFalse();
         assertThat(card.getFrontText()).isEqualTo("Bird");
         assertThat(saved).isEmpty();
-        verifyNoInteractions(cardUseCase);
+        Mockito.verifyNoInteractions(cardUseCase);
     }
 
     @Test
