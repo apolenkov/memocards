@@ -39,10 +39,26 @@ The ADR has to describe what the code does, so a reader does not look for reposi
 Stay on 25.3.10 until the test fixture provides a service event bus. With 25.4.0,
 all six cases in `DeckViewActionsTest` fail when `DataFetchObserver` calls
 `VaadinServiceEventBus.hasListener` because `eventBus` is null. The frontend generator
-also adds three direct dependencies. Review those packages before moving to 25.4.
+also adds three direct dependencies. Remove the Dependabot hold after reviewing
+those packages and passing all six cases, the production frontend build and
+`browserTest` on the new platform.
 
 ## PMD 7.29.0 compatibility
 
 Keep PMD at 7.29.0. With 7.30.0, `pmdTest` reports 29 violations of
 `ControlFlowInTest`. Refactor the affected tests before upgrading PMD and
-rerun `pmdTest` with the existing rules.
+rerun `pmdTest` and the complete Gradle `check` with the existing rules before
+removing the Dependabot hold.
+
+## Frontend Babel versions
+
+Top-level `devDependencies` select Babel 8. The `vaadin.devDependencies` map
+records Flow-generated versions (7.29.17); npm does not install it as a second
+set of root dependencies. The lockfile contains one `@babel/core` (8.1.3),
+required by the Babel 8 React preset and JSX plugins. Preact's signals transform
+still requires Babel 7 helper packages (`^7.27.1`), so the lock keeps their 7.x
+subtree. These are not duplicate core installations.
+
+Keep the generated map unchanged; regenerate it with a compatible Vaadin release.
+Remove an explicit Babel pin only when npm resolves the frontend without it and
+the clean Gradle check, frontend build and browser test pass.
