@@ -4,13 +4,9 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { capture, makeWork, ROOT, runMerged } from "../lib/check.ts";
+import { capture, makeWork, ROOT, runMerged, source } from "../lib/check.ts";
 
 const EXECUTABLE = 0o755;
-
-function source(path: string): string {
-  return readFileSync(join(ROOT, path), "utf8");
-}
 
 await test("production rollout sources are absent and local launch sources remain", () => {
   for (const path of [

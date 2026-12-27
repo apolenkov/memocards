@@ -33,3 +33,10 @@ The ADR has to describe what the code does, so a reader does not look for reposi
 - Mapping and paging are written by hand, so new entities cost more code than with an ORM.
 - The domain is not fully free of Spring: ports use `Pageable`, and domain events extend
   `ApplicationEvent`. Moving off Spring would need those two replaced.
+
+## Vaadin 25.3.10 compatibility
+
+Stay on 25.3.10 until the test fixture provides a service event bus. With 25.4.0,
+all six cases in `DeckViewActionsTest` fail when `DataFetchObserver` calls
+`VaadinServiceEventBus.hasListener` because `eventBus` is null. The frontend generator
+also adds three direct dependencies. Review those packages before moving to 25.4.

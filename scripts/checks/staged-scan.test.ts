@@ -9,6 +9,16 @@ import { test } from "node:test";
 const root = resolve(import.meta.dirname, "..", "..");
 const bytes = 18;
 
+function isolatedGit(cwd: string) {
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  };
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+  return { env, git };
+}
+
 for (const [setting, scenario] of [
   ["color.ui", "both"],
   ["color.diff", "file"],
@@ -17,12 +27,7 @@ for (const [setting, scenario] of [
 ] as const) {
   test(`staged scan blocks unsafe results under ${setting} and checks ${scenario}`, () => {
     const cwd = mkdtempSync(join(tmpdir(), "staged-scan-"));
-    const env = {
-      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_SYSTEM: "/dev/null",
-    };
-    const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+    const { env, git } = isolatedGit(cwd);
     const scan = (expected: number, parameters = "") => {
       const result = spawnSync(
         join(root, "node_modules/.bin/lefthook"),
@@ -64,12 +69,7 @@ for (const [setting, scenario] of [
 for (const action of ["delete file", "delete folder", "rename safely"]) {
   test(`scan accepts cleanup in index and history: ${action}`, () => {
     const cwd = mkdtempSync(join(tmpdir(), "cleanup-"));
-    const env = {
-      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_SYSTEM: "/dev/null",
-    };
-    const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+    const { git } = isolatedGit(cwd);
     try {
       git("init", "-q");
       git("config", "user.name", "Test");
