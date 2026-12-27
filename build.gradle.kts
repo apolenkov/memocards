@@ -88,7 +88,15 @@ node {
 val buildLabelDir = layout.buildDirectory.dir("generated/build-label")
 val generateBuildLabel by tasks.registering(com.github.gradle.node.task.NodeTask::class) {
     script.set(file("scripts/build-label.ts"))
-    args.set(listOf(projectDir.absolutePath, buildLabelDir.get().file("build-label.properties").asFile.absolutePath))
+    args.set(
+        listOf(
+            projectDir.absolutePath,
+            buildLabelDir
+                .get()
+                .file("build-label.properties")
+                .asFile.absolutePath,
+        ),
+    )
     outputs.dir(buildLabelDir)
     // The checkout state and build time can change independently of normal task inputs.
     outputs.upToDateWhen { false }

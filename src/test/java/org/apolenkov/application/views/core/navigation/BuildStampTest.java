@@ -29,10 +29,12 @@ class BuildStampTest {
     }
 
     @ParameterizedTest
-    @CsvSource(value = {
-        "clean|Build abcdef0 · 28 Dec 2026, 12:34 UTC",
-        "dirty|Build abcdef0 · 28 Dec 2026, 12:34 UTC (modified)"
-    }, delimiter = '|')
+    @CsvSource(
+            value = {
+                "clean|Build abcdef0 · 28 Dec 2026, 12:34 UTC",
+                "dirty|Build abcdef0 · 28 Dec 2026, 12:34 UTC (modified)"
+            },
+            delimiter = '|')
     void showsBuild(final String state, final String expected) {
         final BuildStamp stamp = screen.show(new BuildStamp(metadata(state), false));
         assertThat(stamp.getText()).isEqualTo(expected);

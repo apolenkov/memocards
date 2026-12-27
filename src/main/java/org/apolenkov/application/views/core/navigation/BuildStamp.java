@@ -16,6 +16,8 @@ import java.util.Properties;
 /** Displays the identity embedded in the application at build time. */
 public final class BuildStamp extends Span implements LocaleChangeObserver {
 
+    private static final String UNKNOWN = "unknown";
+
     private final Properties build;
     private final boolean compactOnNarrow;
 
@@ -59,8 +61,8 @@ public final class BuildStamp extends Span implements LocaleChangeObserver {
     }
 
     private void render(final Locale locale) {
-        final String sha = build.getProperty("sha", "unknown");
-        final String state = build.getProperty("state", "unknown");
+        final String sha = build.getProperty("sha", UNKNOWN);
+        final String state = build.getProperty("state", UNKNOWN);
         if (!sha.matches("[a-f0-9]{7}") || !("clean".equals(state) || "dirty".equals(state))) {
             showUnknown();
             return;
@@ -68,7 +70,7 @@ public final class BuildStamp extends Span implements LocaleChangeObserver {
         try {
             final String time = DateTimeFormatter.ofPattern("d MMM uuuu, HH:mm", locale)
                     .withZone(ZoneOffset.UTC)
-                    .format(Instant.parse(build.getProperty("builtAt", "unknown")));
+                    .format(Instant.parse(build.getProperty("builtAt", UNKNOWN)));
             final boolean dirty = "dirty".equals(state);
             final String full = getTranslation(dirty ? "main.build.dirty" : "main.build", sha, time);
             final String compact = getTranslation(dirty ? "main.build.shortDirty" : "main.build.short", sha);
