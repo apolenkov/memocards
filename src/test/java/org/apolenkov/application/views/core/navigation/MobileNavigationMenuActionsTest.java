@@ -139,9 +139,7 @@ class MobileNavigationMenuActionsTest {
         assertThat(ComponentTree.findAll(menu, Button.class)).isEqualTo(afterSignIn);
 
         menu.localeChange(null);
-        assertThat(ComponentTree.findAll(menu, Button.class))
-                .hasSize(5)
-                .doesNotContainAnyElementsOf(afterSignIn);
+        assertThat(ComponentTree.findAll(menu, Button.class)).hasSize(5).doesNotContainAnyElementsOf(afterSignIn);
         assertLearnerButtons();
     }
 

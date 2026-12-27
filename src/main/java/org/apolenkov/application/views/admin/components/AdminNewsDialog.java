@@ -9,7 +9,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.apolenkov.application.model.News;
 import org.apolenkov.application.views.admin.constants.AdminConstants;
 import org.apolenkov.application.views.shared.utils.AuthRedirectHelper;
@@ -26,15 +26,15 @@ public final class AdminNewsDialog extends Dialog {
     private final transient News news;
 
     // Callbacks
-    private final transient Consumer<NewsFormData> onSave;
+    private final transient Predicate<NewsFormData> onSave;
 
     /**
      * Creates a new AdminNewsDialog for creating or editing news.
      *
      * @param newsParam the news to edit, or null for creating new
-     * @param onSaveParam callback executed when news is saved with form data
+     * @param onSaveParam callback that returns true when the article was saved
      */
-    public AdminNewsDialog(final News newsParam, final Consumer<NewsFormData> onSaveParam) {
+    public AdminNewsDialog(final News newsParam, final Predicate<NewsFormData> onSaveParam) {
         super();
         this.news = newsParam;
         this.onSave = onSaveParam;
@@ -157,7 +157,7 @@ public final class AdminNewsDialog extends Dialog {
      * @param titleField the title field
      * @param contentField the content field
      * @param authorField the author field
-     * @return true if validation passed and callback executed
+     * @return true if the article was saved
      */
     private boolean handleSave(final TextField titleField, final TextArea contentField, final TextField authorField) {
         final String t = ValidationHelper.safeTrimToEmpty(titleField.getValue());
@@ -172,13 +172,9 @@ public final class AdminNewsDialog extends Dialog {
             return false;
         }
 
-        if (onSave != null) {
-            final Long newsId = news != null ? news.getId() : null;
-            final String author = ValidationHelper.safeTrimToEmpty(authorField.getValue());
-            onSave.accept(new NewsFormData(newsId, t, c, author));
-        }
-
-        return true;
+        final Long newsId = news != null ? news.getId() : null;
+        final String author = ValidationHelper.safeTrimToEmpty(authorField.getValue());
+        return onSave != null && onSave.test(new NewsFormData(newsId, t, c, author));
     }
 
     /**

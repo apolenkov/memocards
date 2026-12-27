@@ -77,7 +77,8 @@ class PracticeEndingsTest {
         final PracticeView view = practice.open(List.of(FIRST), "practice/5");
         answer(view, PracticeConstants.PRACTICE_KNOW_KEY);
 
-        final PracticeActions actions = ComponentTree.findAll(view, PracticeActions.class).getFirst();
+        final PracticeActions actions =
+                ComponentTree.findAll(view, PracticeActions.class).getFirst();
         assertThat(actions.isVisible()).isTrue();
         screen.click(actions, PracticeConstants.PRACTICE_BACK_TO_DECKS_KEY);
 
@@ -90,7 +91,8 @@ class PracticeEndingsTest {
         final PracticeView view = practice.open(List.of(FIRST), "practice/5");
         answer(view, PracticeConstants.PRACTICE_KNOW_KEY);
 
-        final PracticeActions actions = ComponentTree.findAll(view, PracticeActions.class).getFirst();
+        final PracticeActions actions =
+                ComponentTree.findAll(view, PracticeActions.class).getFirst();
         assertThat(actions.isVisible()).isTrue();
         screen.click(actions, PracticeConstants.PRACTICE_BACK_TO_DECK_KEY);
 

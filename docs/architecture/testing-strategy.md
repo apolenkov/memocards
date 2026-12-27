@@ -53,7 +53,7 @@ Repeat the changed pages on a narrow screen and in the other two languages, and 
 Two tasks fail the build on unit tests: `jacocoTestCoverageVerification` gates the `domain`, `model` and
 `service` packages, and `jacocoAllClassesCoverageVerification` gates all main classes, counting untested classes
 as zero. The active line, branch and method floors are defined in [build.gradle.kts](../../build.gradle.kts).
-The last verified unit-test measurement was 63.25% of lines, 49.77% of branches and 65.76% of methods across
+The last verified unit-test measurement was 70.47% of lines, 55.06% of branches and 73.00% of methods across
 all main classes; for the business core, 77.91% of lines, 73.84% of branches and 83.99% of methods.
 Raise the floors after measuring the new coverage.
 

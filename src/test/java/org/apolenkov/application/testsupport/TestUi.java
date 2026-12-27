@@ -34,6 +34,9 @@ import org.mockito.Answers;
  */
 public final class TestUi implements AutoCloseable {
 
+    // CurrentInstance holds weak references. Keep both wrappers alive for the whole test.
+    private final VaadinServletRequest vaadinRequest = mock(VaadinServletRequest.class);
+    private final VaadinServletResponse vaadinResponse = mock(VaadinServletResponse.class);
     private final RecordingUi recorder = new RecordingUi();
     private final VaadinSession session = mock(VaadinSession.class, Answers.RETURNS_DEEP_STUBS);
 
@@ -160,9 +163,7 @@ public final class TestUi implements AutoCloseable {
      * @param response servlet response
      */
     public void serve(final HttpServletRequest request, final HttpServletResponse response) {
-        final VaadinServletRequest vaadinRequest = mock(VaadinServletRequest.class);
         when(vaadinRequest.getHttpServletRequest()).thenReturn(request);
-        final VaadinServletResponse vaadinResponse = mock(VaadinServletResponse.class);
         when(vaadinResponse.getHttpServletResponse()).thenReturn(response);
         CurrentInstance.set(VaadinRequest.class, vaadinRequest);
         CurrentInstance.set(VaadinResponse.class, vaadinResponse);

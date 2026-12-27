@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +15,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import org.apolenkov.application.config.ui.UIConfig;
 import org.apolenkov.application.domain.usecase.NewsUseCase;
@@ -87,7 +88,7 @@ class AdminNewsEditingTest {
         assertThat(content(dialog).isInvalid()).isTrue();
 
         assertThat(dialog.isOpened()).isTrue();
-        verify(newsUseCase, never()).createNews(any(), any(), any());
+        verify(newsUseCase, times(0)).createNews(any(), any(), any());
 
         screen.click(dialog, AdminConstants.COMMON_CANCEL_KEY);
         assertThat(dialog.isOpened()).isFalse();
@@ -112,7 +113,7 @@ class AdminNewsEditingTest {
     @DisplayName("An article is deleted after the confirmation, and the list is loaded again")
     void deletesArticle() {
         final Dialog dialog = open(AdminConstants.COMMON_DELETE_KEY);
-        verify(newsUseCase, never()).deleteNews(anyLong());
+        verify(newsUseCase, times(0)).deleteNews(anyLong());
         when(newsUseCase.getAllNews()).thenReturn(List.of());
 
         screen.click(dialog, AdminConstants.DIALOG_CONFIRM_KEY);
@@ -123,28 +124,70 @@ class AdminNewsEditingTest {
     }
 
     @Test
-    @DisplayName("Every failure is shown with its reason")
-    void showsFailures() {
-        final RuntimeException failure = new IllegalStateException("No connection");
-        doThrow(failure).when(newsUseCase).createNews(any(), any(), any());
-        doThrow(failure).when(newsUseCase).updateNews(anyLong(), any(), any(), any());
-        doThrow(failure).when(newsUseCase).deleteNews(anyLong());
+    @DisplayName("A failed creation keeps the draft for a second save")
+    void retriesCreation() {
+        doThrow(new IllegalStateException("No connection"))
+                .doNothing()
+                .when(newsUseCase)
+                .createNews(any(), any(), any());
+        retrySave(
+                AdminConstants.ADMIN_NEWS_ADD_KEY,
+                AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY,
+                AdminConstants.ADMIN_NEWS_CREATED_KEY);
+        verify(newsUseCase, times(2)).createNews("Weekly digest", "What is new", "Editor");
+    }
 
-        final Dialog create = open(AdminConstants.ADMIN_NEWS_ADD_KEY);
-        title(create).setValue("Weekly digest");
-        content(create).setValue("What is new");
-        screen.click(create, AdminConstants.DIALOG_SAVE_KEY);
-        screen.click(open(AdminConstants.COMMON_EDIT_KEY), AdminConstants.DIALOG_SAVE_KEY);
+    @Test
+    @DisplayName("A failed update keeps the changes for a second save")
+    void retriesUpdate() {
+        doThrow(new IllegalStateException("No connection"))
+                .doNothing()
+                .when(newsUseCase)
+                .updateNews(anyLong(), any(), any(), any());
+        retrySave(
+                AdminConstants.COMMON_EDIT_KEY,
+                AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY,
+                AdminConstants.ADMIN_NEWS_UPDATED_KEY);
+        verify(newsUseCase, times(2)).updateNews(3L, "Weekly digest", "What is new", "Editor");
+    }
+
+    private void retrySave(final String button, final String error, final String success) {
+        final Dialog dialog = open(button);
+        final List<Boolean> changes = new ArrayList<>();
+        dialog.addOpenedChangeListener(event -> changes.add(event.isOpened()));
+        title(dialog).setValue(" Weekly digest ");
+        content(dialog).setValue(" What is new ");
+        final TextField author = ComponentTree.findAll(dialog, TextField.class).getLast();
+        author.setValue(" Editor ");
+
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+
+        final String reason = screen.text(error, "No connection");
+        assertThat(screen.notifications()).containsExactly(reason);
+        assertThat(dialog.isOpened()).isTrue();
+        assertThat(changes).isEmpty();
+        assertThat(title(dialog).getValue()).isEqualTo(" Weekly digest ");
+        assertThat(content(dialog).getValue()).isEqualTo(" What is new ");
+        assertThat(author.getValue()).isEqualTo(" Editor ");
+        verify(newsUseCase).getAllNews();
+
+        screen.click(dialog, AdminConstants.DIALOG_SAVE_KEY);
+
+        assertThat(dialog.isOpened()).isFalse();
+        assertThat(changes).containsExactly(false);
+        assertThat(screen.notifications()).containsExactly(reason, screen.text(success));
+        verify(newsUseCase, times(2)).getAllNews();
+    }
+
+    @Test
+    @DisplayName("A failed deletion shows the reason")
+    void showsDeletionFailure() {
+        doThrow(new IllegalStateException("No connection")).when(newsUseCase).deleteNews(anyLong());
         screen.click(open(AdminConstants.COMMON_DELETE_KEY), AdminConstants.DIALOG_CONFIRM_KEY);
 
-        verify(newsUseCase).createNews("Weekly digest", "What is new", "editor@example.com");
-        verify(newsUseCase).updateNews(3L, "Release notes", "Body", "Ann");
         verify(newsUseCase).deleteNews(3L);
         assertThat(screen.notifications())
-                .containsExactly(
-                        screen.text(AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY, "No connection"),
-                        screen.text(AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY, "No connection"),
-                        screen.text(AdminConstants.ADMIN_NEWS_ERROR_DELETE_KEY, "No connection"));
+                .containsExactly(screen.text(AdminConstants.ADMIN_NEWS_ERROR_DELETE_KEY, "No connection"));
     }
 
     @Test
@@ -159,9 +202,8 @@ class AdminNewsEditingTest {
 
     private Dialog open(final String button) {
         screen.click(view, button);
-        final List<Dialog> opened = screen.all(Dialog.class).stream()
-                .filter(Dialog::isOpened)
-                .toList();
+        final List<Dialog> opened =
+                screen.all(Dialog.class).stream().filter(Dialog::isOpened).toList();
         assertThat(opened).hasSize(1);
         return opened.getFirst();
     }

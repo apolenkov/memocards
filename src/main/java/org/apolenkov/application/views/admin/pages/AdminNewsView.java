@@ -112,47 +112,26 @@ public class AdminNewsView extends BaseView implements AfterNavigationObserver {
      */
     private void showNewsDialog(final News news) {
         final AdminNewsDialog dialog = new AdminNewsDialog(news, formData -> {
-            if (formData.id() == null) {
-                createNews(formData.title(), formData.content(), formData.author());
-            } else {
-                updateNews(formData.id(), formData.title(), formData.content(), formData.author());
+            final boolean creating = formData.id() == null;
+            try {
+                if (creating) {
+                    newsUseCase.createNews(formData.title(), formData.content(), formData.author());
+                } else {
+                    newsUseCase.updateNews(formData.id(), formData.title(), formData.content(), formData.author());
+                }
+            } catch (RuntimeException e) {
+                final String errorKey = creating
+                        ? AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY
+                        : AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY;
+                NotificationHelper.showError(getTranslation(errorKey, e.getMessage()));
+                return false;
             }
+            NotificationHelper.showSuccess(getTranslation(
+                    creating ? AdminConstants.ADMIN_NEWS_CREATED_KEY : AdminConstants.ADMIN_NEWS_UPDATED_KEY));
             refreshNews("");
+            return true;
         });
         dialog.open();
-    }
-
-    /**
-     * Creates new news article.
-     *
-     * @param title the title of the news article
-     * @param content the content of the news article
-     * @param author the author of the news article
-     */
-    private void createNews(final String title, final String content, final String author) {
-        try {
-            newsUseCase.createNews(title, content, author);
-            NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_CREATED_KEY));
-        } catch (RuntimeException e) {
-            NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_CREATE_KEY, e.getMessage()));
-        }
-    }
-
-    /**
-     * Updates existing news article.
-     *
-     * @param id the identifier of the news article to update
-     * @param title the new title for the news article
-     * @param content the new content for the news article
-     * @param author the new author for the news article
-     */
-    private void updateNews(final long id, final String title, final String content, final String author) {
-        try {
-            newsUseCase.updateNews(id, title, content, author);
-            NotificationHelper.showSuccess(getTranslation(AdminConstants.ADMIN_NEWS_UPDATED_KEY));
-        } catch (RuntimeException e) {
-            NotificationHelper.showError(getTranslation(AdminConstants.ADMIN_NEWS_ERROR_UPDATE_KEY, e.getMessage()));
-        }
     }
 
     /**

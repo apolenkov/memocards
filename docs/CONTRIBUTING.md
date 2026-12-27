@@ -33,6 +33,9 @@ make dev              # the application with the dev profile
 npm run check                # TypeScript scripts, stylesheets and local YAML checks
 ```
 
+With Chromium already installed, `./gradlew browserTest` took 20–40 seconds locally. The first run also downloads
+Chromium if needed.
+
 ## Bugs and ideas
 
 Open an [issue](https://github.com/apolenkov/memocards/issues); questions go there too. Look for a similar issue first.
