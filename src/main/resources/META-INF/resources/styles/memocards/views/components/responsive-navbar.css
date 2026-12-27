@@ -1,24 +1,39 @@
 /* Responsive Navbar Styles - Desktop/Mobile Visibility Control */
 
-/* Shared navigation and its build identity */
-.navbar-with-build-label {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    width: 100%;
-    min-width: 0;
-    padding: 0;
-}
-
+/* Build identity uses the existing navigation row rather than a second bar. */
 .build-label {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-    padding: 0 var(--lumo-space-s);
     color: var(--lumo-secondary-text-color);
     font-size: var(--lumo-font-size-xs);
-    box-sizing: border-box;
-    overflow-wrap: anywhere;
+}
+
+.build-label-desktop {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.build-label-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+}
+
+@media (min-width: 1200px) {
+    .build-label-full {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+        overflow: visible;
+    }
+
+    .build-label-short {
+        display: none;
+    }
 }
 
 /* ==================== Desktop Navbar (≥768px) ==================== */
@@ -63,6 +78,11 @@
     display: flex;
     align-items: center;
     gap: var(--lumo-space-s);
+    min-width: 0;
+}
+
+.main-layout__right > :not(.build-label) {
+    flex-shrink: 0;
 }
 
 /* ==================== Mobile Navbar (<768px) ==================== */

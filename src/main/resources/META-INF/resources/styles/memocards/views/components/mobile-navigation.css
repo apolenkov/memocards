@@ -9,6 +9,15 @@
     box-shadow: var(--lumo-box-shadow-m);
 }
 
+.mobile-nav-menu > .build-label {
+    flex: 0 0 auto;
+    max-width: 100%;
+    margin-top: auto;
+    padding: var(--lumo-space-s) var(--lumo-space-m);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+
 /* ==================== Header Section ==================== */
 .mobile-nav__header {
     display: flex;

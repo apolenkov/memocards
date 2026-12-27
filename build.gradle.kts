@@ -96,6 +96,13 @@ val generateBuildLabel by tasks.registering(com.github.gradle.node.task.NodeTask
 sourceSets["main"].resources.srcDir(buildLabelDir)
 tasks.processResources { dependsOn(generateBuildLabel) }
 
+normalization {
+    runtimeClasspath {
+        // The identity is display-only; test behavior does not depend on the build instant.
+        ignore("build-label.properties")
+    }
+}
+
 extensions.configure<DependencyManagementExtension> {
     dependencies {
         dependency("com.google.errorprone:error_prone_annotations:${providers.gradleProperty("errorProneAnnotationsVersion").get()}")

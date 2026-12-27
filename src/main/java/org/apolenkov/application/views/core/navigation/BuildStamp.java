@@ -1,4 +1,4 @@
-package org.apolenkov.application.views.core.layout;
+package org.apolenkov.application.views.core.navigation;
 
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.html.Span;
@@ -14,17 +14,32 @@ import java.util.Locale;
 import java.util.Properties;
 
 /** Displays the identity embedded in the application at build time. */
-final class BuildStamp extends Span implements LocaleChangeObserver {
+public final class BuildStamp extends Span implements LocaleChangeObserver {
 
     private final Properties build;
+    private final boolean compactOnNarrow;
 
-    BuildStamp() {
-        this(load());
+    /** Creates the full label used at the bottom of the mobile menu. */
+    public BuildStamp() {
+        this(load(), false);
     }
 
-    BuildStamp(final Properties metadata) {
+    /**
+     * Creates a label that fits in the desktop navigation beside the language picker.
+     *
+     * @return desktop build identity
+     */
+    public static BuildStamp desktop() {
+        return new BuildStamp(load(), true);
+    }
+
+    BuildStamp(final Properties metadata, final boolean compact) {
         build = metadata;
+        compactOnNarrow = compact;
         addClassName("build-label");
+        if (compact) {
+            addClassName("build-label-desktop");
+        }
     }
 
     @Override
@@ -47,16 +62,39 @@ final class BuildStamp extends Span implements LocaleChangeObserver {
         final String sha = build.getProperty("sha", "unknown");
         final String state = build.getProperty("state", "unknown");
         if (!sha.matches("[a-f0-9]{7}") || !("clean".equals(state) || "dirty".equals(state))) {
-            setText(getTranslation("main.build.unknown"));
+            showUnknown();
             return;
         }
         try {
             final String time = DateTimeFormatter.ofPattern("d MMM uuuu, HH:mm", locale)
                     .withZone(ZoneOffset.UTC)
                     .format(Instant.parse(build.getProperty("builtAt", "unknown")));
-            setText(getTranslation("dirty".equals(state) ? "main.build.dirty" : "main.build", sha, time));
+            final boolean dirty = "dirty".equals(state);
+            final String full = getTranslation(dirty ? "main.build.dirty" : "main.build", sha, time);
+            final String compact = getTranslation(dirty ? "main.build.shortDirty" : "main.build.short", sha);
+            showLabel(full, compact);
         } catch (DateTimeParseException ex) {
-            setText(getTranslation("main.build.unknown"));
+            showUnknown();
+        }
+    }
+
+    private void showUnknown() {
+        final String unknown = getTranslation("main.build.unknown");
+        showLabel(unknown, unknown);
+    }
+
+    private void showLabel(final String full, final String compact) {
+        getElement().setAttribute("title", full);
+        if (compactOnNarrow) {
+            removeAll();
+            final Span fullLabel = new Span(full);
+            fullLabel.addClassName("build-label-full");
+            final Span shortLabel = new Span(compact);
+            shortLabel.addClassName("build-label-short");
+            shortLabel.getElement().setAttribute("aria-hidden", "true");
+            add(fullLabel, shortLabel);
+        } else {
+            setText(full);
         }
     }
 

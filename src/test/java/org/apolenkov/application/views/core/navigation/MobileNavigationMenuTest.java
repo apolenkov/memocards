@@ -91,6 +91,15 @@ class MobileNavigationMenuTest {
     }
 
     @Test
+    void buildIdentityStaysAtTheBottomAfterRefreshingTheMenu() {
+        menu.refreshMenu();
+        menu.refreshMenu();
+
+        assertThat(ComponentTree.findAll(menu, BuildStamp.class)).hasSize(1);
+        assertThat(menu.getChildren().toList().getLast()).isInstanceOf(BuildStamp.class);
+    }
+
+    @Test
     void learnerCanOpenDecksAndStatistics() {
         final Authentication learner = mock(Authentication.class);
         when(authService.getCurrentAuthentication()).thenReturn(learner);
