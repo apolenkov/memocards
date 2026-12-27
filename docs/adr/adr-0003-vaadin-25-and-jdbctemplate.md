@@ -40,3 +40,9 @@ Stay on 25.3.10 until the test fixture provides a service event bus. With 25.4.0
 all six cases in `DeckViewActionsTest` fail when `DataFetchObserver` calls
 `VaadinServiceEventBus.hasListener` because `eventBus` is null. The frontend generator
 also adds three direct dependencies. Review those packages before moving to 25.4.
+
+## PMD 7.29.0 compatibility
+
+Keep PMD at 7.29.0. With 7.30.0, `pmdTest` reports 29 violations of
+`ControlFlowInTest`. Refactor the affected tests before upgrading PMD and
+rerun `pmdTest` with the existing rules.
