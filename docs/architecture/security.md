@@ -107,7 +107,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Dependencies
 
-- Dependabot opens update pull requests on the 1st and the 15th of each month for Gradle, npm, GitHub Actions and Docker Compose images.
+- Dependabot opens update pull requests on the 1st of each month for Gradle, npm, GitHub Actions and Docker Compose images.
 - The Security Audit workflow runs OSV-Scanner over the libraries the application ships (a Gradle lock file of the production runtime classpath) and `package-lock.json`. It starts once a week and by hand; a known vulnerability in a library fails the run. Trivy scans an archive of the image built locally in the runner; HIGH or CRITICAL findings fail the run. No remote release image is published.
 - The CodeQL workflow looks for bugs and security flaws in the Java and TypeScript code once a week.
 
