@@ -34,7 +34,7 @@ The page adds no decision of its own and does not say who typed a given line. Se
 | Decision | Recorded in | Reason or cost as written there |
 |----------|-------------|---------------------------------|
 | Every third-party GitHub Action is pinned to a commit SHA; values from a pull request go through `env`, not into the script text | commit `e4dfc81` (#2) | Commit message: a fork controls the branch name. |
-| Dependabot runs on the 1st and the 15th of each month; all version updates, Docker Compose images included, land in one grouped pull request per run, and security updates are grouped per ecosystem | commits `0820c42` (#5), `b41ad4a` (#15, adds the Docker Compose entry) and `e03195e` (schedule on the 1st and the 15th) | Not recorded |
+| Dependabot runs on the 1st of each month; all version updates, Docker Compose images included, land in one grouped pull request per run, and security updates are grouped per ecosystem | commits `0820c42` (#5), `b41ad4a` (#15, adds the Docker Compose entry) and `e03195e` (earlier schedule); current [Dependabot configuration](../../.github/dependabot.yml) | Not recorded |
 | MIT license | commits `faf7a6f` (#1) and `e4dfc81` (#2) | Not recorded |
 | Unit tests have separate coverage gates for the business core and all main classes; untested classes count as zero | [build.gradle.kts](../../build.gradle.kts); [testing strategy](testing-strategy.md#coverage-gate) | "The floor is raised as coverage grows." |
 | The learner flow has a browser test in the pre-merge verification; other UI flows are checked by hand on `make demo` | [testing-strategy.md](testing-strategy.md) (Layers) | Not recorded |

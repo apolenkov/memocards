@@ -1,15 +1,12 @@
 // Regression checks for the local demo and database readiness. Only fake Docker is used.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { makeWork, ROOT, runMerged } from "../lib/check.ts";
+import { makeWork, ROOT, runMerged, source } from "../lib/check.ts";
 
 const EXECUTABLE = 0o755;
-function source(path: string): string {
-  return readFileSync(join(ROOT, path), "utf8");
-}
 
 await test("both local launch paths use the shared bounded database readiness check", () => {
   assert.match(source("Makefile"), /node scripts\/wait-postgres\.ts/);
@@ -72,14 +69,18 @@ await test("make start stops when the database container has stopped", async () 
   assert.doesNotMatch(result.out, /PostgreSQL is ready/);
 });
 
-await test("make start stops at the readiness deadline even when the container is running", async () => {
+async function assertReadinessDeadline(env: NodeJS.ProcessEnv): Promise<void> {
   const work = readinessWork();
   const result = await readiness(work, {
-    FAKE_RUNNING: "postgres",
+    ...env,
     NODE_OPTIONS: `--import=${join(work, "clock.mjs")}`,
   });
   assert.notEqual(result.rc, 0);
   assert.match(result.out, /did not become ready within 90 seconds/);
+}
+
+await test("make start stops at the readiness deadline even when the container is running", async () => {
+  await assertReadinessDeadline({ FAKE_RUNNING: "postgres" });
 });
 
 await test("make start still succeeds when the database answers", async () => {
@@ -95,13 +96,7 @@ await test("make start waits for docker that needs seconds to answer", async () 
 });
 
 await test("make start does not take a failed container listing for a stopped container", async () => {
-  const work = readinessWork();
-  const result = await readiness(work, {
-    FAKE_PS_STATUS: "1",
-    NODE_OPTIONS: `--import=${join(work, "clock.mjs")}`,
-  });
-  assert.notEqual(result.rc, 0);
-  assert.match(result.out, /did not become ready within 90 seconds/);
+  await assertReadinessDeadline({ FAKE_PS_STATUS: "1" });
 });
 
 await test("make start reports the deadline when listing finishes at the deadline", async () => {

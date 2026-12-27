@@ -23,6 +23,10 @@ import { delimiter, join, resolve } from "node:path";
 
 export const ROOT = resolve(import.meta.dirname, "../..");
 
+export function source(path: string): string {
+  return readFileSync(join(ROOT, path), "utf8");
+}
+
 const SHARED_BUFFER_BYTES = 4;
 const WRITE_RETRY_WAIT_MS = 5;
 const EXIT_COMMAND_NOT_FOUND = 127;
