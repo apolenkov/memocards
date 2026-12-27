@@ -8,9 +8,12 @@ import { makeWork, ROOT } from "../lib/check.ts";
 
 const SHORT_SHA_LENGTH = 7;
 const UNKNOWN = "sha=unknown\nbuiltAt=unknown\nstate=unknown\n";
+const fixtureEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+);
 
 function git(root: string, ...args: string[]): string {
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", env: fixtureEnv }).trim();
 }
 
 function fixture(): { work: string; root: string; sha: string } {
@@ -87,4 +90,17 @@ await test("a source archive without its own Git checkout uses the honest fallba
 await test("a checkout without the Git executable still generates the fallback", () => {
   const { work, root } = fixture();
   assert.equal(build(root, work, { ...process.env, PATH: work }), UNKNOWN);
+});
+
+await test("inherited Git context cannot replace the source checkout metadata", () => {
+  const { work, root, sha } = fixture();
+  const other = fixture();
+  writeFileSync(join(other.root, "sample.txt"), "different checkout");
+  const text = build(root, work, {
+    ...process.env,
+    GIT_DIR: join(other.root, ".git"),
+    GIT_WORK_TREE: other.root,
+  });
+  assert.ok(text.startsWith(`sha=${sha}\n`));
+  assert.ok(text.endsWith("state=clean\n"));
 });
