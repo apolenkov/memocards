@@ -46,6 +46,7 @@ class DeckFormDialogsTest {
         ComponentTree.click(button(dialog, DeckConstants.DIALOG_CREATE));
 
         assertThat(title(dialog).isInvalid()).isTrue();
+        assertThat(title(dialog).getErrorMessage()).isEqualTo(dialog.getTranslation(DeckConstants.HOME_ENTER_TITLE));
         assertThat(completed).isEmpty();
         verifyNoInteractions(deckUseCase, userUseCase);
     }
@@ -72,6 +73,26 @@ class DeckFormDialogsTest {
             notifications.verify(
                     () -> NotificationHelper.showSuccessBottom(dialog.getTranslation(DeckConstants.HOME_DECK_CREATED)));
             navigation.verify(() -> NavigationHelper.navigateToDeck(DECK_ID));
+        }
+    }
+
+    @Test
+    @DisplayName("A failed create preserves the exact save error and does not navigate")
+    void failedCreateDoesNotNavigate() {
+        when(userUseCase.getCurrentUser()).thenReturn(new User(USER_ID, "learner@example.com", "Learner"));
+        when(deckUseCase.saveDeck(any())).thenThrow(new IllegalStateException("No connection"));
+        final CreateDeckDialog dialog = createDialog();
+        title(dialog).setValue("Animals");
+
+        try (MockedStatic<NotificationHelper> notifications = mockStatic(NotificationHelper.class);
+                MockedStatic<NavigationHelper> navigation = mockStatic(NavigationHelper.class)) {
+            ComponentTree.click(button(dialog, DeckConstants.DIALOG_CREATE));
+
+            verify(deckUseCase).saveDeck(any());
+            notifications.verify(() -> NotificationHelper.showError("No connection"));
+            notifications.verifyNoMoreInteractions();
+            navigation.verifyNoInteractions();
+            assertThat(completed).isEmpty();
         }
     }
 

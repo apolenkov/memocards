@@ -144,10 +144,9 @@ The full local check list is in [Pull requests](docs/CONTRIBUTING.md#pull-reques
 - After five failed logins within 15 minutes from one address (an IPv4 address or an IPv6 /64) the application logs an
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
-- Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 63% of lines,
-  67% of branches and 78% of methods; a second gate keeps all main classes at 62% of lines,
-  48% of branches and 64% of methods, counting untested classes as zero.
-  Unit tests cover 63.25% of lines, 49.77% of branches and 65.76% of methods across all main classes.
+- Test coverage is uneven: the unit-test gates cover the business core and all main classes, counting untested
+  classes as zero. See the current thresholds in [build.gradle.kts](build.gradle.kts) and measured coverage in
+  the [testing strategy](docs/architecture/testing-strategy.md#coverage-gate).
   Server-side Vaadin tests cover deck and card actions, practice progress and navigation.
   One browser scenario covers sign-in, a due-card session and its persisted result;
   other UI flows still need manual checks.
