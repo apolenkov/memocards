@@ -41,7 +41,13 @@ public final class NameSamples {
                 Arguments.of("\u3164Ann\u2800", "Ann"),
                 Arguments.of("A".repeat(120), "A".repeat(120)),
                 Arguments.of(RARE_LETTER.repeat(2), RARE_LETTER.repeat(2)),
-                Arguments.of(RARE_LETTER.repeat(120), RARE_LETTER.repeat(120)));
+                Arguments.of(RARE_LETTER.repeat(120), RARE_LETTER.repeat(120)),
+                // Unassigned code points and U+034F go from the edges and do not count there
+                Arguments.of("\u2065Ann\uFFF0", "Ann"),
+                Arguments.of("\u034F" + "A".repeat(120), "A".repeat(120)),
+                Arguments.of("A".repeat(120) + "\u034F", "A".repeat(120)),
+                // U+034F between Hebrew points inside a word
+                Arguments.of("\u05D0\u05B7\u034F\u05B0\u05D1", "\u05D0\u05B7\u034F\u05B0\u05D1"));
     }
 
     /**
@@ -72,6 +78,11 @@ public final class NameSamples {
                 Arguments.of("A\u200B", SHORT),
                 Arguments.of(RARE_LETTER, SHORT),
                 Arguments.of("A".repeat(121), LONG),
-                Arguments.of(RARE_LETTER.repeat(121), LONG));
+                Arguments.of(RARE_LETTER.repeat(121), LONG),
+                Arguments.of("\u2065\u2065", MISSING),
+                Arguments.of("\uFFF0\uFFF0", MISSING),
+                Arguments.of("\uDB40\uDC00\uDB40\uDC00", MISSING),
+                Arguments.of("\u034FA", SHORT),
+                Arguments.of("A\u034F", SHORT));
     }
 }

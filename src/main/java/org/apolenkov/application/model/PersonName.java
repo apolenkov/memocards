@@ -9,8 +9,8 @@ import org.apolenkov.application.domain.constants.BusinessConstants;
  */
 public final class PersonName {
 
-    /** Characters that Unicode calls letters or symbols although nothing is drawn: Hangul fillers and blank Braille. */
-    private static final String BLANK_LETTERS = "\u115F\u1160\u3164\uFFA0\u2800";
+    /** Letters, a symbol and a mark that draw nothing: Hangul fillers, blank Braille and the grapheme joiner. */
+    private static final String BLANK_SYMBOLS = "\u115F\u1160\u3164\uFFA0\u2800\u034F";
 
     /** Why a name is refused. */
     public enum Problem {
@@ -73,8 +73,9 @@ public final class PersonName {
         return Character.isWhitespace(symbol)
                 || Character.isSpaceChar(symbol)
                 || Character.getType(symbol) == Character.FORMAT
+                || Character.getType(symbol) == Character.UNASSIGNED
                 || isControl(symbol)
-                || BLANK_LETTERS.indexOf(symbol) >= 0;
+                || BLANK_SYMBOLS.indexOf(symbol) >= 0;
     }
 
     // An accent or a vowel point needs a letter to stand on
