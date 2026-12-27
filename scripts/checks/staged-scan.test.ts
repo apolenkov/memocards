@@ -61,6 +61,36 @@ for (const [setting, scenario] of [
   });
 }
 
+for (const action of ["delete file", "delete folder", "rename safely"]) {
+  test(`scan accepts cleanup in index and history: ${action}`, () => {
+    const cwd = mkdtempSync(join(tmpdir(), "cleanup-"));
+    const env = {
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+    };
+    const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+    try {
+      git("init", "-q");
+      git("config", "user.name", "Test");
+      git("config", "user.email", "test@example.org");
+      const marker = ["gh", "p_", randomBytes(bytes).toString("hex")].join("");
+      const folder = action === "delete folder";
+      if (folder) mkdirSync(join(cwd, marker));
+      writeFileSync(join(cwd, folder ? `${marker}/notes.txt` : marker), "public\n");
+      git("add", ".");
+      git("commit", "-qm", "base");
+      if (action === "rename safely") git("mv", marker, "ordinary.txt");
+      else git("rm", "-qr", marker);
+      checkRange(cwd, "--staged", "");
+      git("commit", "-qm", "cleanup");
+      checkRange(cwd, "--log-opts=HEAD~1..HEAD", "");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+}
+
 function fileSample(scenario: string, marker: string): { name: string; content: string } {
   return {
     name: scenario === "folder" ? `${marker}/notes.txt` : `${marker}.txt`,

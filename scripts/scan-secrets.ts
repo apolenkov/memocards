@@ -11,10 +11,14 @@ function checkNames(): number {
   const command = args.includes("--staged")
     ? ["diff", "--staged"]
     : ["log", "--format=", "--root", "-m", ...range.split(" ")];
-  const names = spawnSync("git", [...command, "--name-only", "--no-renames", "-z"], {
-    maxBuffer: REPORT_LIMIT,
-    encoding: "utf8",
-  });
+  const names = spawnSync(
+    "git",
+    [...command, "--diff-filter=d", "--name-only", "--no-renames", "-z"],
+    {
+      maxBuffer: REPORT_LIMIT,
+      encoding: "utf8",
+    },
+  );
   if (names.error || names.status !== 0 || names.stderr.length > 0)
     return fail("Git scan failed: stderr is not empty or file names unavailable.");
   const result = spawnSync("/usr/bin/env", ["gitleaks", "stdin", "--no-banner", "--redact=100"], {
