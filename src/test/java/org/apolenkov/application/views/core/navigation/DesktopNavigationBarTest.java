@@ -2,13 +2,20 @@ package org.apolenkov.application.views.core.navigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import com.vaadin.flow.component.button.Button;
+import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
+import org.apolenkov.application.testsupport.ComponentTree;
+import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.apolenkov.application.views.practice.components.PracticeSettingsComponents;
+import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.security.core.Authentication;
 
 /**
@@ -82,5 +89,37 @@ class DesktopNavigationBarTest {
 
         // Component should be ready for operations in both states
         assertThat(navbar.getChildren().count()).isZero();
+    }
+
+    @Test
+    void learnerCanOpenDecksAndStatistics() {
+        final Authentication learner = mock(Authentication.class);
+        when(authService.getCurrentAuthentication()).thenReturn(learner);
+        when(authService.isAuthenticated(learner)).thenReturn(true);
+        when(authService.hasUserRole(learner)).thenReturn(true);
+        when(authService.getUserDisplayName(learner)).thenReturn("Learner");
+
+        navbar.refreshMenu();
+
+        final Button decks = menuButton(CoreConstants.NAV_DECKS_TEST_ID);
+        final Button stats = menuButton(CoreConstants.NAV_STATS_TEST_ID);
+        final Button settings = menuButton(CoreConstants.NAV_SETTINGS_TEST_ID);
+        assertThat(decks.getText()).isEqualTo(navbar.getTranslation(CoreConstants.MAIN_DECKS_KEY));
+        assertThat(stats.getText()).isEqualTo(navbar.getTranslation(CoreConstants.MAIN_STATS_KEY));
+        assertThat(settings.getText()).isEqualTo(navbar.getTranslation(CoreConstants.MAIN_SETTINGS_KEY));
+        try (MockedStatic<NavigationHelper> navigation = mockStatic(NavigationHelper.class)) {
+            ComponentTree.click(decks);
+            ComponentTree.click(stats);
+
+            navigation.verify(() -> NavigationHelper.navigateTo(RouteConstants.ROOT_PATH + RouteConstants.DECKS_ROUTE));
+            navigation.verify(() -> NavigationHelper.navigateTo(RouteConstants.ROOT_PATH + RouteConstants.STATS_ROUTE));
+        }
+    }
+
+    private Button menuButton(final String testId) {
+        return ComponentTree.findAll(navbar, Button.class).stream()
+                .filter(button -> testId.equals(button.getElement().getAttribute(CoreConstants.DATA_TEST_ID_ATTRIBUTE)))
+                .findFirst()
+                .orElseThrow();
     }
 }

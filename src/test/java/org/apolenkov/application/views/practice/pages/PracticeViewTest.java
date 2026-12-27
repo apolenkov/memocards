@@ -14,10 +14,11 @@ import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.Location;
+import java.time.Instant;
 import java.util.List;
-import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
+import org.apolenkov.application.service.practice.PracticeSession;
 import org.apolenkov.application.service.practice.PracticeSessionManager;
 import org.apolenkov.application.service.practice.PracticeSessionService;
 import org.apolenkov.application.testsupport.ComponentTree;
@@ -131,13 +132,37 @@ class PracticeViewTest {
                 .isFalse();
         assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_HARD_KEY)))
                 .isFalse();
-        verify(sessionService).recordSession(assertArg((SessionStatsDto stats) -> {
+        verify(sessionService).recordSession(assertArg(stats -> {
             assertThat(stats.viewed()).isEqualTo(2);
             assertThat(stats.correct()).isEqualTo(1);
             assertThat(stats.hard()).isEqualTo(1);
             assertThat(stats.knownCardIdsDelta()).containsExactly(FIRST_CARD.getId());
             assertThat(stats.hardCardIds()).containsExactly(SECOND_CARD.getId());
         }));
+    }
+
+    @Test
+    @DisplayName("Repeat opens only the hard card and requires revealing its answer again")
+    void repeatHardOpensOnlyMissedCard() {
+        final PracticeView view = open(List.of(FIRST_CARD, SECOND_CARD));
+        when(sessionService.startRepeatSession(DECK_ID, List.of(SECOND_CARD)))
+                .thenReturn(PracticeSession.create(DECK_ID, List.of(SECOND_CARD), Instant.now()));
+
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_KNOW_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_HARD_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_REPEAT_HARD_KEY));
+
+        assertThat(texts(view, H1.class)).containsExactly("Front 2");
+        assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY)))
+                .isTrue();
+        assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_KNOW_KEY)))
+                .isFalse();
+        assertThat(effectiveVisible(button(view, PracticeConstants.PRACTICE_HARD_KEY)))
+                .isFalse();
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        assertThat(texts(view, H1.class)).containsExactly("Back 2");
     }
 
     private PracticeView open(final List<Card> cards) {

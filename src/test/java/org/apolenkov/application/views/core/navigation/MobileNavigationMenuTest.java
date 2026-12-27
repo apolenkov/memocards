@@ -2,9 +2,15 @@ package org.apolenkov.application.views.core.navigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.service.settings.PracticeSettingsService;
+import org.apolenkov.application.testsupport.ComponentTree;
+import org.apolenkov.application.views.core.constants.CoreConstants;
 import org.apolenkov.application.views.practice.components.PracticeSettingsComponents;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,5 +88,38 @@ class MobileNavigationMenuTest {
 
         // Component should be ready for operations in both states
         assertThat(menu.getChildren().count()).isZero();
+    }
+
+    @Test
+    void learnerCanOpenDecksAndStatistics() {
+        final Authentication learner = mock(Authentication.class);
+        when(authService.getCurrentAuthentication()).thenReturn(learner);
+        when(authService.isAuthenticated(learner)).thenReturn(true);
+        when(authService.hasUserRole(learner)).thenReturn(true);
+        when(authService.getUserDisplayName(learner)).thenReturn("Learner");
+
+        menu.refreshMenu();
+
+        final Button decks = menuButton(CoreConstants.NAV_DECKS_TEST_ID);
+        final Button stats = menuButton(CoreConstants.NAV_STATS_TEST_ID);
+        final Button settings = menuButton(CoreConstants.NAV_SETTINGS_TEST_ID);
+        assertThat(decks.getText()).isEqualTo(menu.getTranslation(CoreConstants.MAIN_DECKS_KEY));
+        assertThat(stats.getText()).isEqualTo(menu.getTranslation(CoreConstants.MAIN_STATS_KEY));
+        assertThat(settings.getText()).isEqualTo(menu.getTranslation(CoreConstants.MAIN_SETTINGS_KEY));
+        assertThat(decks.getElement().getAttribute("aria-label")).isEqualTo(decks.getText());
+        assertThat(stats.getElement().getAttribute("aria-label")).isEqualTo(stats.getText());
+
+        ComponentTree.click(decks);
+        ComponentTree.click(stats);
+
+        verify(UI.getCurrent()).navigate(RouteConstants.ROOT_PATH + RouteConstants.DECKS_ROUTE);
+        verify(UI.getCurrent()).navigate(RouteConstants.ROOT_PATH + RouteConstants.STATS_ROUTE);
+    }
+
+    private Button menuButton(final String testId) {
+        return ComponentTree.findAll(menu, Button.class).stream()
+                .filter(button -> testId.equals(button.getElement().getAttribute(CoreConstants.DATA_TEST_ID_ATTRIBUTE)))
+                .findFirst()
+                .orElseThrow();
     }
 }
