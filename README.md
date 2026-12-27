@@ -129,6 +129,8 @@ Build the app image with `make jib` first: Compose never pulls a missing app ima
 ```bash
 ./gradlew test              # unit tests and the coverage gate
 ./gradlew integrationTest   # integration tests, needs Docker (Testcontainers)
+./gradlew installBrowser    # install the pinned headless Chromium once
+./gradlew browserTest       # learner flow and persisted session, needs Docker
 ./gradlew check             # unit tests and static analysis
 make verify                 # checks before merge; also needs Docker and the npm dependencies
 ```
@@ -145,7 +147,8 @@ The full local check list is in [Pull requests](docs/CONTRIBUTING.md#pull-reques
 - Test coverage is uneven: one gate keeps `domain`, `model` and `service` at 63% of lines,
   67% of branches and 78% of methods; a second gate keeps all main classes at 34% of lines,
   35% of branches and 38% of methods, counting untested classes as zero.
-  Vaadin views have few tests, and there are no browser end-to-end tests.
+  Vaadin views have few tests. One browser scenario covers sign-in, a due-card session and its persisted result;
+  other UI flows still need manual checks.
 - The Content-Security-Policy allows inline scripts and `eval`, because Vaadin Flow needs them.
 - Demo users are created only when `SEED_DEMO_DATA=true` (off by default, on in `.env.example`). Local passwords
   are `admin` and `user`. Do not expose the local demo to other networks.

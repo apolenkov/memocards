@@ -6,14 +6,22 @@
 | --------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
 | Unit            | Services, domain rules, caches, practice sessions, some view helpers                                | JUnit Jupiter, Mockito, AssertJ                     | `./gradlew test`, no Docker               |
 | Integration     | SQL adapters, dynamic card filters, batch operations, cache wiring, deck ownership, actuator access | Spring Boot test context, Testcontainers PostgreSQL | `./gradlew integrationTest`, needs Docker |
+| Browser         | Sign-in, a due-card session, its summary and the persisted statistics                               | Playwright, headless Chromium, Testcontainers       | `./gradlew browserTest`, needs Docker     |
 | Mutation        | Whether the unit tests notice a broken review schedule, access rule or password reset               | PITest, floor 85%                                   | `./gradlew mutationTest`, no Docker       |
 | Static analysis | Formatting, style, bug patterns                                                                     | Spotless, Checkstyle, PMD, SpotBugs, SonarLint      | `./gradlew spotlessCheck codeQuality`     |
 
-There are no browser (end-to-end) tests yet. UI flows are checked by hand on `make demo`.
+`LearnerFlowBrowserTest` covers one flow in real headless Chromium, with the production Vaadin frontend and isolated
+PostgreSQL Testcontainers. It compares the summary with statistics read through a new JDBC connection after the
+session. Other UI flows still need manual checks on `make demo`.
+
+`./gradlew installBrowser` installs the pinned Playwright headless Chromium once; `./gradlew browserTest` runs it as
+a separate task, with Docker. The browser task also depends on installation and frontend build. No external application
+instance is used.
 
 ## Rules
 
-- `test` excludes `*IntegrationTest`; those run only in `integrationTest`, which CI runs in its own job.
+- `test` excludes `*IntegrationTest` and `*BrowserTest`. Integration tests run in `integrationTest` (its own CI job);
+  browser tests run separately with `browserTest`.
 - Integration tests extend `BaseIntegrationTest`: one PostgreSQL container per run, Flyway migrations applied.
 - Access rules are tested for the other user's case, not only the owner's
   (`DeckOwnershipIntegrationTest`, `CardUseCaseServiceTest`, `DeckUseCaseServiceTest`).

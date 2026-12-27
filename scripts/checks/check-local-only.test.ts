@@ -85,6 +85,52 @@ await test("former local deployment credentials remain ignored without accessing
   assert.deepEqual(result.stdout.trim().split("\n").toSorted(), paths.toSorted());
 });
 
+await test("all former nested ignore rules retain their scope", async () => {
+  const localFiles = ["probe.log", "probe.tmp", ".DS_Store"];
+  const deploymentFiles = [
+    "probe.retry",
+    ".vault_pass",
+    ".vault_password",
+    "secrets.yml",
+    "secrets.yml.age",
+    "secrets.yml.decrypted",
+    "secrets.yml.bak",
+    ".ansible/probe",
+    "__pycache__/probe",
+    "probe.pyc",
+    "probe.pyo",
+    ".idea/probe",
+    ".vscode/probe",
+    "probe.swp",
+    "probe.swo",
+    "probe~",
+  ];
+  const paths = [
+    ...["infrastructure", "infrastructure/nested"].flatMap((prefix) =>
+      localFiles.map((file) => `${prefix}/${file}`),
+    ),
+    ...["infrastructure/ansible", "infrastructure/ansible/nested"].flatMap((prefix) =>
+      [...localFiles, ...deploymentFiles].map((file) => `${prefix}/${file}`),
+    ),
+    "infrastructure/ansible/inventory/hosts.yml.bak",
+    "infrastructure/ansible/tmp/probe",
+  ];
+  const ignored = await capture(["git", "check-ignore", "--no-index", ...paths], { cwd: ROOT });
+  assert.equal(ignored.rc, 0);
+  assert.deepEqual(ignored.stdout.trim().split("\n").toSorted(), paths.toSorted());
+  const outside = [
+    "outside/probe.log",
+    "outside/probe.tmp",
+    "infrastructure/other/probe.retry",
+    "infrastructure/other/secrets.yml.bak",
+    "infrastructure/ansible/nested/inventory/hosts.yml.bak",
+    "infrastructure/ansible/nested/tmp/probe",
+  ];
+  const visible = await capture(["git", "check-ignore", "--no-index", ...outside], { cwd: ROOT });
+  assert.equal(visible.rc, 1);
+  assert.equal(visible.stdout, "");
+});
+
 await test("the local package check retains native quality and test gates without rollout scripts", () => {
   const manifest = source("package.json");
   assert.doesNotMatch(

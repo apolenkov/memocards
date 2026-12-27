@@ -11,6 +11,7 @@ val assertj = providers.gradleProperty("assertj").get()
 val mockito = providers.gradleProperty("mockito").get()
 val springDotenv = providers.gradleProperty("springDotenv").get()
 val testcontainersVersion = providers.gradleProperty("testcontainersVersion").get()
+val playwrightVersion = providers.gradleProperty("playwrightVersion").get()
 
 plugins {
     idea
@@ -92,6 +93,9 @@ extensions.configure<DependencyManagementExtension> {
     }
 }
 
+// The Playwright driver is large and only the browser test starts it, so the other test tasks do not download it.
+val browserDriver: Configuration = configurations.create("browserDriver") { isTransitive = false }
+
 dependencies {
     implementation("me.paulschwarz:spring-dotenv:$springDotenv")
 
@@ -136,6 +140,12 @@ dependencies {
     // Test containers for integration tests
     testImplementation("org.testcontainers:testcontainers-junit-jupiter:$testcontainersVersion") // Using variable
     testImplementation("org.testcontainers:testcontainers-postgresql:$testcontainersVersion") // Using variable
+
+    // Browser test
+    testImplementation("com.microsoft.playwright:playwright:$playwrightVersion") {
+        exclude(group = "com.microsoft.playwright", module = "driver-bundle")
+    }
+    browserDriver("com.microsoft.playwright:driver-bundle:$playwrightVersion")
 }
 
 configurations.all {
@@ -270,10 +280,10 @@ tasks.withType<Test> {
     }
 }
 
-// Unit tests: fast, no Docker. Integration tests run in their own task below.
+// Unit tests: fast, no Docker. Integration and browser tests run in their own tasks below.
 tasks.named<Test>("test") {
-    description = "Runs unit tests (integration tests excluded)"
-    exclude("**/*IntegrationTest.class")
+    description = "Runs unit tests (integration and browser tests excluded)"
+    exclude("**/*IntegrationTest.class", "**/*BrowserTest.class")
     finalizedBy(tasks.named("jacocoTestReport"))
 }
 
@@ -300,6 +310,26 @@ tasks.register<Test>("integrationTest") {
         junitXml.required.set(true)
         html.required.set(true)
     }
+}
+
+// Downloads the headless Chromium that belongs to the Playwright version; does nothing when it is there already.
+val installBrowser =
+    tasks.register<JavaExec>("installBrowser") {
+        group = JavaBasePlugin.VERIFICATION_GROUP
+        description = "Installs the headless Chromium of the browser test"
+        mainClass = "com.microsoft.playwright.CLI"
+        classpath = sourceSets["test"].runtimeClasspath + browserDriver
+        args("install", "--only-shell", "chromium")
+    }
+
+tasks.register<Test>("browserTest") {
+    description = "Runs the learner flow in a real browser on demo data, with the production frontend; needs Docker"
+    dependsOn(installBrowser, "vaadinBuildFrontend")
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath + browserDriver
+    include("**/*BrowserTest.class")
+    // installBrowser has installed the only browser the test needs; without this Playwright downloads all of them.
+    environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")
 }
 
 val pitestTool: Configuration = configurations.create("pitestTool")
@@ -343,8 +373,7 @@ tasks.jacocoTestReport {
 }
 
 // Coverage gate on the business core (domain, model, service), measured on unit tests.
-// Vaadin views and Spring wiring are not gated: views have no browser tests yet,
-// wiring is exercised by the integration tests. Raise the floor as coverage grows.
+// Vaadin views and Spring wiring have only the lower gate over all main classes below. Raise the floor as coverage grows.
 tasks.jacocoTestCoverageVerification {
     classDirectories.setFrom(
         sourceSets["main"].output.asFileTree.matching {

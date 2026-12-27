@@ -1,6 +1,6 @@
 ---
 # Application services (PostgreSQL + App)
-# This compose file creates the 'memocards-internal' network that infrastructure uses
+# The local app and PostgreSQL share the 'memocards-internal' network
 # Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile dev up -d
 
 services:

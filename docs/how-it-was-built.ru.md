@@ -22,8 +22,9 @@ English version: [how-it-was-built.md](how-it-was-built.md).
 
 - [ADR-0001](adr/adr-0001-adopt-vaadin-and-spring-data-jdbc.md) выбрал Vaadin 24 и Spring Data JDBC с явным
   SQL. ADR-0003 заменяет его.
-- [ADR-0002](adr/adr-0002-nginx-plus-traefik-hybrid.md) ставит Nginx на границу (SSL, заголовки), а за ним
-  Traefik как внутренний маршрутизатор.
+- [ADR-0002](adr/adr-0002-nginx-plus-traefik-hybrid.md) ставил Nginx на границу (SSL, заголовки), а за ним
+  Traefik как внутренний маршрутизатор. Это прежняя архитектура выкладки; поддерживаемый
+  [локальный режим](architecture/release-and-environments.md#environments) использует прямой HTTP через loopback без встроенного обратного прокси.
 - [ADR-0003](adr/adr-0003-vaadin-25-and-jdbctemplate.md) описывает то, что делает код: Vaadin 25 и
   `JdbcTemplate` с явным SQL.
 
