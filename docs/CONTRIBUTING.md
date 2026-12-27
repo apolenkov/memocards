@@ -77,7 +77,8 @@ static final String FIND_BY_ID = """
 - `LearnerFlowBrowserTest` runs the learner flow against a real test instance and independently checks the saved result.
   For other pages, run `make demo` and click through what you changed.
 - The build fails when coverage of `domain`, `model` and `service` drops below 63% of lines, 67% of branches or 78% of
-  methods, or of all main classes below 34% of lines, 35% of branches or 38% of methods.
+  methods, or of all main classes below 62% of lines, 48% of branches or 64% of methods.
+  Unit tests cover 63.25% of lines, 49.77% of branches and 65.76% of methods across all main classes.
   Details: [testing-strategy.md](architecture/testing-strategy.md).
 
 ## Commits

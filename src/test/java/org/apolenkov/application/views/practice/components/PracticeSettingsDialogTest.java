@@ -29,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 @DisplayName("Practice settings dialog")
 class PracticeSettingsDialogTest {
 
+    private final UI browserTab = new UI();
     private final PracticeSettingsService service = mock(PracticeSettingsService.class);
 
     private PracticeSettingsComponents components;
@@ -58,7 +59,7 @@ class PracticeSettingsDialogTest {
         when(components.createDirectionGroup(service)).thenReturn(directionGroup);
 
         notifications = mockStatic(NotificationHelper.class);
-        UI.setCurrent(new UI());
+        UI.setCurrent(browserTab);
     }
 
     @AfterEach
