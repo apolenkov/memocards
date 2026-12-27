@@ -11,9 +11,10 @@ import com.vaadin.flow.data.validator.EmailValidator;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.annotation.PostConstruct;
+import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
-import org.apolenkov.application.domain.constants.BusinessConstants;
 import org.apolenkov.application.domain.usecase.RegistrationUseCase;
+import org.apolenkov.application.model.PersonName;
 import org.apolenkov.application.views.auth.constants.AuthConstants;
 import org.apolenkov.application.views.auth.utils.PasswordValidator;
 import org.apolenkov.application.views.core.layout.PublicLayout;
@@ -208,26 +209,24 @@ public class RegisterView extends BaseView {
 
     /**
      * Validates the name field according to business rules.
-     * Ensures the name field is not empty and meets minimum length
-     * requirements. Sets appropriate error messages and invalid state
-     * if validation fails.
+     * Applies the same rule as the registration service and names the reason
+     * of a refusal in the field.
      *
      * @return true if name is valid, false otherwise
      */
     private boolean validateName() {
-        final String vName = ValidationHelper.getTrimmedValue(name);
+        final Optional<PersonName.Problem> problem = PersonName.problemOf(PersonName.clean(name.getValue()));
+        problem.ifPresent(found -> ValidationHelper.setFieldError(name, nameErrorKey(found), this::getTranslation));
+        return problem.isEmpty();
+    }
 
-        if (vName.isEmpty()) {
-            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_REQUIRED_KEY, this::getTranslation);
-            return false;
-        }
-
-        if (vName.length() < BusinessConstants.NAME_MIN_LENGTH) {
-            ValidationHelper.setFieldError(name, AuthConstants.VALIDATION_NAME_MIN2_KEY, this::getTranslation);
-            return false;
-        }
-
-        return true;
+    private static String nameErrorKey(final PersonName.Problem problem) {
+        return switch (problem) {
+            case MISSING -> AuthConstants.VALIDATION_NAME_REQUIRED_KEY;
+            case CONTROL_CHARACTER -> AuthConstants.VALIDATION_NAME_ONE_LINE_KEY;
+            case TOO_SHORT -> AuthConstants.VALIDATION_NAME_MIN2_KEY;
+            case TOO_LONG -> AuthConstants.VALIDATION_NAME_MAX120_KEY;
+        };
     }
 
     /**
@@ -296,18 +295,17 @@ public class RegisterView extends BaseView {
     }
 
     /**
-     * Performs the actual user registration and automatic login.
-     * Handles the complete registration workflow including user creation,
-     * automatic authentication, and navigation to the appropriate page.
-     * Shows success or error notifications based on the outcome and
-     * navigates to either the decks page (success) or login page (failure).
+     * Creates the account and opens the login page.
+     * After a failure the form stays open with one general message:
+     * it does not tell whether the email is already registered.
      */
     private void performRegistration() {
+        final String vName = PersonName.clean(name.getValue());
         final String vEmail = email.getValue().trim();
         final String vPwd = password.getValue();
 
         try {
-            registerUser(vEmail, vPwd);
+            registerUser(vEmail, vName, vPwd);
             NotificationHelper.showSuccess(getTranslation(AuthConstants.AUTH_REGISTER_SUCCESS_KEY));
             NavigationHelper.navigateToLogin();
         } catch (RuntimeException ex) {
@@ -333,11 +331,12 @@ public class RegisterView extends BaseView {
      * Password must be at least 8 characters and contain letters and digits.
      *
      * @param username email address to use as username
+     * @param displayName name to greet the user with
      * @param rawPassword plain text password to validate and hash
      * @throws IllegalArgumentException if password does not meet security requirements
      */
-    private void registerUser(final String username, final String rawPassword) {
+    private void registerUser(final String username, final String displayName, final String rawPassword) {
         PasswordValidator.validateOrThrow(rawPassword);
-        registrationUseCase.register(username, username, rawPassword);
+        registrationUseCase.register(username, displayName, rawPassword);
     }
 }
