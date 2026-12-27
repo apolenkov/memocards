@@ -56,6 +56,20 @@ updates:
       cronjob: "0 9 1 * *"
     cooldown:
       default-days: 7
+    # Verified incompatible releases; see docs/adr/adr-0003-vaadin-25-and-jdbctemplate.md.
+    ignore:
+      # Vaadin 25.4.0: service event bus fixture fails; remove after the six deck
+      # cases, frontend build and browser tests pass and generated dependencies are reviewed.
+      - dependency-name: "com.vaadin"
+        versions: ["25.4.0"]
+      - dependency-name: "com.vaadin:vaadin-bom"
+        versions: ["25.4.0"]
+      # PMD 7.30.0: 29 ControlFlowInTest violations; remove after the tests are
+      # refactored and pmdTest and Gradle check pass with the existing rules.
+      - dependency-name: "net.sourceforge.pmd:pmd-java"
+        versions: ["7.30.0"]
+      - dependency-name: "net.sourceforge.pmd:pmd-ant"
+        versions: ["7.30.0"]
     groups:
       security-updates:
         applies-to: security-updates
