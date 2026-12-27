@@ -1,5 +1,26 @@
 /* Responsive Navbar Styles - Desktop/Mobile Visibility Control */
 
+/* Shared navigation and its build identity */
+.navbar-with-build-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+}
+
+.build-label {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 var(--lumo-space-s);
+    color: var(--lumo-secondary-text-color);
+    font-size: var(--lumo-font-size-xs);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+
 /* ==================== Desktop Navbar (≥768px) ==================== */
 
 /* Desktop navbar - hidden on mobile, visible on desktop (mobile-first) */

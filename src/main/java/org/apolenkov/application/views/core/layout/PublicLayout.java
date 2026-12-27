@@ -4,6 +4,7 @@ import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.html.Anchor;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.JustifyContentMode;
@@ -124,7 +125,9 @@ public class PublicLayout extends AppLayout implements AfterNavigationObserver {
         // Mobile navbar (hidden on desktop via CSS)
         final HorizontalLayout mobileBar = createMobileNavbar();
 
-        addToNavbar(true, desktopBar, mobileBar);
+        final Div navbar = new Div(desktopBar, mobileBar, new BuildStamp());
+        navbar.addClassName("navbar-with-build-label");
+        addToNavbar(true, navbar);
     }
 
     /**

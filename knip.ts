@@ -39,6 +39,8 @@ const config: KnipConfig = {
   // package.json names the scripts and most tests; the database wait is called from Make and the demo.
   entry: [
     "scripts/wait-postgres.ts",
+    // The Gradle resource task invokes this build entry.
+    "scripts/build-label.ts",
     // The programmatic Node runner discovers these files by glob.
     "scripts/**/*.test.ts",
   ],

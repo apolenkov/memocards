@@ -38,15 +38,17 @@ group = "org.apolenkov.application"
 // Use the release tag on tagged commits and include distance and SHA on snapshots.
 version =
     providers.gradleProperty("version").orNull ?: if (file(".git").exists()) {
-        providers
-            .exec {
-                commandLine("git", "describe", "--tags", "--match", "v[0-9]*", "--always", "--dirty", "--abbrev=8")
-                isIgnoreExitValue = true
-            }.standardOutput.asText
-            .get()
-            .trim()
-            .removePrefix("v")
-            .ifEmpty { "0.0.0-SNAPSHOT" }
+        runCatching {
+            providers
+                .exec {
+                    commandLine("git", "describe", "--tags", "--match", "v[0-9]*", "--always", "--dirty", "--abbrev=8")
+                    isIgnoreExitValue = true
+                }.standardOutput.asText
+                .get()
+                .trim()
+                .removePrefix("v")
+                .ifEmpty { "0.0.0-SNAPSHOT" }
+        }.getOrDefault("0.0.0-SNAPSHOT")
     } else {
         "0.0.0-SNAPSHOT"
     }
@@ -82,6 +84,17 @@ node {
     version.set(nodeRuntimeVersion)
     download.set(true)
 }
+
+val buildLabelDir = layout.buildDirectory.dir("generated/build-label")
+val generateBuildLabel by tasks.registering(com.github.gradle.node.task.NodeTask::class) {
+    script.set(file("scripts/build-label.ts"))
+    args.set(listOf(projectDir.absolutePath, buildLabelDir.get().file("build-label.properties").asFile.absolutePath))
+    outputs.dir(buildLabelDir)
+    // The checkout state and build time can change independently of normal task inputs.
+    outputs.upToDateWhen { false }
+}
+sourceSets["main"].resources.srcDir(buildLabelDir)
+tasks.processResources { dependsOn(generateBuildLabel) }
 
 extensions.configure<DependencyManagementExtension> {
     dependencies {

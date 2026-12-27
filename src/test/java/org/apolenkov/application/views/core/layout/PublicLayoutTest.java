@@ -65,6 +65,7 @@ class PublicLayoutTest {
 
         assertThat(layout.isDrawerOpened()).isFalse();
         assertThat(ComponentTree.findAll(layout, DrawerToggle.class)).hasSize(1);
+        assertThat(ComponentTree.findAll(layout, BuildStamp.class)).hasSize(1);
         assertThat(ComponentTree.findAll(layout, Anchor.class))
                 .extracting(Anchor::getHref)
                 .containsExactly("/");
