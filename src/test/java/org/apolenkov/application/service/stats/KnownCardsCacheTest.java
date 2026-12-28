@@ -75,6 +75,25 @@ class KnownCardsCacheTest {
     }
 
     @Test
+    @DisplayName("Should reload expired known cards at the same key")
+    void shouldReloadExpiredKnownCards() {
+        assertThat(cache.getKnownCards(1L, () -> Set.of(10L))).containsExactly(10L);
+        ReflectionTestUtils.setField(cache, "ttlMs", 0L);
+
+        final Set<Long> result = cache.getKnownCards(1L, () -> {
+            loaderCallCount.incrementAndGet();
+            return Set.of(11L);
+        });
+
+        assertThat(result).containsExactly(11L);
+        assertThat(loaderCallCount.get()).isEqualTo(1);
+        final KnownCardsCache.CacheStats stats = cache.getStats();
+        assertThat(stats.misses()).isEqualTo(2);
+        assertThat(stats.hits()).isZero();
+        assertThat(stats.size()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Should invalidate cache for specific deck")
     void shouldInvalidateCacheForSpecificDeck() {
         // Given: Cached known cards for deck 1
@@ -331,6 +350,26 @@ class KnownCardsCacheTest {
         // And: A second batch is served from the cache without touching the repository
         cache.getKnownCardsBatch(Set.of(1L, 2L, 3L, 4L), repository::getKnownCardIdsBatch);
         verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("Batch loader receives expired and absent requested decks only")
+    void shouldLoadExpiredAndAbsentRequestedDecksInBatch() {
+        final StatsRepository repository = mock(StatsRepository.class);
+        cache.getKnownCards(1L, () -> Set.of(10L));
+        cache.getKnownCards(2L, () -> Set.of(20L));
+        ReflectionTestUtils.setField(cache, "ttlMs", 0L);
+        final Map<Long, Set<Long>> expected = Map.of(1L, Set.of(11L), 3L, Set.of(30L));
+        when(repository.getKnownCardIdsBatch(Set.of(1L, 3L))).thenReturn(expected);
+
+        final Map<Long, Set<Long>> result = cache.getKnownCardsBatch(Set.of(1L, 3L), repository::getKnownCardIdsBatch);
+
+        assertThat(result).isEqualTo(expected);
+        verify(repository).getKnownCardIdsBatch(Set.of(1L, 3L));
+        verifyNoMoreInteractions(repository);
+        final KnownCardsCache.CacheStats stats = cache.getStats();
+        assertThat(stats.misses()).isEqualTo(4);
+        assertThat(stats.hits()).isZero();
     }
 
     @Test

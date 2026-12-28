@@ -69,3 +69,28 @@ await test("dispatch from master checks a different pull request head in every j
     assert.ok(workflow.includes(`\n  ${name}:\n    needs: resolve\n`));
   }
 });
+
+await test("coverage verification reports the Gradle source of truth", () => {
+  const lines = suite.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("      - name: Verify coverage floors"));
+  assert.ok(start >= 0);
+  const end = lines.findIndex(
+    (line, index) => index > start && line !== "" && !line.startsWith("        "),
+  );
+  assert.ok(end > start);
+  const step = lines.slice(start, end).join("\n");
+  assert.ok(step.includes("- name: Verify coverage floors from build.gradle.kts\n"));
+  assert.ok(
+    step.includes(
+      "./gradlew jacocoTestCoverageVerification jacocoAllClassesCoverageVerification || {",
+    ),
+  );
+  assert.ok(
+    step.includes(
+      'echo "::error::Coverage floor not met (see build.gradle.kts for configured thresholds)"',
+    ),
+  );
+  assert.ok(step.includes("Check build/reports/jacoco/test/html/index.html for details"));
+  assert.ok(step.includes("exit 1"));
+  assert.doesNotMatch(step, /%/);
+});
