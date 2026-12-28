@@ -5,9 +5,9 @@ import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.server.ErrorEvent;
 import com.vaadin.flow.server.VaadinSession;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.catalina.connector.ClientAbortException;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.logging.LogText;
 import org.apolenkov.application.views.shared.utils.NavigationHelper;
@@ -53,7 +53,7 @@ public class ErrorHandlingConfiguration {
 
     /**
      * Handles UI errors with cycle protection and secure navigation.
-     * Filters out normal client disconnection exceptions (ClientAbortException, BrokenPipe).
+     * Filters out proven client disconnection exceptions.
      *
      * @param ui the UI instance where error occurred
      * @param errorEvent the error event containing error details
@@ -88,7 +88,7 @@ public class ErrorHandlingConfiguration {
 
     /**
      * Checks if the exception is a normal client disconnect (not an actual error).
-     * Filters ClientAbortException, BrokenPipe, and ConnectionReset exceptions.
+     * Only a typed client abort proves a browser disconnect; socket messages may come from JDBC.
      *
      * @param throwable the exception to check
      * @return true if this is a client disconnection event, false if it's a real error
@@ -98,21 +98,8 @@ public class ErrorHandlingConfiguration {
             return false;
         }
 
-        // Check exception class name (handles multiple classloader scenarios)
-        final String className = throwable.getClass().getName();
-        if (className.contains("ClientAbortException") || className.contains("BrokenPipeException")) {
+        if (throwable instanceof ClientAbortException) {
             return true;
-        }
-
-        // Check exception message for common disconnect patterns
-        final String message = throwable.getMessage();
-        if (message != null) {
-            final String lowerMessage = message.toLowerCase(Locale.ROOT);
-            if (lowerMessage.contains("broken pipe")
-                    || lowerMessage.contains("connection reset")
-                    || lowerMessage.contains("connection was aborted")) {
-                return true;
-            }
         }
 
         // Check cause recursively (exceptions are often wrapped)
