@@ -99,6 +99,7 @@ jar с production-сборкой интерфейса и печатает адр
 В новой базе колода English Basics содержит английские слова с испанским переводом, Travel и IT — с русским.
 Оба локальных запуска Java слушают только 127.0.0.1; ожидание базы ограничено 90 секундами.
 Первый запуск занимает несколько минут: Gradle скачивает зависимости и собирает фронтенд.
+Если порт 8080 занят, запустите `SERVER_PORT=8081 make demo`.
 Приложение останавливается по Ctrl+C.
 
 ### Запуск для разработки
@@ -108,8 +109,7 @@ git clone https://github.com/apolenkov/memocards.git
 cd memocards
 cp .env.example .env      # значения по умолчанию годятся для локальной машины
 
-make start              # PostgreSQL 16 в Docker, порт 127.0.0.1:5432
-make dev                # ./gradlew bootRun с профилем dev
+make dev                # запуск PostgreSQL, затем ./gradlew bootRun с профилем dev
 ```
 
 Приложение откроется на http://localhost:8080. При `SEED_DEMO_DATA=true` (так в `.env.example`)

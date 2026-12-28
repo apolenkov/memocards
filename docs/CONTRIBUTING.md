@@ -15,8 +15,7 @@ cd memocards
 git checkout -b feature/your-feature-name
 cp .env.example .env    # the defaults work on a local machine
 npm ci                # also installs the Git hooks from lefthook.yml
-make start            # PostgreSQL in Docker on 127.0.0.1:5432
-make dev              # the application with the dev profile
+make dev              # start PostgreSQL, then the application with the dev profile
 ```
 
 `make help` lists the other targets. Gradle tasks are called directly:

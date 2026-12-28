@@ -22,6 +22,15 @@ await test("the first demo command follows clone and cd, with prerequisites stat
   }
 });
 
+await test("the development instructions start PostgreSQL through make dev just once", () => {
+  assert.match(text("Makefile"), /^dev: start /mu);
+  for (const path of ["README.md", "README.ru.md", "docs/CONTRIBUTING.md"]) {
+    const setup = text(path);
+    assert.doesNotMatch(setup, /^make start[^\n]*\nmake dev/mu);
+    assert.match(setup, /^make dev /mu);
+  }
+});
+
 await test("the learner walkthrough finishes the session before Repeat hard", () => {
   assert.match(
     text("docs/architecture/testing-strategy.md"),
