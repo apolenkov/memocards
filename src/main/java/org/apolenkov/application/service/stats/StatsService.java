@@ -317,8 +317,9 @@ public class StatsService implements StatsUseCase {
                 throw new AccessDeniedException("Access denied");
             }
         }
-        ids.removeAll(decks.keySet());
-        return ids.isEmpty() ? attempt : withoutMissingCards(attempt, ids);
+        final Set<Long> missing = new LinkedHashSet<>(ids);
+        missing.removeAll(decks.keySet());
+        return missing.isEmpty() ? attempt : withoutMissingCards(attempt, missing);
     }
 
     private static List<Long> remainingIds(final Collection<Long> ids, final Set<Long> missing) {

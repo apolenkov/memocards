@@ -21,7 +21,6 @@ public interface StatsRepository {
      */
     Map<Long, Long> findCardDeckIds(Collection<Long> cardIds);
 
-
     /**
      * Records practice session for deck with performance metrics and known card tracking.
      *

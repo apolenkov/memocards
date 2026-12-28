@@ -3,13 +3,16 @@ package org.apolenkov.application.views.practice.pages;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.assertArg;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.H2;
@@ -178,6 +181,37 @@ class PracticeViewTest {
         assertThat(effectiveVisible(button(view, "practice.retrySave"))).isFalse();
         ComponentTree.click(button(view, "practice.retrySave"));
         verify(sessionService, times(2)).recordSession(any(SessionStatsDto.class));
+    }
+
+    @Test
+    @DisplayName("Back is blocked during saving but allows leaving after a failed write")
+    void leaveAfterFailedSave() {
+        final PracticeView view = open(List.of(FIRST_CARD));
+        final Button back = visibleButton(view, PracticeConstants.COMMON_BACK_KEY);
+        doAnswer(invocation -> {
+                    assertThat(back.isEnabled()).isFalse();
+                    ComponentTree.click(back);
+                    verify(UI.getCurrent(), never()).navigate("deck/" + DECK_ID);
+                    throw new DataAccessResourceFailureException("synthetic write failure");
+                })
+                .when(sessionService)
+                .recordSession(any(SessionStatsDto.class));
+
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_KNOW_KEY));
+
+        assertThat(back.isEnabled()).isTrue();
+        assertThat(visibleButton(view, "practice.retrySave").isEnabled()).isTrue();
+        assertThat(ComponentTree.findAll(view, Span.class).stream()
+                        .filter(PracticeViewTest::effectiveVisible)
+                        .map(Span::getText)
+                        .toList())
+                .contains("Your answers are not saved. If you leave without retrying, they will be lost.");
+        ComponentTree.click(back);
+
+        verify(UI.getCurrent()).navigate("deck/" + DECK_ID);
+        ComponentTree.click(button(view, "practice.retrySave"));
+        verify(sessionService).recordSession(any(SessionStatsDto.class));
     }
 
     @Test

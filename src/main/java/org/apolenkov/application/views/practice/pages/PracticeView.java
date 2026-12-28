@@ -176,8 +176,10 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * Resets the current session and navigates to the deck.
      */
     private void handleBackToDeck() {
-        if (currentDeck != null && pendingSave == null) {
-            // Reset session state
+        if (currentDeck != null && retrySave.isEnabled()) {
+            // Leaving explicitly discards any answers whose save failed.
+            pendingSave = null;
+            saveFailure.setVisible(false);
             session = null;
 
             // Navigate to deck
@@ -417,7 +419,6 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         congratulationsAfterSave = congratulations;
         pendingSave = sessionManager.completionStats(session);
         practiceActions.hideActionButtons();
-        practiceDisplay.setBackEnabled(false);
         savePendingAnswers();
     }
 
@@ -426,6 +427,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             return;
         }
         retrySave.setEnabled(false);
+        practiceDisplay.setBackEnabled(false);
         try {
             sessionService.recordSession(pendingSave);
         } catch (DataAccessException | TransactionException failure) {
@@ -434,10 +436,10 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             return;
         } finally {
             retrySave.setEnabled(true);
+            practiceDisplay.setBackEnabled(true);
         }
         pendingSave = null;
         saveFailure.setVisible(false);
-        practiceDisplay.setBackEnabled(true);
         if (congratulationsAfterSave) {
             showAllKnownDialogAndRedirect();
         } else {
