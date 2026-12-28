@@ -89,6 +89,25 @@ class PaginationCountCacheTest {
     }
 
     @Test
+    @DisplayName("Should reload an expired count at the same key")
+    void shouldReloadExpiredCount() {
+        assertThat(cache.getCount(1L, "", FilterOption.ALL, () -> 100L)).isEqualTo(100L);
+        ReflectionTestUtils.setField(cache, "ttlMs", 0L);
+
+        final long count = cache.getCount(1L, "", FilterOption.ALL, () -> {
+            loaderCallCount.incrementAndGet();
+            return 101L;
+        });
+
+        assertThat(count).isEqualTo(101L);
+        assertThat(loaderCallCount.get()).isEqualTo(1);
+        final PaginationCountCache.CacheStats stats = cache.getStats();
+        assertThat(stats.misses()).isEqualTo(2);
+        assertThat(stats.hits()).isZero();
+        assertThat(stats.size()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Should cache different counts for different filter options")
     void shouldCacheDifferentCountsForDifferentFilters() {
         // Given: Same deck, different filters

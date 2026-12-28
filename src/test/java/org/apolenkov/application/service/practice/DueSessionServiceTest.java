@@ -83,6 +83,17 @@ class DueSessionServiceTest {
     }
 
     @Test
+    @DisplayName("Should omit missing cards without disturbing due and new ordering")
+    void shouldOmitMissingCardsWithoutDisturbingOrder() {
+        when(cardUseCase.getCardsByDeckId(DECK_ID)).thenReturn(cards(1, 3, 4));
+        when(scheduleRepository.findDueCardIds(DECK_ID, TODAY, MAX_DUE)).thenReturn(List.of(3L, 99L, 4L));
+        when(scheduleRepository.countIntroducedOn(DECK_ID, TODAY)).thenReturn(0);
+        when(scheduleRepository.findNewCardIds(DECK_ID, NEW_PER_DAY)).thenReturn(List.of(98L, 1L));
+
+        assertThat(idsOf(service.prepareDueCards(DECK_ID))).containsExactly(3L, 4L, 1L);
+    }
+
+    @Test
     @DisplayName("Should keep the order of the repository, without shuffle")
     void shouldKeepOrderOfRepository() {
         final long[] dueOrder = {42, 5, 31, 8, 19, 2, 77, 11, 60, 3, 25, 14};

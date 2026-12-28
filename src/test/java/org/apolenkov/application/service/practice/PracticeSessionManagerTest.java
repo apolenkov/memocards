@@ -162,6 +162,7 @@ class PracticeSessionManagerTest {
         final PracticeSession updated = sessionManager.markKnow(completeSession);
 
         assertThat(updated).isSameAs(completeSession);
+        assertThat(sessionManager.markHard(completeSession)).isSameAs(completeSession);
     }
 
     @Test
