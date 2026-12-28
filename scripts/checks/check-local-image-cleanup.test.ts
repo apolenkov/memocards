@@ -60,6 +60,7 @@ case "$1 $2" in
         case "$*" in
           *'{{.CreatedAt}}|{{.ID}}|{{.Repository}}|{{.Tag}}'*)
             printf '%s\\n' '${LISTING.join("' '")}'
+            if [ "\${FAKE_FOREIGN:-0}" = 1 ]; then printf '%s\\n' '2026-01-02 00:00:00 +0000 UTC|${OLD}|synthetic/foreign|v1'; fi
             if [ "\${FAKE_EXTRA:-0}" = 1 ]; then printf '%s\\n' '${EXTRA_LISTING.join("' '")}'; fi ;;
           *) printf '%s\\n' '${id("a")}' '${id("a")}' '${id("b")}' '${THIRD}' '${OLD}' ;;
         esac ;;
@@ -138,6 +139,15 @@ await test("docker-clean fails closed when the image list fails", async () => {
   assert.notEqual(result.rc, 0);
   assert.doesNotMatch(result.calls, /(?:image rm|rmi)/u);
   assert.doesNotMatch(result.out, /Cleanup completed!/u);
+});
+
+await test("docker-clean rejects a foreign repository row before removing any tag", async () => {
+  const result = await cleanup({ FAKE_FOREIGN: "1" });
+  assert.notEqual(result.rc, 0);
+  assert.match(result.out, /Unexpected Docker image listing/u);
+  assert.doesNotMatch(result.calls, /(?:image rm|rmi)/u);
+  assert.ok(existsSync(join(result.work, "project-old-tag")));
+  preserved(result);
 });
 
 await test("docker-clean reports a refused image removal", async () => {

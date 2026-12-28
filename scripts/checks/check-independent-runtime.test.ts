@@ -1,6 +1,6 @@
 // Regression checks for the local demo and database readiness. Only fake Docker is used.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -28,6 +28,7 @@ await test("the local Java demo and development server bind only to loopback", (
 });
 
 const READINESS_DOCKER = `#!/bin/sh
+printf '%s\\n' "$*" >> docker-calls
 case "$*" in
   *"pg_isready"*|*"ps --status running"*) sleep "\${FAKE_DELAY:-0}" ;;
 esac
@@ -140,4 +141,37 @@ await test("make demo refuses to build the app when its database container stops
   assert.notEqual(result.rc, 0);
   assert.match(result.out, /PostgreSQL container is not running/);
   assert.doesNotMatch(result.out, /Building application jar/);
+});
+
+async function busyDemoPort(port: string, override: string): Promise<void> {
+  const work = demoWork();
+  const localEnv = "SERVER_PORT=8080\n";
+  writeFileSync(join(work, ".env"), localEnv);
+  writeFileSync(
+    join(work, "lsof"),
+    `#!/bin/sh\ncase "$*" in *"-iTCP:${port} "*) exit 0 ;; *) exit 1 ;; esac\n`,
+    { mode: EXECUTABLE },
+  );
+  const result = await runMerged(["make", "demo"], {
+    cwd: work,
+    env: {
+      ...process.env,
+      JAVA_HOME: work,
+      PATH: `${work}:${String(process.env.PATH)}`,
+      SERVER_PORT: override,
+    },
+  });
+  assert.notEqual(result.rc, 0);
+  assert.ok(result.out.includes(`Port ${port} is busy`), result.out);
+  assert.doesNotMatch(result.out, /Starting PostgreSQL|Building application jar/u);
+  assert.equal(readFileSync(join(work, "docker-calls"), "utf8"), "info\n");
+  assert.equal(readFileSync(join(work, ".env"), "utf8"), localEnv);
+}
+
+await test("make demo stops before touching PostgreSQL when its app port is occupied", async () => {
+  await busyDemoPort("8080", "");
+});
+
+await test("make demo checks the explicit port override rather than the .env port", async () => {
+  await busyDemoPort("8081", "8081");
 });

@@ -98,6 +98,7 @@ with the production frontend bundle and prints the URL and demo logins when the 
 On a fresh database, the English Basics deck teaches English words with Spanish translations. Travel and IT use Russian translations.
 The first run takes a few minutes while Gradle downloads dependencies and builds the frontend. Both local Java launch
 commands bind to 127.0.0.1; database readiness has a 90-second deadline.
+If port 8080 is busy, run `SERVER_PORT=8081 make demo` instead.
 Stop the app with Ctrl+C.
 
 ### Development
@@ -107,8 +108,7 @@ git clone https://github.com/apolenkov/memocards.git
 cd memocards
 cp .env.example .env      # the defaults work on a local machine
 
-make start              # PostgreSQL 16 in Docker on 127.0.0.1:5432
-make dev                # ./gradlew bootRun with the dev profile
+make dev                # start PostgreSQL, then ./gradlew bootRun with the dev profile
 ```
 
 The app opens on http://localhost:8080. With `SEED_DEMO_DATA=true` (as in `.env.example`) it creates two
