@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,14 +75,17 @@ public class StatsService implements StatsUseCase {
     /**
      * Records practice session and updates daily statistics.
      *
-     * @param sessionData session data containing all required parameters
+     * @param attempt session data containing all required parameters
      * @throws IllegalArgumentException if any parameter violates constraints
      */
     @Override
     @Transactional
-    public void recordSession(final SessionStatsDto sessionData) {
-        accessGuard.requireOwnedDeck(sessionData.deckId());
-        requireKnownCardsInDeck(sessionData);
+    public void recordSession(final SessionStatsDto attempt) {
+        accessGuard.requireOwnedDeck(attempt.deckId());
+        final SessionStatsDto sessionData = retainExistingCards(attempt);
+        if (sessionData == null) {
+            return;
+        }
         LOGGER.debug(
                 "Recording session: deckId={}, viewed={}, correct={}, hard={}",
                 sessionData.deckId(),
@@ -300,27 +304,44 @@ public class StatsService implements StatsUseCase {
         return statsRepository.getAggregatesForDecks(deckIds, LocalDate.now(clock.withZone(ZoneId.systemDefault())));
     }
 
-    /**
-     * Checks that every card the session marks as known lies in the session's deck.
-     *
-     * @param sessionData session data with the deck id and the known card ids
-     * @throws org.springframework.security.access.AccessDeniedException if a card is missing or lies in another deck
-     */
-    private void requireKnownCardsInDeck(final SessionStatsDto sessionData) {
-        requireCardsInDeck(sessionData.deckId(), sessionData.knownCardIdsDelta());
-        requireCardsInDeck(sessionData.deckId(), sessionData.hardCardIds());
+    private SessionStatsDto retainExistingCards(final SessionStatsDto attempt) {
+        final Set<Long> ids = new LinkedHashSet<>(toSet(attempt.knownCardIdsDelta()));
+        ids.addAll(toSet(attempt.hardCardIds()));
+        if (ids.contains(null)) {
+            throw new IllegalArgumentException("Card id cannot be null");
+        }
+        final Map<Long, Long> decks = statsRepository.findCardDeckIds(ids);
+        for (final var card : decks.entrySet()) {
+            if (card.getValue() != attempt.deckId()) {
+                AUDIT_LOGGER.warn("Access denied: card {} belongs to another deck", card.getKey());
+                throw new AccessDeniedException("Access denied");
+            }
+        }
+        ids.removeAll(decks.keySet());
+        return ids.isEmpty() ? attempt : withoutMissingCards(attempt, ids);
     }
 
-    private void requireCardsInDeck(final long deckId, final Collection<Long> cardIds) {
-        if (cardIds == null) {
-            return;
+    private static List<Long> remainingIds(final Collection<Long> ids, final Set<Long> missing) {
+        return ids == null ? List.of() : ids.stream().filter(id -> !missing.contains(id)).toList();
+    }
+
+    private static int removedCount(final Collection<Long> ids, final List<Long> remaining) {
+        return ids == null ? 0 : ids.size() - remaining.size();
+    }
+
+    private static SessionStatsDto withoutMissingCards(final SessionStatsDto attempt, final Set<Long> missing) {
+        final List<Long> known = remainingIds(attempt.knownCardIdsDelta(), missing);
+        final List<Long> hard = remainingIds(attempt.hardCardIds(), missing);
+        final int removedKnown = removedCount(attempt.knownCardIdsDelta(), known);
+        final int removedHard = removedCount(attempt.hardCardIds(), hard);
+        final int viewed = attempt.viewed() - removedKnown - removedHard;
+        if (viewed <= 0) {
+            return null;
         }
-        for (final Long cardId : new LinkedHashSet<>(cardIds)) {
-            if (cardId == null) {
-                throw new IllegalArgumentException("Card id cannot be null");
-            }
-            accessGuard.requireCardInOwnedDeck(deckId, cardId);
-        }
+        return new SessionStatsDto(
+                attempt.deckId(), viewed, Math.max(0, attempt.correct() - removedKnown),
+                Math.max(0, attempt.hard() - removedHard), attempt.sessionDurationMs(),
+                attempt.totalAnswerDelayMs(), known, hard);
     }
 
     /**

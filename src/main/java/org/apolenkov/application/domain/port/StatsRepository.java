@@ -15,6 +15,14 @@ import org.apolenkov.application.domain.dto.SessionStatsDto;
 public interface StatsRepository {
 
     /**
+     * Finds the owning deck of each existing submitted card.
+     * @param cardIds submitted card identifiers
+     * @return map of card id to deck id, excluding deleted cards
+     */
+    Map<Long, Long> findCardDeckIds(Collection<Long> cardIds);
+
+
+    /**
      * Records practice session for deck with performance metrics and known card tracking.
      *
      * @param sessionStats session statistics data

@@ -2,6 +2,7 @@ package org.apolenkov.application.service.practice;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
@@ -179,20 +180,29 @@ public final class PracticeSessionManager {
      * @param sessionService the service for recording session data
      */
     public void recordAndPersist(final PracticeSession session, final PracticeSessionService sessionService) {
+        sessionService.recordSession(completionStats(session));
+    }
+
+    /**
+     * Captures the completed answers, time and identity once for a retryable save.
+     * @param session completed session
+     * @return immutable statistics for the attempt
+     */
+    public SessionStatsDto completionStats(final PracticeSession session) {
         // Calculate total session duration from start to completion
         final long durationMs =
                 clock.instant().toEpochMilli() - session.getSessionStart().toEpochMilli();
         final Duration duration = Duration.ofMillis(durationMs);
-        sessionService.recordSession(SessionStatsDto.builder()
+        return SessionStatsDto.builder()
                 .deckId(session.getDeckId())
                 .viewed(session.getTotalViewed())
                 .correct(session.getCorrectCount())
                 .hard(session.getHardCount())
                 .sessionDurationMs(duration.toMillis())
                 .totalAnswerDelayMs(session.getTotalAnswerDelayMs())
-                .knownCardIdsDelta(session.getKnownCardIdsDelta())
-                .hardCardIds(session.getFailedCardIds())
-                .build());
+                .knownCardIdsDelta(List.copyOf(session.getKnownCardIdsDelta()))
+                .hardCardIds(List.copyOf(session.getFailedCardIds()))
+                .build();
     }
 
     /**

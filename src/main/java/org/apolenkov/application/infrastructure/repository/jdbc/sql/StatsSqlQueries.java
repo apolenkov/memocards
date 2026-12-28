@@ -12,6 +12,9 @@ public final class StatsSqlQueries {
         // Utility class
     }
 
+    /** Existing cards and their decks; placeholders are bound by the adapter. */
+    public static final String SELECT_CARD_DECK_IDS = "SELECT id, deck_id FROM cards WHERE id IN (%s)";
+
     /**
      * SQL query to upsert daily statistics for deck.
      */

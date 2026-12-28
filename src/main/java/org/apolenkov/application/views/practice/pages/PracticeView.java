@@ -3,6 +3,8 @@ package org.apolenkov.application.views.practice.pages;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEvent;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.config.security.SecurityConstants;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.model.PracticeDirection;
@@ -35,6 +38,8 @@ import org.apolenkov.application.views.shared.utils.NavigationHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
 
 /**
  * Interactive card practice session view.
@@ -58,6 +63,8 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     private transient Deck currentDeck;
     private transient PracticeSession session;
     private transient PracticeDirection sessionDirection;
+    private transient SessionStatsDto pendingSave;
+    private boolean congratulationsAfterSave;
     private PracticeMode practiceMode = PracticeMode.DEFAULT;
 
     // UI Components
@@ -65,6 +72,8 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     private PracticeCard practiceCard;
     private PracticeActions practiceActions;
     private PracticeCongratulations practiceCongratulations;
+    private VerticalLayout saveFailure;
+    private Button retrySave;
 
     // Reactive updates
     private final transient ProgressChangeWatcher progressWatcher = new ProgressChangeWatcher();
@@ -122,7 +131,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
 
         // Initialize components
         initializeComponents();
-        pageSection.add(practiceDisplay, practiceCard, practiceActions, practiceCongratulations);
+        pageSection.add(practiceDisplay, practiceCard, practiceActions, practiceCongratulations, saveFailure);
         setupActionHandlers();
 
         contentContainer.add(pageSection);
@@ -137,6 +146,13 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
         practiceCard = new PracticeCard();
         practiceActions = new PracticeActions();
         practiceCongratulations = new PracticeCongratulations("", () -> {});
+        final Span message = new Span(getTranslation("practice.saveFailed"));
+        message.getElement().setAttribute("role", "alert");
+        retrySave = new Button(getTranslation("practice.retrySave"), event -> savePendingAnswers());
+        saveFailure = new VerticalLayout(message, retrySave);
+        saveFailure.setPadding(false);
+        saveFailure.setAlignItems(FlexComponent.Alignment.CENTER);
+        saveFailure.setVisible(false);
 
         // Initially hide congratulations component
         practiceCongratulations.setVisible(false);
@@ -160,7 +176,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * Resets the current session and navigates to the deck.
      */
     private void handleBackToDeck() {
-        if (currentDeck != null) {
+        if (currentDeck != null && pendingSave == null) {
             // Reset session state
             session = null;
 
@@ -339,7 +355,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      * @param label the label to apply (know or hard)
      */
     private void markLabeled(final String label) {
-        if (session == null || !session.isShowingAnswer()) {
+        if (session == null || pendingSave != null || !session.isShowingAnswer()) {
             return;
         }
 
@@ -394,9 +410,40 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
     private void handlePracticeComplete() {
         LOGGER.debug("Completing practice session for deck {}", currentDeck.getId());
 
-        sessionManager.recordAndPersist(session, sessionService);
-        new PracticeCompletion(sessionService, practiceCard, practiceActions)
-                .show(currentDeck, session, this::handleRepeatPractice);
+        prepareSave(false);
+    }
+
+    private void prepareSave(final boolean congratulations) {
+        congratulationsAfterSave = congratulations;
+        pendingSave = sessionManager.completionStats(session);
+        practiceActions.hideActionButtons();
+        practiceDisplay.setBackEnabled(false);
+        savePendingAnswers();
+    }
+
+    private void savePendingAnswers() {
+        if (pendingSave == null || !retrySave.isEnabled()) {
+            return;
+        }
+        retrySave.setEnabled(false);
+        try {
+            sessionService.recordSession(pendingSave);
+        } catch (DataAccessException | TransactionException failure) {
+            LOGGER.warn("Could not save practice answers: {}", failure.getClass().getSimpleName());
+            saveFailure.setVisible(true);
+            return;
+        } finally {
+            retrySave.setEnabled(true);
+        }
+        pendingSave = null;
+        saveFailure.setVisible(false);
+        practiceDisplay.setBackEnabled(true);
+        if (congratulationsAfterSave) {
+            showAllKnownDialogAndRedirect();
+        } else {
+            new PracticeCompletion(sessionService, practiceCard, practiceActions)
+                    .show(currentDeck, session, this::handleRepeatPractice);
+        }
         session = null;
     }
 
@@ -450,7 +497,7 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
      */
     private void checkIfAllKnownAndShowCongratulations() {
         // A due session takes its cards from the schedule, not from the known flag
-        if (currentDeck == null || practiceMode == PracticeMode.DUE) {
+        if (currentDeck == null || practiceMode == PracticeMode.DUE || pendingSave != null) {
             return;
         }
 
@@ -461,12 +508,10 @@ public class PracticeView extends Composite<VerticalLayout> implements HasUrlPar
             LOGGER.debug(
                     "All cards now known for deck {}, showing congratulations (reactive update)", currentDeck.getId());
 
-            // Complete current session if active
-            if (!sessionManager.isComplete(session)) {
-                sessionManager.recordAndPersist(session, sessionService);
+            if (!sessionManager.isComplete(session) && session.getTotalViewed() > 0) {
+                prepareSave(true);
+                return;
             }
-
-            // Show congratulations component
             showAllKnownDialogAndRedirect();
             session = null;
         }

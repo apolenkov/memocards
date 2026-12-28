@@ -69,6 +69,12 @@ class StatsServiceScheduleTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(statsRepository.findCardDeckIds(anyCollection())).thenAnswer(invocation -> {
+            final java.util.Collection<Long> ids = invocation.getArgument(0);
+            final Map<Long, Long> decks = new LinkedHashMap<>();
+            ids.forEach(id -> decks.put(id, id == 99L ? DECK_ID + 1 : DECK_ID));
+            return decks;
+        });
         // The clock carries another zone: the service must still use the server zone.
         service = new StatsService(
                 statsRepository,
@@ -109,7 +115,9 @@ class StatsServiceScheduleTest {
 
         service.recordSession(dto);
 
-        final InOrder order = inOrder(statsRepository, cardScheduleRepository, eventPublisher);
+        final InOrder order = inOrder(accessGuard, statsRepository, cardScheduleRepository, eventPublisher);
+        order.verify(accessGuard).requireOwnedDeck(DECK_ID);
+        order.verify(statsRepository).findCardDeckIds(Set.of(2L, 5L, 9L));
         order.verify(statsRepository).appendSession(dto, TODAY);
         order.verify(cardScheduleRepository).insertPlaceholders(List.of(2L, 5L, 9L), TODAY);
         order.verify(cardScheduleRepository).findForUpdate(List.of(2L, 5L, 9L));
@@ -228,11 +236,6 @@ class StatsServiceScheduleTest {
     @Test
     @DisplayName("A foreign card among the known ids is refused and nothing is written")
     void foreignKnownCardIsRefused() {
-        lenient()
-                .doThrow(new AccessDeniedException("Access denied"))
-                .when(accessGuard)
-                .requireCardInOwnedDeck(DECK_ID, 99L);
-
         final SessionStatsDto dto = session(List.of(1L, 99L), null);
 
         assertThatThrownBy(() -> service.recordSession(dto)).isInstanceOf(AccessDeniedException.class);
@@ -245,11 +248,6 @@ class StatsServiceScheduleTest {
     @Test
     @DisplayName("A foreign card among the hard ids is refused and nothing is written")
     void foreignHardCardIsRefused() {
-        lenient()
-                .doThrow(new AccessDeniedException("Access denied"))
-                .when(accessGuard)
-                .requireCardInOwnedDeck(DECK_ID, 99L);
-
         final SessionStatsDto dto = session(List.of(1L), List.of(99L));
 
         assertThatThrownBy(() -> service.recordSession(dto)).isInstanceOf(AccessDeniedException.class);

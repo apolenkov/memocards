@@ -39,6 +39,21 @@ public class StatsJdbcAdapter implements StatsRepository {
         this.jdbcTemplate = jdbcTemplateParam;
     }
 
+    @Override
+    public Map<Long, Long> findCardDeckIds(final Collection<Long> cardIds) {
+        if (cardIds.isEmpty()) {
+            return Map.of();
+        }
+        final String sql = buildInClauseSql(StatsSqlQueries.SELECT_CARD_DECK_IDS, cardIds.size());
+        return jdbcTemplate.query(sql, ps -> setLongParameters(ps, cardIds), rows -> {
+            final Map<Long, Long> result = new HashMap<>();
+            while (rows.next()) {
+                result.put(rows.getLong("id"), rows.getLong("deck_id"));
+            }
+            return result;
+        });
+    }
+
     /**
      * Appends session statistics to daily stats.
      * This method can be safely overridden by subclasses.

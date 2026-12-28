@@ -142,6 +142,14 @@ public final class PracticeDisplay extends Composite<VerticalLayout> {
     }
 
     /**
+     * Enables navigation back to the deck when no save is pending.
+     * @param enabled whether the back button is enabled
+     */
+    public void setBackEnabled(final boolean enabled) {
+        backButton.setEnabled(enabled);
+    }
+
+    /**
      * Updates the progress display with current session statistics.
      *
      * @param progress the current progress information

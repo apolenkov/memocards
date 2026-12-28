@@ -1,8 +1,11 @@
 package org.apolenkov.application.views.practice.pages;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.assertArg;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +18,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEvent;
 import com.vaadin.flow.router.Location;
 import java.util.List;
+import org.apolenkov.application.domain.dto.SessionStatsDto;
 import org.apolenkov.application.model.Card;
 import org.apolenkov.application.model.Deck;
 import org.apolenkov.application.service.practice.PracticeSessionManager;
@@ -28,6 +32,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("PracticeView session flow")
@@ -139,6 +145,39 @@ class PracticeViewTest {
             assertThat(stats.knownCardIdsDelta()).containsExactly(FIRST_CARD.getId());
             assertThat(stats.hardCardIds()).containsExactly(SECOND_CARD.getId());
         }));
+    }
+
+    @Test
+    @DisplayName("A failed write keeps the complete answers and retry writes the same snapshot")
+    void retryFailedSave() {
+        final PracticeView view = open(List.of(FIRST_CARD, SECOND_CARD));
+        doThrow(new DataAccessResourceFailureException("synthetic write failure"))
+                .doAnswer(invocation -> {
+                    assertThat(button(view, "practice.retrySave").isEnabled()).isFalse();
+                    return null;
+                })
+                .when(sessionService)
+                .recordSession(any(SessionStatsDto.class));
+
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_KNOW_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_SHOW_ANSWER_KEY));
+        ComponentTree.click(visibleButton(view, PracticeConstants.PRACTICE_HARD_KEY));
+
+        assertThat(texts(view, Span.class)).contains(view.getTranslation("practice.saveFailed"));
+        ComponentTree.click(visibleButton(view, "practice.retrySave"));
+
+        final ArgumentCaptor<SessionStatsDto> captor = ArgumentCaptor.forClass(SessionStatsDto.class);
+        verify(sessionService, times(2)).recordSession(captor.capture());
+        final SessionStatsDto first = captor.getAllValues().getFirst();
+        assertThat(captor.getAllValues().getLast()).isSameAs(first);
+        assertThat(first.knownCardIdsDelta()).containsExactly(FIRST_CARD.getId());
+        assertThat(first.hardCardIds()).containsExactly(SECOND_CARD.getId());
+        assertThat(texts(view, H1.class))
+                .containsExactly(view.getTranslation(PracticeConstants.PRACTICE_SESSION_COMPLETE_KEY, DECK_TITLE));
+        assertThat(effectiveVisible(button(view, "practice.retrySave"))).isFalse();
+        ComponentTree.click(button(view, "practice.retrySave"));
+        verify(sessionService, times(2)).recordSession(any(SessionStatsDto.class));
     }
 
     @Test

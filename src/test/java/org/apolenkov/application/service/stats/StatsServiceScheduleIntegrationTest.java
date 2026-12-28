@@ -32,6 +32,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Checks on a real database how practice sessions move the schedule of cards.
@@ -74,6 +76,9 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private User owner;
     private User stranger;
@@ -265,6 +270,67 @@ class StatsServiceScheduleIntegrationTest extends BaseIntegrationTest {
                 .isEmpty();
         assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
         assertThat(scheduleOfOrNull(otherCard)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("A deleted card does not discard the remaining answer")
+    void deletedCardKeepsOtherAnswer() {
+        final SessionStatsDto attempt = SessionStatsDto.builder()
+                .deckId(deck.getId())
+                .viewed(2)
+                .correct(1)
+                .hard(1)
+                .knownCardIdsDelta(List.of(first))
+                .hardCardIds(List.of(second))
+                .build();
+        jdbcTemplate.update("DELETE FROM cards WHERE id = ?", second);
+
+        statsUseCase.recordSession(attempt);
+
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).containsExactly(first);
+        assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(1, DAY.plusDays(1), 0, 1, DAY, DAY));
+        assertThat(scheduleOfOrNull(second)).isNull();
+        final var totals = statsUseCase.getDeckAggregates(List.of(deck.getId())).get(deck.getId());
+        assertThat(totals.sessionsAll()).isEqualTo(1);
+        assertThat(totals.viewedAll()).isEqualTo(1);
+        assertThat(totals.correctAll()).isEqualTo(1);
+        assertThat(totals.hardAll()).isZero();
+    }
+
+    @Test
+    @DisplayName("A rolled-back attempt can be retried")
+    void retryAfterRollback() {
+        final SessionStatsDto attempt = SessionStatsDto.builder()
+                .deckId(deck.getId())
+                .viewed(1)
+                .correct(1)
+                .knownCardIdsDelta(List.of(first))
+                .build();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            statsUseCase.recordSession(attempt);
+            status.setRollbackOnly();
+        });
+        assertThat(scheduleOfOrNull(first)).isNull();
+
+        statsUseCase.recordSession(attempt);
+
+        final var totals = statsUseCase.getDeckAggregates(List.of(deck.getId())).get(deck.getId());
+        assertThat(totals.sessionsAll()).isEqualTo(1);
+        assertThat(totals.viewedAll()).isEqualTo(1);
+        assertThat(scheduleOf(first)).isEqualTo(new CardSchedule(1, DAY.plusDays(1), 0, 1, DAY, DAY));
+    }
+
+    @Test
+    @DisplayName("When all answered cards have been deleted, no statistics or schedule is written")
+    void allDeleted() {
+        jdbcTemplate.update("DELETE FROM cards WHERE id IN (?, ?)", first, second);
+        answer(List.of(first), List.of(second));
+        final var totals = statsUseCase.getDeckAggregates(List.of(deck.getId())).get(deck.getId());
+        assertThat(totals.sessionsAll()).isZero();
+        assertThat(totals.viewedAll()).isZero();
+        assertThat(statsRepository.getKnownCardIds(deck.getId())).isEmpty();
+        assertThat(scheduleOfOrNull(first)).isNull();
+        assertThat(scheduleOfOrNull(second)).isNull();
     }
 
     private void assertNothingChanged(final long foreignCard) {
