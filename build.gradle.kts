@@ -556,7 +556,8 @@ jib {
     containerizingMode = "packaged"
     configurationName.set("productionRuntimeClasspath")
     from {
-        image = "eclipse-temurin:21-jre-alpine"
+        // Ubuntu JRE includes wget for the Compose healthcheck.
+        image = "eclipse-temurin:21-jre-noble"
         platforms {
             platform {
                 architecture = "amd64"
