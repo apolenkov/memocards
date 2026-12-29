@@ -29,6 +29,7 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
     @Override
     public void sendResetLink(final String email, final String token) {
         final String loggedEmail = LogText.clean(email);
+        // codeql[java/sensitive-log] Dev/demo only: the local reset link replaces email delivery.
         LOGGER.warn(
                 "LOCAL ONLY: password reset link for {}: /{}/{}",
                 loggedEmail,
