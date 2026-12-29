@@ -22,6 +22,6 @@ What happens instead?
 
 ## Environment
 
-App version, operating system, and browser (if relevant).
+App version, operating system version, Java version, Docker version, and browser version (if relevant).
 
 Include screenshots or logs only if they contain no personal data, passwords, or tokens.
