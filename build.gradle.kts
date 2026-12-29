@@ -557,7 +557,8 @@ jib {
     configurationName.set("productionRuntimeClasspath")
     from {
         // Ubuntu JRE includes wget for the Compose healthcheck.
-        image = "eclipse-temurin:21-jre-noble"
+        // Jammy is temporary: return to Noble after its patched image passes Trivy, before May 2027.
+        image = "eclipse-temurin:21-jre-jammy"
         platforms {
             platform {
                 architecture = "amd64"
