@@ -36,3 +36,5 @@ English version: [how-it-was-built.md](how-it-was-built.md).
 [#15](https://github.com/apolenkov/memocards/pull/15). Две самые тяжелые: страница сброса пароля показывала токен сброса
 любому, кто ввел адрес почты, а колоду можно было открыть по ее id без проверки, что она принадлежит пользователю.
 Не разворачивайте `v0.9.1`.
+
+О сообщениях об уязвимостях см. [SECURITY.md](../SECURITY.md), об истории выпусков — [CHANGELOG.md](../CHANGELOG.md).
