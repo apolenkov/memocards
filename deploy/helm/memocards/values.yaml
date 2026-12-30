@@ -1,0 +1,22 @@
+environment: test
+image:
+  # Example source revision tag. Verify availability or supply a digest.
+  tag: "42be7f3c8ddff7dad8bf533da6ea44a3e563d5a5"
+  digest: ""
+
+ingress:
+  enabled: false
+  host: ""
+  tlsSecretName: ""
+
+networkPolicy:
+  enabled: false
+  ingressNamespace: ingress-nginx
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1500Mi

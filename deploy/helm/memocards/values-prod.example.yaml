@@ -1,0 +1,7 @@
+environment: prod
+image:
+  tag: ""
+  # Owner supplies the exact digest verified in test.
+  digest: ""
+networkPolicy:
+  enabled: true

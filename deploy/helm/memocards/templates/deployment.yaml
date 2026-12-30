@@ -1,0 +1,77 @@
+{{- $env := .Values.environment -}}
+{{- if not (has $env (list "test" "prod")) -}}
+{{- fail "environment must be test or prod" -}}
+{{- end -}}
+{{- $ref := printf ":%s" .Values.image.tag -}}
+{{- if .Values.image.digest -}}
+  {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) -}}
+    {{- fail "invalid image.digest" -}}
+  {{- end -}}
+  {{- $ref = printf "@%s" .Values.image.digest -}}
+{{- else if or (eq $env "prod") (not (regexMatch "^[a-f0-9]{40}$" .Values.image.tag)) -}}
+  {{- fail "supply image.digest (test also accepts a full Git SHA tag)" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name | quote }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: memocards
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: memocards
+          image: "ghcr.io/apolenkov/memocards{{ $ref }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: LOGGING_FILE_PATH
+              value: /tmp/logs
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            - name: VAADIN_PRODUCTION_MODE
+              value: "true"
+            - name: VAADIN_LAUNCH_BROWSER
+              value: "false"
+            - name: MANAGEMENT_ENDPOINTS
+              value: "health"
+            - name: SESSION_COOKIE_SECURE
+              value: "true"
+            {{- range $key := list "DB_URL" "DB_USER" "DB_PASSWORD" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: memocards-{{ $env }}-db
+                  key: {{ $key }}
+            {{- end }}
+          readinessProbe: &health
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe: *health
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
