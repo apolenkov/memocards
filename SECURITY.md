@@ -21,3 +21,5 @@ Memocards is a Java and Spring Boot application. Security-sensitive areas includ
 ## Release checks
 
 Before a release, review changes to authentication, authorization, persistence, secrets handling, and deployment configuration. Use the repository's current build and CI checks for the reviewed commit.
+
+For non-security contributions, follow [CONTRIBUTING.md](docs/CONTRIBUTING.md).
