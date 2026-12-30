@@ -78,6 +78,8 @@ Documents:
   [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md): how development works
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards and conduct
+- [CHANGELOG.md](CHANGELOG.md): release history
+- [SECURITY.md](SECURITY.md): private vulnerability reporting
 
 ## Getting started: run locally
 
