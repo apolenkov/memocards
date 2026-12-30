@@ -20,6 +20,8 @@ removes only eligible older project tags, without forced deletion.
 No server rollout or remote image publication is supported. The repository does not operate any
 external server or remove previously deployed services, data or images.
 
+For private vulnerability reporting, see [SECURITY.md](../../SECURITY.md).
+
 ## Feature flags
 
 None. Behaviour that differs by environment is set with Spring profiles and environment variables
