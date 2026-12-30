@@ -20,6 +20,7 @@ instance is used.
 
 ## Rules
 
+- Report vulnerabilities found during testing privately, following [SECURITY.md](../../SECURITY.md).
 - `test` excludes `*IntegrationTest` and `*BrowserTest`. Integration tests run in `integrationTest` (its own CI job);
   browser tests run separately with `browserTest`.
 - Integration tests extend `BaseIntegrationTest`: one PostgreSQL container per run, Flyway migrations applied.
