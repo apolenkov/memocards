@@ -21,6 +21,8 @@ The page adds no decision of its own and does not say who typed a given line. Se
 
 ## Security
 
+For private vulnerability reporting, see [SECURITY.md](../../SECURITY.md).
+
 | Decision | Recorded in | Reason or cost as written there |
 |----------|-------------|---------------------------------|
 | The password reset token reaches the user only through the `PasswordResetNotifier` port; the database keeps a SHA-256 hash; one neutral message for known and unknown addresses | commit `b41ad4a` (#15); [security.md](security.md) (Password reset) | Commit message: the earlier form let anyone who knew an email address take over that account. |
