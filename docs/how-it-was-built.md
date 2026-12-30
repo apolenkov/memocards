@@ -39,6 +39,8 @@ The graduation release `v0.9.1` has several security flaws. A review found them 
 the reset token to whoever entered an email address, and a deck could be opened by its id without a check that it
 belongs to the user. Do not deploy `v0.9.1`.
 
+Report newly discovered vulnerabilities privately as described in [SECURITY.md](../SECURITY.md).
+
 ## Verification checklist
 
 - `npm test` — unit tests for the repository scripts.
@@ -48,4 +50,4 @@ belongs to the user. Do not deploy `v0.9.1`.
 
 Run the required checks locally before merging a pull request; report the commands, outcomes and anything not run.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the complete procedure.
-See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities and [CHANGELOG.md](../CHANGELOG.md) for release history.
+See [CHANGELOG.md](../CHANGELOG.md) for release history.
