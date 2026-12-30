@@ -80,6 +80,7 @@ PostgreSQL (схема в db/migration, Flyway)
   [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md): как устроена разработка
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): правила общения и участия
+- [CHANGELOG.md](CHANGELOG.md): история изменений
 
 ## Локальный запуск
 
