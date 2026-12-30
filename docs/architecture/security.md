@@ -125,6 +125,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 
 ## Links
 
+- Private vulnerability reporting: [SECURITY.md](../../SECURITY.md)
 - [SecurityConfig.java](../../src/main/java/org/apolenkov/application/config/security/SecurityConfig.java)
 - [DeckAccessGuard.java](../../src/main/java/org/apolenkov/application/service/security/DeckAccessGuard.java)
 - [PasswordResetService.java](../../src/main/java/org/apolenkov/application/service/security/PasswordResetService.java)
