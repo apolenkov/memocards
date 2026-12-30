@@ -39,4 +39,5 @@ See [Contributing](../CONTRIBUTING.md) for the prerequisites and
   see [testing strategy](testing-strategy.md#coverage-gate). Untested classes count as zero.
 - Lint: zero errors (Spotless, PMD, SpotBugs, SonarLint); Checkstyle warning mode is unchanged.
 - The Security Audit fails on a known vulnerability in shipped libraries or npm dependencies, or a HIGH or CRITICAL finding in the local image scan.
+- Private vulnerability reporting: [SECURITY.md](../../SECURITY.md).
 - The native repository tests must meet their successful-test floor with no failures, skips, cancellations or todo tests.
