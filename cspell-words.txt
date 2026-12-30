@@ -13,6 +13,7 @@ pipefail
 pipx
 redirections
 rmi
+sarif
 sed
 tlnp
 uvx

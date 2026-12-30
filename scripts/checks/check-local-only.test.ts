@@ -158,6 +158,7 @@ await test("Trivy scans the current local build archive with the existing securi
   assert.match(workflow, /input: \$\{\{ runner\.temp \}\}\/memocards-local\.tar/u);
   assert.doesNotMatch(workflow, /image-ref:|docker pull|docker login|packages: read/u);
   assert.match(workflow, /severity: "CRITICAL,HIGH"/u);
+  assert.match(workflow, /limit-severities-for-sarif: true/u);
   assert.ok(workflow.includes('.[0].version == "2.1.0"'));
   assert.ok(workflow.includes('.tool.driver.name == "Trivy" and (.results | type == "array")'));
   assert.ok(workflow.includes('select(.level == "error")'));
