@@ -48,3 +48,4 @@ belongs to the user. Do not deploy `v0.9.1`.
 
 Run the required checks locally before merging a pull request; report the commands, outcomes and anything not run.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the complete procedure.
+See [SECURITY.md](../SECURITY.md) for reporting vulnerabilities and [CHANGELOG.md](../CHANGELOG.md) for release history.
