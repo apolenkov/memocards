@@ -173,6 +173,10 @@ The graduation release has several security flaws. A review found them in Decemb
 whoever entered an email address, so any account could be taken over. A deck could be opened by its id
 without a check that it belongs to the user. Do not use `v0.9.1`.
 
+## Contributing and security
+
+See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for development and local checks. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
