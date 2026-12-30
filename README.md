@@ -77,6 +77,7 @@ Documents:
   [ci-cd.md](docs/architecture/ci-cd.md),
   [non-functional-requirements.md](docs/architecture/non-functional-requirements.md)
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md): how development works
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community standards and conduct
 
 ## Getting started: run locally
 
