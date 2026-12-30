@@ -429,6 +429,7 @@ No server rollout or remote image publication is supported.
 - Non-functional Requirements: [non-functional-requirements.md](./non-functional-requirements.md)
 - Observability: [observability.md](./observability.md)
 - Security & Privacy: [security.md](./security.md)
+- Private vulnerability reporting: [SECURITY.md](../../SECURITY.md)
 - Data Lifecycle: [data-lifecycle.md](./data-lifecycle.md)
 - Release & Environments: [release-and-environments.md](./release-and-environments.md)
 - CI/CD: [ci-cd.md](./ci-cd.md)
