@@ -38,3 +38,13 @@ The graduation release `v0.9.1` has several security flaws. A review found them 
 [#15](https://github.com/apolenkov/memocards/pull/15) fixed them. The two most serious: the password reset page showed
 the reset token to whoever entered an email address, and a deck could be opened by its id without a check that it
 belongs to the user. Do not deploy `v0.9.1`.
+
+## Verification checklist
+
+- `npm test` — unit tests for the repository scripts.
+- `npm run lint` and `npm run typecheck` — ESLint and TypeScript checks.
+- `./gradlew build` — builds the application (there is no `npm run build` script).
+- `make verify` — the full local gate, including `npm run check` and Gradle unit, mutation, integration and browser tests.
+
+Run the required checks locally before merging a pull request; report the commands, outcomes and anything not run.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites and the complete procedure.
