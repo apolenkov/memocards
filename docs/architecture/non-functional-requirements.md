@@ -28,3 +28,4 @@ the numbers that come from configuration are marked with their source.
 ## Security
 
 - See [security.md](./security.md).
+- Private vulnerability reporting: [SECURITY.md](../../SECURITY.md).
