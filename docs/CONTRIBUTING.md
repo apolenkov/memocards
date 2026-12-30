@@ -6,8 +6,12 @@ your contributions are licensed under the same terms. Be respectful, patient and
 ## Setup
 
 You need JDK 21, Docker with Docker Compose, Git, make, curl, lsof, and Node.js (version in `.nvmrc`) for the frontend and the scripts.
-`npm run check` runs local script, style, YAML and regression checks; it does not contact a server.
-The pre-commit hook scans staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks); install it too.
+After `npm ci`, `npm run check` can run offline in a Node-equipped cloud container: ESLint, Prettier, cspell,
+dependency-cruiser, knip, jscpd, CSS/YAML checks, types, standards and script unit tests.
+It does not build or test the Java application. The full verification environment also needs
+[gitleaks](https://github.com/gitleaks/gitleaks) for the required staged secret scan, JDK 21 and Gradle dependencies,
+Docker for PostgreSQL integration tests, and the pinned Chromium for browser tests.
+Run the remaining checks in a fully equipped local or cloud environment; report any checks not run.
 
 ```bash
 git clone https://github.com/apolenkov/memocards.git
