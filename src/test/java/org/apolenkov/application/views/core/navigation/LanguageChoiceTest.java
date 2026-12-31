@@ -87,9 +87,11 @@ class LanguageChoiceTest {
     @ValueSource(booleans = {true, false})
     @DisplayName("The language of the cookie is selected and moved to the session")
     void readsCookie(final boolean mobile) {
-        when(httpRequest.getCookies())
-                .thenReturn(
-                        new Cookie[] {new Cookie("other", "ru"), new Cookie(LocaleConstants.COOKIE_LOCALE_KEY, "es")});
+        final Cookie other = new Cookie("other", "ru");
+        other.setSecure(true);
+        final Cookie locale = new Cookie(LocaleConstants.COOKIE_LOCALE_KEY, "es");
+        locale.setSecure(true);
+        when(httpRequest.getCookies()).thenReturn(new Cookie[] {other, locale});
 
         assertThat((Object) open(mobile).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_ES_KEY));
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "es");

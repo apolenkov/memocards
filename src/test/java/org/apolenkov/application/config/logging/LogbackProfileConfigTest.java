@@ -79,7 +79,7 @@ class LogbackProfileConfigTest {
         final Logger logger = loadLogger("prod", APP_LOGGER);
 
         // The prod block repeats the logger without the console appender, but logback adds appenders to the ones the
-        // logger has. Container logs, and the password reset link in the demo, depend on the console output.
+        // logger has. Container logs, and the password reset file path in the demo, depend on the console output.
         assertThat(appenderNames(logger)).contains("CONSOLE", "ASYNC_FILE", "ERROR_FILE");
     }
 }

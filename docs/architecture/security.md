@@ -52,8 +52,10 @@ The main risks for a multi-user flashcard app (OWASP Top 10):
   route that the error handler and the error page log is masked (`RouteConstants.maskForLog`). The reset
   link itself is sensitive; keep local logs and any request records private.
 - The page shows the same message for any email.
-- Delivery: in the `dev` profile and in `make demo` the link is written to the log. Other profiles have no
-  email channel yet (see gaps).
+- Delivery: in the `dev` profile and in `make demo` the link is written to a private temporary file (0600).
+  The log gives its path only. A filesystem without POSIX permissions cannot deliver the link; there is no
+  log fallback. Read and remove the file as the application user. Other profiles have no delivery channel yet
+  (see gaps).
 
 ## HTTP headers
 
@@ -87,8 +89,7 @@ Set in `SecurityConfig` and written before the request is handled, so Vaadin pag
 - Sign-in, failed sign-in, logout and session events in the audit log keep the login name, and so does the
   brute-force alert: it is needed to investigate password guessing.
 - Other lines the application writes, at every level, carry numeric ids instead of emails, deck titles, card text
-  or search text. The one exception is the reset link line in `dev` and `make demo`, which names the account it
-  is for. Stack traces from the PostgreSQL driver are logged as they come and can quote a value, for example
+  or search text. The local reset notification logs only the path to its owner-only file. Stack traces from the PostgreSQL driver are logged as they come and can quote a value, for example
   the email in a unique-constraint error. Values that come from the address of the error page are cut and have
   control characters replaced (`LogText`), so a caller cannot forge a log line.
 - `requestId` links the lines of one request. A client-supplied `X-Request-ID` is used only when it is a short
