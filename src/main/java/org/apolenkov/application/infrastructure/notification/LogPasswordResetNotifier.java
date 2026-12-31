@@ -10,6 +10,7 @@ import org.apolenkov.application.config.constants.RouteConstants;
 import org.apolenkov.application.domain.port.PasswordResetNotifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +29,7 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
     private final Path outboxDirectory;
 
     /** Uses the local temporary directory for the private outbox. */
+    @Autowired
     public LogPasswordResetNotifier() {
         this(Path.of(System.getProperty("java.io.tmpdir")));
     }
