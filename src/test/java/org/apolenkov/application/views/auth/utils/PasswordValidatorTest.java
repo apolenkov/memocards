@@ -16,6 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("PasswordValidator Tests")
 class PasswordValidatorTest {
 
+    private static final String INVALID_PASSWORD_MESSAGE =
+            "Password must be at least 8 characters, contain letters and digits, and use at most 72 UTF-8 bytes";
+
     @Test
     @DisplayName("Should throw exception when trying to instantiate")
     void shouldThrowExceptionWhenInstantiating() throws Exception {
@@ -88,7 +91,7 @@ class PasswordValidatorTest {
     void shouldThrowExceptionForNullPassword() {
         assertThatThrownBy(() -> PasswordValidator.validateOrThrow(null))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Password must be at least 8 characters and contain letters and digits");
+                .hasMessage(INVALID_PASSWORD_MESSAGE);
     }
 
     @Test
@@ -96,7 +99,7 @@ class PasswordValidatorTest {
     void shouldThrowExceptionForShortPassword() {
         assertThatThrownBy(() -> PasswordValidator.validateOrThrow("pass1"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Password must be at least 8 characters and contain letters and digits");
+                .hasMessage(INVALID_PASSWORD_MESSAGE);
     }
 
     @Test
@@ -104,7 +107,7 @@ class PasswordValidatorTest {
     void shouldThrowExceptionForPasswordWithoutDigits() {
         assertThatThrownBy(() -> PasswordValidator.validateOrThrow("passwordonly"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Password must be at least 8 characters and contain letters and digits");
+                .hasMessage(INVALID_PASSWORD_MESSAGE);
     }
 
     @Test
@@ -112,7 +115,7 @@ class PasswordValidatorTest {
     void shouldThrowExceptionForPasswordWithoutLetters() {
         assertThatThrownBy(() -> PasswordValidator.validateOrThrow("12345678"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Password must be at least 8 characters and contain letters and digits");
+                .hasMessage(INVALID_PASSWORD_MESSAGE);
     }
 
     @Test
@@ -128,9 +131,20 @@ class PasswordValidatorTest {
     }
 
     @Test
-    @DisplayName("Should accept very long password")
-    void shouldAcceptVeryLongPassword() {
-        final String longPassword = "a".repeat(100) + "1";
-        assertThat(PasswordValidator.isInvalid(longPassword)).isFalse();
+    @DisplayName("Should accept 72 ASCII bytes and reject 73")
+    void shouldEnforceAsciiByteLimit() {
+        final String password = "a".repeat(71) + "1";
+        assertThat(PasswordValidator.isInvalid(password)).isFalse();
+        assertThat(PasswordValidator.isInvalid(password + "a")).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should count UTF-8 bytes for multibyte passwords")
+    void shouldEnforceUtf8ByteLimit() {
+        final String password = "\u00E9".repeat(35) + "a1";
+        assertThat(PasswordValidator.isInvalid(password)).isFalse();
+        assertThatThrownBy(() -> PasswordValidator.validateOrThrow(password + "a"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(INVALID_PASSWORD_MESSAGE);
     }
 }

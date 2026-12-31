@@ -1,5 +1,6 @@
 package org.apolenkov.application.views.auth.utils;
 
+import java.nio.charset.StandardCharsets;
 import org.apolenkov.application.domain.constants.BusinessConstants;
 
 /**
@@ -8,6 +9,8 @@ import org.apolenkov.application.domain.constants.BusinessConstants;
  */
 public final class PasswordValidator {
 
+    private static final int BCRYPT_MAX_BYTES = 72;
+
     private PasswordValidator() {
         throw new UnsupportedOperationException("Utility class");
     }
@@ -15,7 +18,7 @@ public final class PasswordValidator {
     /**
      * Checks if password does not meet security requirements.
      * Password must be at least {@value org.apolenkov.application.domain.constants.BusinessConstants#MIN_PASSWORD_LENGTH}
-     * characters and contain both letters and digits.
+     * characters long and contain both letters and digits. BCrypt limits passwords to 72 UTF-8 bytes.
      *
      * @param password the password to validate
      * @return true if password is invalid, false if valid
@@ -40,7 +43,7 @@ public final class PasswordValidator {
             }
         }
 
-        return !(hasLetter && hasDigit);
+        return !(hasLetter && hasDigit && password.getBytes(StandardCharsets.UTF_8).length <= BCRYPT_MAX_BYTES);
     }
 
     /**
@@ -53,7 +56,7 @@ public final class PasswordValidator {
     public static void validateOrThrow(final String password) {
         if (isInvalid(password)) {
             throw new IllegalArgumentException("Password must be at least " + BusinessConstants.MIN_PASSWORD_LENGTH
-                    + " characters and contain letters and digits");
+                    + " characters, contain letters and digits, and use at most " + BCRYPT_MAX_BYTES + " UTF-8 bytes");
         }
     }
 }
