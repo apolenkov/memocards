@@ -71,11 +71,11 @@ class PasswordResetServiceTest {
         service.requestPasswordReset(EMAIL);
 
         verify(tokenRepository, never()).save(any());
-        verify(notifier, never()).sendResetLink(anyString(), anyString());
+        verify(notifier, never()).sendResetLink(anyString());
     }
 
     @Test
-    @DisplayName("Should send the plain token to the owner and store only its hash")
+    @DisplayName("Should send the plain token to the notifier and store only its hash")
     void shouldSendPlainTokenAndStoreHash() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new User(7L, EMAIL, "User")));
         when(tokenRepository.findByUserIdAndNotUsed(7L)).thenReturn(Optional.empty());
@@ -83,7 +83,7 @@ class PasswordResetServiceTest {
         service.requestPasswordReset(EMAIL);
 
         final ArgumentCaptor<String> sentToken = ArgumentCaptor.forClass(String.class);
-        verify(notifier).sendResetLink(eq(EMAIL), sentToken.capture());
+        verify(notifier).sendResetLink(sentToken.capture());
         final ArgumentCaptor<PasswordResetToken> stored = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokenRepository).save(stored.capture());
 
@@ -103,11 +103,11 @@ class PasswordResetServiceTest {
         try (AfterCommitHarness harness = new AfterCommitHarness()) {
             harness.inTransaction(() -> {
                 service.requestPasswordReset(EMAIL);
-                verify(notifier, never()).sendResetLink(anyString(), anyString());
+                verify(notifier, never()).sendResetLink(anyString());
             });
         }
 
-        verify(notifier).sendResetLink(eq(EMAIL), anyString());
+        verify(notifier).sendResetLink(anyString());
     }
 
     @Test
@@ -120,7 +120,7 @@ class PasswordResetServiceTest {
             harness.inTransactionThatRollsBack(() -> service.requestPasswordReset(EMAIL));
         }
 
-        verify(notifier, never()).sendResetLink(anyString(), anyString());
+        verify(notifier, never()).sendResetLink(anyString());
     }
 
     @Test
@@ -152,7 +152,7 @@ class PasswordResetServiceTest {
 
         verify(tokenRepository, never()).markAsUsed(4L);
         verify(tokenRepository, never()).save(any());
-        verify(notifier, never()).sendResetLink(anyString(), anyString());
+        verify(notifier, never()).sendResetLink(anyString());
     }
 
     @Test
@@ -169,7 +169,7 @@ class PasswordResetServiceTest {
 
         verify(tokenRepository).markAsUsed(5L);
         verify(tokenRepository).save(any());
-        verify(notifier).sendResetLink(eq(EMAIL), anyString());
+        verify(notifier).sendResetLink(anyString());
     }
 
     @Test

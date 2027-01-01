@@ -49,7 +49,7 @@ public class PasswordResetService implements PasswordResetUseCase {
      * @param userRepositoryValue repository for user operations
      * @param userUseCaseValue use case for user operations
      * @param passwordEncoderValue encoder for password hashing
-     * @param notifierValue port that delivers the reset link to the account owner
+     * @param notifierValue port for password reset link delivery
      */
     public PasswordResetService(
             final PasswordResetTokenRepository tokenRepositoryValue,
@@ -105,7 +105,7 @@ public class PasswordResetService implements PasswordResetUseCase {
         final LocalDateTime expiresAt = now.plusHours(BusinessConstants.TOKEN_EXPIRATION_HOURS);
 
         tokenRepository.save(new PasswordResetToken(hashToken(token), user.getId(), expiresAt));
-        sendLinkAfterCommit(user.getEmail(), token);
+        sendLinkAfterCommit(token);
 
         AUDIT_LOGGER.info("Password reset token created: userId={}, expiresAt={}", user.getId(), expiresAt);
     }
@@ -215,18 +215,17 @@ public class PasswordResetService implements PasswordResetUseCase {
      * server would keep the database connection of the transaction busy. Without a transaction the link
      * is sent directly.
      *
-     * @param email address of the account owner
      * @param token plain reset token
      */
-    private void sendLinkAfterCommit(final String email, final String token) {
+    private void sendLinkAfterCommit(final String token) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            notifier.sendResetLink(email, token);
+            notifier.sendResetLink(token);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                notifier.sendResetLink(email, token);
+                notifier.sendResetLink(token);
             }
         });
     }

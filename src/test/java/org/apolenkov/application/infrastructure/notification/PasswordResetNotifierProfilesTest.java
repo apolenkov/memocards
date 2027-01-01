@@ -59,7 +59,6 @@ class PasswordResetNotifierProfilesTest {
     @Test
     @DisplayName("The local reset link is delivered in a private file, never in the log")
     void shouldDeliverToPrivateOutbox() throws IOException {
-        final String email = "reader@example.test";
         final String token = "synthetic-reset-value";
         final Logger logger = (Logger) LoggerFactory.getLogger(LogPasswordResetNotifier.class);
         final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -67,7 +66,7 @@ class PasswordResetNotifierProfilesTest {
         logger.addAppender(logs);
         try {
             final PasswordResetNotifier notifier = new LogPasswordResetNotifier(outboxDirectory);
-            notifier.sendResetLink(email, token);
+            notifier.sendResetLink(token);
 
             try (var files = Files.list(outboxDirectory)) {
                 final var delivered = files.toList();
@@ -78,7 +77,7 @@ class PasswordResetNotifierProfilesTest {
                 assertThat(logs.list).singleElement().satisfies(event -> {
                     assertThat(event.getFormattedMessage())
                             .contains(file.toString())
-                            .doesNotContain(token, email);
+                            .doesNotContain(token);
                 });
             }
         } finally {
@@ -90,18 +89,17 @@ class PasswordResetNotifierProfilesTest {
     @Test
     @DisplayName("An unavailable outbox does not fall back to logging the reset link")
     void shouldFailClosedWhenOutboxUnavailable() {
-        final String email = "reader@example.test";
         final String token = "synthetic-reset-value";
         final Logger logger = (Logger) LoggerFactory.getLogger(LogPasswordResetNotifier.class);
         final ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         logger.addAppender(logs);
         try {
-            new LogPasswordResetNotifier(outboxDirectory.resolve("missing")).sendResetLink(email, token);
+            new LogPasswordResetNotifier(outboxDirectory.resolve("missing")).sendResetLink(token);
             assertThat(logs.list).singleElement().satisfies(event -> {
                 assertThat(event.getFormattedMessage())
                         .contains("was not delivered")
-                        .doesNotContain(token, email);
+                        .doesNotContain(token);
             });
         } finally {
             logger.detachAppender(logs);
