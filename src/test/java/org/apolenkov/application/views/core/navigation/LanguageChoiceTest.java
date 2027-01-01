@@ -1,7 +1,6 @@
 package org.apolenkov.application.views.core.navigation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,7 +10,6 @@ import static org.mockito.Mockito.when;
 import com.vaadin.flow.component.combobox.ComboBox;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
 import org.apolenkov.application.config.constants.LocaleConstants;
 import org.apolenkov.application.domain.usecase.UserUseCase;
@@ -26,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 @DisplayName("Language choice in the desktop and the mobile menu")
 class LanguageChoiceTest {
@@ -35,7 +34,7 @@ class LanguageChoiceTest {
     private final UserUseCase users = mock(UserUseCase.class);
     private final UserSettingsService settings = mock(UserSettingsService.class);
     private final HttpServletRequest httpRequest = mock(HttpServletRequest.class);
-    private final HttpServletResponse httpResponse = mock(HttpServletResponse.class);
+    private final MockHttpServletResponse httpResponse = new MockHttpServletResponse();
 
     private TestUi screen;
 
@@ -64,13 +63,13 @@ class LanguageChoiceTest {
         final Locale russian = Locale.forLanguageTag("ru");
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "ru");
         verify(settings).setPreferredLocale(USER_ID, russian);
-        verify(httpResponse).addCookie(assertArg(cookie -> {
+        assertThat(httpResponse.getCookies()).singleElement().satisfies(cookie -> {
             assertThat(cookie.getName()).isEqualTo(LocaleConstants.COOKIE_LOCALE_KEY);
             assertThat(cookie.getValue()).isEqualTo("ru");
             assertThat(cookie.getMaxAge()).isEqualTo(60 * 60 * 24 * 365);
             assertThat(cookie.isHttpOnly()).isTrue();
             assertThat(cookie.getSecure()).isTrue();
-        }));
+        });
         assertThat(languages.getUI().orElseThrow().getLocale()).isEqualTo(russian);
     }
 
@@ -87,9 +86,11 @@ class LanguageChoiceTest {
     @ValueSource(booleans = {true, false})
     @DisplayName("The language of the cookie is selected and moved to the session")
     void readsCookie(final boolean mobile) {
-        when(httpRequest.getCookies())
-                .thenReturn(
-                        new Cookie[] {new Cookie("other", "ru"), new Cookie(LocaleConstants.COOKIE_LOCALE_KEY, "es")});
+        final Cookie other = new Cookie("other", "ru");
+        other.setSecure(true);
+        final Cookie locale = new Cookie(LocaleConstants.COOKIE_LOCALE_KEY, "es");
+        locale.setSecure(true);
+        when(httpRequest.getCookies()).thenReturn(new Cookie[] {other, locale});
 
         assertThat((Object) open(mobile).getValue()).isEqualTo(screen.text(CoreConstants.LANGUAGE_ES_KEY));
         verify(screen.currentSession()).setAttribute(LocaleConstants.SESSION_LOCALE_KEY, "es");

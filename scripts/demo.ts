@@ -275,7 +275,7 @@ outRaw(`
     user@example.com  / ${nonEmptyOr(env.DEMO_USER_PASSWORD, "user")}
     admin@example.com / ${nonEmptyOr(env.DEMO_ADMIN_PASSWORD, "admin")}
 
-  Logs: logs/demo-console.log (password reset links are written there)
+  Logs: logs/demo-console.log (paths to private password reset files are logged there)
   Stop: Ctrl+C here, then "make demo-stop" to stop PostgreSQL (data volume is kept).
 
 `);

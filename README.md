@@ -142,8 +142,10 @@ The full local check list is in [Pull requests](docs/CONTRIBUTING.md#pull-reques
 
 ## Known limitations
 
-- There is no email channel. In `make dev` and `make demo` the password reset link is written to the log
-  (`logs/demo-console.log` for the demo); other profiles do not deliver it.
+- There is no email channel. In `make dev` and `make demo` the password reset link is delivered to a local
+  temporary file with owner-only permissions (0600). The log gives only its path (`logs/demo-console.log` for
+  the demo). Read the file as the application user, open the relative
+  link on the running app, and delete the file after use. Other profiles do not deliver reset links.
 - After five failed logins within 15 minutes from one address (an IPv4 address or an IPv6 /64) the application logs an
   alert and refuses further logins from it, even with a correct password, until the 15 minutes end. The count is kept
   in memory, so a restart clears it.
