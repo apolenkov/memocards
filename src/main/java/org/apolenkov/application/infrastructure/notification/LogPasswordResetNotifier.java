@@ -41,11 +41,10 @@ public class LogPasswordResetNotifier implements PasswordResetNotifier {
     /**
      * Writes the reset link to an owner-only file, and logs only its location.
      *
-     * @param email email address of the account (not logged)
      * @param token one-time reset token in plain form
      */
     @Override
-    public void sendResetLink(final String email, final String token) {
+    public void sendResetLink(final String token) {
         Path outboxFile = null;
         try {
             outboxFile = Files.createTempFile(

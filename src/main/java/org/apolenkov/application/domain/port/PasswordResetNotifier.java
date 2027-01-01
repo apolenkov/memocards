@@ -1,20 +1,19 @@
 package org.apolenkov.application.domain.port;
 
 /**
- * Outbound port that delivers a password reset link to the owner of an account.
+ * Outbound port for password reset link delivery.
  *
- * <p>The reset token must reach only the mailbox owner. The browser that requested the reset
- * never receives the token, so the request form gives the same answer for known and unknown
- * email addresses. Adapters choose the delivery channel.</p>
+ * <p>The requesting browser never receives the token, so the request form gives the same answer
+ * for known and unknown email addresses. The current adapters provide a private local outbox
+ * or report that delivery is unavailable; no mailbox delivery is configured.</p>
  */
 @FunctionalInterface
 public interface PasswordResetNotifier {
 
     /**
-     * Delivers a one-time reset link to the account owner.
+     * Passes a one-time reset token to the configured delivery adapter.
      *
-     * @param email email address of the account
      * @param token one-time reset token in plain form; only its hash is stored
      */
-    void sendResetLink(String email, String token);
+    void sendResetLink(String token);
 }
